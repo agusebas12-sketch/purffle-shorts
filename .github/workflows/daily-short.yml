@@ -2,10 +2,8 @@
 name: Daily Spanish Short
 
 on:
-  schedule:
-    - cron: "0 8 * * *"
-    - cron: "0 14 * * *"
-    - cron: "0 20 * * *"
+  # The scheduled publishing moved to daily-roblox-series.yml.
+  # Keep manual dispatch available for one-off real-story Shorts.
   workflow_dispatch:
 
 permissions:
