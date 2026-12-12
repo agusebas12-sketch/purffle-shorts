@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from purffle_shorts.series import (
-    Character, Episode, SeriesProject, SeriesValidationError, load_project, save_project, slugify,
+    Character, Episode, Scene, SeasonPlan, SeriesProject, SeriesValidationError,
+    add_episode, add_season, episode_manifest, load_project, save_project, slugify,
 )
 
 
@@ -61,3 +62,59 @@ def test_load_rejects_invalid_project(tmp_path: Path):
     path.write_text('{"title":"Test","genre":["invalid"],"visual_style":"anime"}', encoding="utf-8")
     with pytest.raises((SeriesValidationError, TypeError)):
         load_project(path)
+
+
+def test_add_season_requires_existing_episode_numbers():
+    item = project()
+    add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1]))
+    assert item.seasons[0].episode_numbers == [1]
+    with pytest.raises(SeriesValidationError, match="inexistentes"):
+        add_season(item, SeasonPlan(number=2, title="La guerra", episode_numbers=[99]))
+
+
+def test_add_episode_and_build_screenplay_manifest():
+    item = project()
+    episode = Episode(
+        number=2,
+        title="La primera puerta",
+        scenes=[Scene(
+            number=1, location="Estación abandonada", characters=["lira"],
+            action="Lira encuentra una puerta luminosa.",
+            dialogue=[{"character_id": "lira", "text": "¿Qué es esto?"}],
+            estimated_seconds=12,
+        )],
+        cliffhanger="La puerta responde con su voz.",
+    )
+    add_episode(item, episode)
+    manifest = episode_manifest(item, episode)
+    assert manifest["scenes"][0]["location"] == "Estación abandonada"
+    assert manifest["characters"][0]["id"] == "lira"
+    assert manifest["deliverables"]["short"]["aspect_ratio"] == "9:16"
+    assert manifest["deliverables"]["long"]["aspect_ratio"] == "16:9"
+
+
+def test_scene_rejects_unknown_character():
+    item = project()
+    item.episodes[0].scenes = [Scene(number=1, location="Calle", characters=["unknown"])]
+    with pytest.raises(SeriesValidationError, match="desconocidos"):
+        item.validate()
+
+
+def test_dialogue_must_reference_known_character():
+    item = project()
+    item.episodes[0].scenes = [Scene(
+        number=1, location="Calle",
+        dialogue=[{"character_id": "ghost", "text": "Hola"}],
+    )]
+    with pytest.raises(SeriesValidationError, match="desconocido"):
+        item.validate()
+
+
+def test_duplicate_scene_numbers_rejected():
+    item = project()
+    item.episodes[0].scenes = [
+        Scene(number=1, location="Casa"),
+        Scene(number=1, location="Bosque"),
+    ]
+    with pytest.raises(SeriesValidationError, match="escena duplicado"):
+        item.validate()
