@@ -197,3 +197,18 @@ purffle-shorts series audio --manifest audio-manifest.json --output renders/epis
 ```
 
 The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs; choose them from the existing `purffle-shorts voices --lang es` command. The first implementation uses evenly spaced dialogue starts within each scene; precise word-level acting, emotional performance, lip-sync and locally hosted neural voices remain future improvements. It never publishes or touches platform credentials.
+
+
+## Local visual generation (ComfyUI)
+
+The production pack now has an executable, provider-neutral image-generation handoff through a locally hosted ComfyUI server. This keeps the default path free of hosted inference/API charges: install and run ComfyUI with a model already available on the same device/computer, then export its workflow using **Save (API Format)**. The workflow must include two text-encode nodes whose IDs are supplied as positive and negative prompt nodes (defaults: `6` and `7`).
+
+Run:
+
+```bash
+purffle-shorts series visuals --manifest path/to/asset-manifest.json --workflow path/to/workflow_api.json
+```
+
+The command submits each pending character reference, transparent sprite and scene keyframe prompt, waits for ComfyUI, validates the returned image, and saves it to the manifest's suggested path. The default server is `http://127.0.0.1:8188`; remote hosts are rejected unless the operator explicitly passes `--allow-remote`. Override node IDs with `--positive-node` and `--negative-node`. Use a ComfyUI workflow/model capable of producing transparent PNGs for character cut-outs; ordinary image workflows may return opaque backgrounds and those need manual cleanup before animation. Generation is local and model-dependent: it is not guaranteed to run on a phone or low-memory device, and no model weights are bundled.
+
+This produces original artwork, not finished animation. Feed approved transparent character sprites into the existing 2D layer/keyframe renderer; separate body-part layers can be animated independently. Facial rigging, automatic lip-sync and automatic motion planning remain future work. Nothing in this command uploads or publishes.
