@@ -238,6 +238,95 @@ def cmd_series_pack(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_render(args, settings: Settings) -> int:
+    """Render a reviewed episode using supplied scene artwork and the existing local video pipeline."""
+    from .pipeline import Studio
+    from .script import Scene as ScriptScene, Script
+    from .series import load_project, slugify
+    from .series_studio import quality_report, style_guide
+
+    project_path = _find_series(_series_root(args, settings), args.series)
+    project = load_project(project_path)
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    report = quality_report(project, episode)
+    if not report.passed:
+        raise ValueError("El episodio tiene bloqueos de calidad. Ejecuta 'series quality-check' y corrige el guion.")
+    production_root = (project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "production").resolve()
+    scene_assets = production_root / "assets" / "scenes"
+    missing = []
+    for scene in episode.scenes:
+        expected = scene_assets / f"scene-{scene.number:03d}-{slugify(scene.location)[:48]}.png"
+        if not expected.is_file():
+            missing.append(str(expected))
+    if missing:
+        raise FileNotFoundError(
+            "Faltan imágenes de escena. Ejecuta 'series production-pack' y coloca una imagen PNG por escena "
+            "en las rutas sugeridas del asset-manifest.json:\n" + "\n".join(missing)
+        )
+    guide = style_guide(project)
+    script_scenes = []
+    for scene in episode.scenes:
+        lines = []
+        for line in scene.dialogue:
+            character = next((c for c in project.characters if c.id == line["character_id"]), None)
+            label = character.name if character else line["character_id"]
+            lines.append(f"{label}: {line['text']}")
+        narration = " ".join(part for part in [scene.action, *lines] if part).strip()
+        script_scenes.append(ScriptScene(
+            narration=narration,
+            search_query=scene.location,
+            image_prompt=" ".join(filter(None, [guide["medium"], guide["rendering"], scene.visual_prompt])),
+            speaker="A",
+        ))
+    script = Script(
+        topic=project.title,
+        title=f"{project.title} — {episode.title}",
+        hook_text=script_scenes[0].narration[:100],
+        scenes=script_scenes,
+        description=episode.synopsis,
+        hashtags=["#animacion", "#series", "#historias"],
+        tags=["animación", "serie original", *project.genre],
+        category="entertainment",
+        style="story",
+        language=project.language,
+        cast=["Narrador"],
+    )
+    resolution = (1080, 1920) if args.format == "short" else (1920, 1080)
+    render_root = project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "renders"
+    render_settings = settings.with_overrides(
+        upload=False,
+        offline=True,
+        visual_sources=["local"],
+        media_dir=str(scene_assets),
+        output_dir=str(render_root),
+        resolution=resolution,
+        language=project.language,
+        tts_engine="edge",
+        music_volume=0.0,
+        sound_effects=False,
+        watermark="none",
+        transition="fade",
+        max_shot_seconds=0,
+        end_cta="",
+        target_seconds=sum(scene.estimated_seconds for scene in episode.scenes),
+    )
+    result = Studio(render_settings).make(script=script, upload=False, languages=[])
+    if not result.ok:
+        raise RuntimeError(result.error or "No se pudo renderizar el episodio.")
+    episode.status = "rendered"
+    if args.format == "short":
+        episode.short_video = str(result.video)
+    else:
+        episode.long_video = str(result.video)
+    from .series import save_project
+    save_project(project, _series_root(args, settings))
+    print(f"✔ Vídeo renderizado ({args.format}): {result.video}")
+    print("Solo se ha creado un archivo local. No se ha subido ni publicado.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -777,6 +866,15 @@ def build_parser() -> argparse.ArgumentParser:
     pk.add_argument("--directory")
     pk.add_argument("--env-file")
     pk.set_defaults(func=cmd_series_pack)
+
+
+    sr = series_sub.add_parser("render", help="render an episode from supplied scene artwork; never uploads")
+    sr.add_argument("--series", required=True)
+    sr.add_argument("--number", type=int, required=True)
+    sr.add_argument("--format", choices=["short", "long"], default="short")
+    sr.add_argument("--directory")
+    sr.add_argument("--env-file")
+    sr.set_defaults(func=cmd_series_render)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
