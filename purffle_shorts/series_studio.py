@@ -11,7 +11,6 @@ from pathlib import Path
 
 from .series import Episode, SeriesProject, episode_manifest, slugify
 
-
 STYLE_GUIDES = {
     "anime": {
         "medium": "original 2D anime-inspired illustration",
