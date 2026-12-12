@@ -54,6 +54,14 @@ def _keyframes(layer: dict) -> list[dict]:
     return clean
 
 
+def _asset_path(base: Path, relative: str, label: str) -> Path:
+    root = base.resolve()
+    candidate = (root / relative).resolve()
+    if candidate != root and root not in candidate.parents:
+        raise MotionRenderError(f"Ruta de {label} fuera de la carpeta del manifiesto.")
+    return candidate
+
+
 def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]]:
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise MotionRenderError("Se requiere un manifiesto motion schema_version=1.")
@@ -76,7 +84,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         total += duration
         if total > 900:
             raise MotionRenderError("La duración total supera 15 minutos.")
-        background = (base / str(scene.get("background", ""))).resolve()
+        background = _asset_path(base, str(scene.get("background", "")), "fondo")
         if not background.is_file() or background.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
             raise MotionRenderError(f"Fondo de escena inexistente o no compatible: {background}")
         layers = scene.get("layers", [])
@@ -86,7 +94,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         for layer in layers:
             if not isinstance(layer, dict):
                 raise MotionRenderError("Capa de personaje no válida.")
-            sprite = (base / str(layer.get("sprite", ""))).resolve()
+            sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
             if not sprite.is_file() or sprite.suffix.lower() != ".png":
                 raise MotionRenderError(f"Sprite PNG inexistente: {sprite}")
             clean_layers.append({"sprite": sprite, "keyframes": _keyframes(layer)})
@@ -136,7 +144,7 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
         raise MotionRenderError("FFmpeg no está instalado. Instálalo localmente para renderizar.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
-        ffmpeg, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
         "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
         "-crf", "20", "-pix_fmt", "yuv420p", str(output_path),
     ]
