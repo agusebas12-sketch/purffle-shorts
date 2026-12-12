@@ -2,6 +2,10 @@ name: TikTok Supabase Connection Check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/tiktok-supabase-check.yml'
 
 permissions:
   contents: read
