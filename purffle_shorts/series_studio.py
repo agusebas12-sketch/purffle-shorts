@@ -9,7 +9,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .series import Episode, SeriesProject, episode_manifest, slugify
+from .series import (\n    Episode,\n    SeriesProject,\n    episode_manifest,\n    slugify,\n)
 
 
 STYLE_GUIDES = {
