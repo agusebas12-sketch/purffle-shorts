@@ -95,7 +95,7 @@ def test_episode_does_not_advance_when_instagram_is_submitted_but_not_published(
 
 
 def test_episode_does_not_advance_when_instagram_failed():
-    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    settings = SimpleNamespace(publish_to=["youtube", "instagram"])
     result = Result(True, status="uploaded", youtube_id="yt-123",
                     posts={"instagram": {"status": "failed", "error": "token expired"}})
     confirmed, _ = _confirmed_destinations(result, settings)
@@ -103,7 +103,7 @@ def test_episode_does_not_advance_when_instagram_failed():
 
 
 def test_previous_instagram_receipt_is_read_from_video_metadata(tmp_path):
-    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    settings = SimpleNamespace(publish_to=["youtube", "instagram"])
     (tmp_path / "metadata.json").write_text(
         '{"published":{"instagram":{"status":"posted","id":"ig-old"}}}', encoding="utf-8")
     result = Result(True, folder=tmp_path, status="uploaded", youtube_id="yt-123")
