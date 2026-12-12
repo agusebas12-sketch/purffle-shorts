@@ -1,0 +1,166 @@
+"""Character dialogue audio production for Purffle series.
+
+Uses the free Edge TTS service only when explicitly invoked. Voice assignments and
+all media inputs are local files; no upload or publishing is performed.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+class AudioProductionError(ValueError):
+    """Invalid audio manifest or unavailable synthesis/rendering dependency."""
+
+
+def _safe_asset(root: Path, value: str, label: str, required: bool = True) -> Path | None:
+    if not value and not required:
+        return None
+    candidate = (root / value).resolve()
+    if candidate != root.resolve() and root.resolve() not in candidate.parents:
+        raise AudioProductionError(f"La ruta de {label} escapa de la carpeta del manifiesto.")
+    if not candidate.is_file():
+        raise AudioProductionError(f"No existe el archivo de {label}: {candidate}")
+    return candidate
+
+
+def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, Any]]:
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise AudioProductionError("Se requiere audio-manifest schema_version=1.")
+    characters = data.get("characters")
+    scenes = data.get("scenes")
+    if not isinstance(characters, dict) or not characters:
+        raise AudioProductionError("Define characters como mapa character_id → voice.")
+    if not isinstance(scenes, list) or not scenes:
+        raise AudioProductionError("El manifiesto necesita escenas.")
+    for character_id, voice in characters.items():
+        if not isinstance(character_id, str) or not character_id.strip():
+            raise AudioProductionError("ID de personaje no válido.")
+        if not isinstance(voice, str) or not voice.strip() or len(voice) > 100:
+            raise AudioProductionError(f"Voz no válida para {character_id}.")
+    prepared = []
+    total = 0.0
+    for index, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise AudioProductionError(f"Escena {index} no válida.")
+        duration = scene.get("duration")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 0.5 <= duration <= 900:
+            raise AudioProductionError(f"Duración no válida en escena {index}.")
+        total += float(duration)
+        if total > 900:
+            raise AudioProductionError("El audio total supera 15 minutos.")
+        dialogue = scene.get("dialogue", [])
+        if not isinstance(dialogue, list):
+            raise AudioProductionError("dialogue debe ser una lista.")
+        clean = []
+        for line in dialogue:
+            if not isinstance(line, dict):
+                raise AudioProductionError("Línea de diálogo no válida.")
+            character_id, text = line.get("character_id"), line.get("text")
+            if character_id not in characters:
+                raise AudioProductionError(f"Personaje sin voz asignada: {character_id}")
+            if not isinstance(text, str) or not text.strip() or len(text) > 5000:
+                raise AudioProductionError("Texto de diálogo vacío o demasiado largo.")
+            clean.append({"character_id": character_id, "text": text.strip()})
+        prepared.append({"duration": float(duration), "dialogue": clean})
+    music = _safe_asset(root, str(data.get("music", "")), "música", required=False)
+    effects = []
+    for effect in data.get("effects", []):
+        if not isinstance(effect, dict):
+            raise AudioProductionError("Efecto de sonido no válido.")
+        path = _safe_asset(root, str(effect.get("file", "")), "efecto")
+        at = effect.get("at", 0)
+        volume = effect.get("volume", 0.7)
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not 0 <= at <= total:
+            raise AudioProductionError("Instante de efecto fuera de la duración.")
+        if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0 <= volume <= 2:
+            raise AudioProductionError("Volumen de efecto fuera de rango.")
+        effects.append({"file": path, "at": float(at), "volume": float(volume)})
+    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects}]
+
+
+async def _synthesize_edge(text: str, voice: str, destination: Path) -> None:
+    try:
+        import edge_tts
+    except ImportError as exc:
+        raise AudioProductionError("Instala edge-tts para generar voces gratuitas.") from exc
+    await edge_tts.Communicate(text, voice).save(str(destination))
+
+
+def render_dialogue_audio(
+    manifest_path: str | Path,
+    output_path: str | Path,
+    *,
+    synthesize=_synthesize_edge,
+    ffmpeg: str | None = None,
+) -> Path:
+    """Synthesize each character line and mix a timed episode soundtrack to MP3."""
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    output_path = Path(output_path).expanduser().resolve()
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AudioProductionError(f"No se pudo leer el manifiesto: {exc}") from exc
+    prepared = validate_audio_manifest(data, manifest_path.parent)[0]
+    binary = ffmpeg or shutil.which("ffmpeg")
+    if not binary:
+        raise AudioProductionError("FFmpeg no está instalado.")
+    work = output_path.parent / (output_path.stem + "-audio-work")
+    work.mkdir(parents=True, exist_ok=True)
+    clips: list[tuple[Path, float]] = []
+    cursor = 0.0
+    async def create_clips():
+        nonlocal cursor
+        clip_index = 0
+        for scene in prepared["scenes"]:
+            lines = scene["dialogue"]
+            spacing = scene["duration"] / max(1, len(lines))
+            for line_index, line in enumerate(lines):
+                clip_index += 1
+                target = work / f"dialogue-{clip_index:04d}.mp3"
+                await synthesize(line["text"], data["characters"][line["character_id"]], target)
+                if not target.is_file() or target.stat().st_size == 0:
+                    raise AudioProductionError(f"No se generó el diálogo {clip_index}.")
+                clips.append((target, cursor + line_index * spacing))
+            cursor += scene["duration"]
+    asyncio.run(create_clips())
+    if not clips and prepared["music"] is None and not prepared["effects"]:
+        raise AudioProductionError("No hay diálogos, música ni efectos para mezclar.")
+    inputs: list[str] = []
+    for path, _ in clips:
+        inputs += ["-i", str(path)]
+    music_index = None
+    if prepared["music"]:
+        music_index = len(clips)
+        inputs += ["-stream_loop", "-1", "-i", str(prepared["music"])]
+    effect_indices = []
+    for effect in prepared["effects"]:
+        effect_indices.append(len(clips) + (1 if music_index is not None else 0) + len(effect_indices))
+        inputs += ["-i", str(effect["file"])]
+    filters = []
+    labels = []
+    for index, (_, start) in enumerate(clips):
+        delay = round(start * 1000)
+        filters.append(f"[{index}:a]adelay={delay}|{delay},volume=1.0[a{index}]")
+        labels.append(f"[a{index}]")
+    if music_index is not None:
+        filters.append(f"[{music_index}:a]volume=0.16,atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[music]")
+        labels.append("[music]")
+    for index, effect in zip(effect_indices, prepared["effects"]):
+        delay = round(effect["at"] * 1000)
+        filters.append(f"[{index}:a]adelay={delay}|{delay},volume={effect['volume']}[fx{index}]")
+        labels.append(f"[fx{index}]")
+    if not labels:
+        raise AudioProductionError("No hay pistas de audio utilizables.")
+    filters.append("".join(labels) + f"amix=inputs={len(labels)}:duration=longest:dropout_transition=2,apad,atrim=0:{prepared['duration']},loudnorm=I=-16:TP=-1.5:LRA=11[out]")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [binary, "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
+               "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
+        raise AudioProductionError("FFmpeg no pudo mezclar el audio: " + result.stderr[-1000:])
+    return output_path
