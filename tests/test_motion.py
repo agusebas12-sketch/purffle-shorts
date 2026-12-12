@@ -1,0 +1,78 @@
+import json
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from purffle_shorts.motion import (
+    MotionRenderError,
+    _pose,
+    compose_frame,
+    validate_manifest,
+)
+
+
+def test_keyframes_interpolate_with_smoothstep():
+    frames = [
+        {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0},
+        {"at": 1, "x": 0.9, "y": 0.5, "scale": 2, "rotation": 20},
+    ]
+    pose = _pose(frames, 0.5)
+    assert pose["x"] == pytest.approx(0.5)
+    assert pose["scale"] == pytest.approx(1.5)
+    assert pose["rotation"] == pytest.approx(10)
+
+
+def test_manifest_requires_full_scene_keyframe_coverage(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 3,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0.2, "x": 0.2, "y": 0.7},
+                    {"at": 1, "x": 0.8, "y": 0.7},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="at=0"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_accepts_portrait_motion_and_composes_frame(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.25, "y": 0.7},
+                    {"at": 1, "x": 0.75, "y": 0.7, "scale": 1.2, "rotation": 5},
+                ],
+            }],
+        }],
+    }
+    width, height, fps, scenes = validate_manifest(data, tmp_path)
+    assert (width, height, fps) == (360, 640, 12)
+    frame = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.5, (width, height))
+    assert frame.size == (360, 640)
+    assert frame.getpixel((180, 448)) != (0, 0, 128)
+
+
+def test_manifest_rejects_excessive_duration(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {"schema_version": 1, "scenes": [{"duration": 121, "background": "bg.png"}]}
+    with pytest.raises(MotionRenderError, match="duration"):
+        validate_manifest(data, tmp_path)
