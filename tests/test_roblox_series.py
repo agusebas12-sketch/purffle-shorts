@@ -70,3 +70,43 @@ def test_episode_script_assigns_one_distinct_local_visual_per_scene(tmp_path):
     assert script.scenes[0].search_query != script.scenes[1].search_query
     assert (tmp_path / "media" / "visualframea.png").exists()
     assert (tmp_path / "media" / "visualframeb.png").exists()
+
+
+from purffle_shorts.pipeline import Result
+from purffle_shorts.config import Settings
+from purffle_shorts.series import _confirmed_destinations
+
+
+def test_episode_advances_only_after_all_configured_destinations_confirm():
+    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    result = Result(True, status="uploaded", youtube_id="yt-123",
+                    posts={"instagram": {"status": "posted", "id": "ig-456"}})
+    confirmed, receipts = _confirmed_destinations(result, settings)
+    assert confirmed is True
+    assert receipts["instagram"]["id"] == "ig-456"
+
+
+def test_episode_does_not_advance_when_instagram_is_submitted_but_not_published():
+    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    result = Result(True, status="uploaded", youtube_id="yt-123",
+                    posts={"instagram": {"status": "submitted", "id": "job-456"}})
+    confirmed, _ = _confirmed_destinations(result, settings)
+    assert confirmed is False
+
+
+def test_episode_does_not_advance_when_instagram_failed():
+    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    result = Result(True, status="uploaded", youtube_id="yt-123",
+                    posts={"instagram": {"status": "failed", "error": "token expired"}})
+    confirmed, _ = _confirmed_destinations(result, settings)
+    assert confirmed is False
+
+
+def test_previous_instagram_receipt_is_read_from_video_metadata(tmp_path):
+    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    (tmp_path / "metadata.json").write_text(
+        '{"published":{"instagram":{"status":"posted","id":"ig-old"}}}', encoding="utf-8")
+    result = Result(True, folder=tmp_path, status="uploaded", youtube_id="yt-123")
+    confirmed, receipts = _confirmed_destinations(result, settings)
+    assert confirmed is True
+    assert receipts["instagram"]["id"] == "ig-old"
