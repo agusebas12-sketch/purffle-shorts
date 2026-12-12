@@ -412,6 +412,33 @@ def _alpha(number: int) -> str:
     return out
 
 
+
+def _confirmed_destinations(result: Result, settings: Settings) -> tuple[bool, dict]:
+    """Return true only when every configured destination confirms a real post or schedule.
+
+    Cross-post receipts are persisted in metadata.json, so a retry can recognize a platform
+    that succeeded on an earlier run even when this invocation did not post there again.
+    """
+    receipts = {}
+    if result.folder:
+        meta_path = result.folder / "metadata.json"
+        try:
+            receipts = json.loads(meta_path.read_text(encoding="utf-8")).get("published") or {}
+        except (OSError, ValueError, TypeError):
+            receipts = {}
+    receipts.update(result.posts or {})
+    destinations = list(dict.fromkeys(settings.publish_to or ["youtube"]))
+    for destination in destinations:
+        if destination == "youtube":
+            if result.status not in ("uploaded", "scheduled") or not result.youtube_id:
+                return False, receipts
+            continue
+        post = receipts.get(destination) or {}
+        # "submitted" only means an external relay accepted the job, not that it was published.
+        if post.get("status") not in ("posted", "scheduled") or not post.get("id"):
+            return False, receipts
+    return bool(destinations), receipts
+
 def make_next_episode(settings: Settings, *, episode_count: int = 5, duration: int = 55,
                       upload: bool = True, progress=None) -> tuple[Result, dict, bool]:
     """Generate a season if needed, render the next unpublished episode and advance only after upload."""
@@ -438,13 +465,13 @@ def make_next_episode(settings: Settings, *, episode_count: int = 5, duration: i
     finally:
         state.pop("_media_dir", None)
         shutil.rmtree(media_dir, ignore_errors=True)
-    published = bool(upload and result.ok and result.status in ("uploaded", "scheduled")
-                     and (result.youtube_id or result.status == "scheduled"))
+    confirmed, receipts = _confirmed_destinations(result, settings) if upload and result.ok else (False, {})
+    published = bool(upload and result.ok and confirmed)
     if published:
         state.setdefault("published", {})[str(episode["number"])] = {
             "status": result.status, "youtube_id": result.youtube_id or "",
             "published_at": now_iso(),
-            "instagram": (result.posts.get("instagram") or {}).get("status", "not-configured"),
+            "destinations": receipts,
         }
         state["next_episode"] = index + 2
         _save_state(state_path, state)
