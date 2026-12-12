@@ -360,6 +360,17 @@ def cmd_series_render(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_animate(args, settings: Settings) -> int:
+    """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
+    from .motion import render_motion_manifest
+
+    output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp4")
+    result = render_motion_manifest(args.manifest, output)
+    print(f"✔ Animación 2D renderizada: {result}")
+    print("Movimiento por fotogramas de capas PNG. Sin IA externa, sin publicación y sin subida.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -947,6 +958,12 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--directory")
     sr.add_argument("--env-file")
     sr.set_defaults(func=cmd_series_render)
+
+    sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
+    sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
+    sa.add_argument("--output", help="output MP4 path (default: manifest path with .mp4)")
+    sa.add_argument("--env-file")
+    sa.set_defaults(func=cmd_series_animate)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
