@@ -463,6 +463,43 @@ def cmd_mcp(args, s: Settings) -> int:
     return 0
 
 
+def cmd_series_init(args, s: Settings) -> int:
+    from .series import SeriesProject, save_project
+
+    genres = [x.strip().lower() for x in args.genre.split(",") if x.strip()]
+    formats = [x.strip().lower() for x in args.formats.split(",") if x.strip()]
+    project = SeriesProject(
+        title=args.title,
+        genre=genres,
+        visual_style=args.visual_style,
+        formats=formats,
+        language=args.lang or s.language,
+        audience=args.audience,
+        premise=args.premise or "",
+    )
+    path = save_project(project, args.output or (s.data_path / "series"))
+    print(f"✔ Proyecto de serie creado: {path}")
+    print("Este comando solo crea la biblia inicial; no genera ni publica vídeos.")
+    return 0
+
+
+def cmd_series_list(args, s: Settings) -> int:
+    from .series import load_project
+
+    root = Path(args.directory or (s.data_path / "series"))
+    if not root.exists():
+        print(f"No hay proyectos todavía: {root}")
+        return 0
+    projects = sorted(root.glob("*/series.json"))
+    if not projects:
+        print(f"No hay proyectos todavía: {root}")
+        return 0
+    for path in projects:
+        project = load_project(path)
+        print(f"{project.title} — {', '.join(project.genre)} — {project.visual_style} — {', '.join(project.formats)}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="purffle-shorts", description="Autonomous AI YouTube Shorts studio.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -552,6 +589,24 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--lang", help="filter by language/locale, e.g. en, en-GB, hi")
     v.add_argument("--env-file")
     v.set_defaults(func=cmd_voices)
+
+    series = sub.add_parser("series", help="create and inspect original animated series projects")
+    series_sub = series.add_subparsers(dest="series_command", required=True)
+    si = series_sub.add_parser("init", help="create a validated series bible (no rendering or publishing)")
+    si.add_argument("--title", required=True)
+    si.add_argument("--genre", default="drama", help="comma-separated genres, e.g. fantasy,action,mystery")
+    si.add_argument("--visual-style", choices=["anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed"], default="anime")
+    si.add_argument("--formats", default="short,long", help="comma-separated: short,long")
+    si.add_argument("--lang", default="es")
+    si.add_argument("--audience", default="general")
+    si.add_argument("--premise", default="")
+    si.add_argument("--output", help="project root (default: DATA_PATH/series)")
+    si.add_argument("--env-file")
+    si.set_defaults(func=cmd_series_init)
+    sl = series_sub.add_parser("list", help="list saved series projects")
+    sl.add_argument("--directory")
+    sl.add_argument("--env-file")
+    sl.set_defaults(func=cmd_series_list)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
