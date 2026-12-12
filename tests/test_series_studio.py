@@ -1,0 +1,52 @@
+from pathlib import Path
+import json
+
+from purffle_shorts.series import Character, Episode, Scene
+from purffle_shorts.series_studio import build_production_pack, continuity_report, quality_report, style_guide
+from test_series import project
+
+
+def test_style_guide_is_selected_per_series():
+    item = project()
+    item.visual_style = "manhwa"
+    guide = style_guide(item)
+    assert "webtoon" in guide["medium"]
+    assert guide["genre_mix"] == item.genre
+
+
+def test_quality_report_blocks_empty_episode_scenes():
+    item = project()
+    report = quality_report(item, item.episodes[0])
+    assert not report.passed
+    assert "no-scenes" in {check.code for check in report.blockers}
+
+
+def test_continuity_report_flags_speaker_not_in_scene():
+    item = project()
+    item.characters.append(Character(id="nox", name="Nox", role="rival"))
+    episode = item.episodes[0]
+    episode.scenes = [Scene(number=1, location="Calle", characters=["lira"],
+                            dialogue=[{"character_id": "nox", "text": "Te encontré."}])]
+    report = continuity_report(item, episode)
+    assert any(check["code"] == "speaker-not-present" for check in report["checks"])
+
+
+def test_production_pack_exports_editable_manifests(tmp_path: Path):
+    item = project()
+    episode = item.episodes[0]
+    episode.synopsis = "Lira encuentra una puerta que no debería existir."
+    episode.cliffhanger = "Al otro lado alguien pronuncia su nombre."
+    episode.scenes = [Scene(
+        number=1, location="Estación abandonada", characters=["lira"],
+        action="Lira encuentra una puerta luminosa.",
+        dialogue=[{"character_id": "lira", "text": "¿Quién está ahí?"}],
+        visual_prompt="Una estación vacía bajo lluvia azul.",
+    )]
+    item.characters[0].visual_description = "Joven de cabello negro, abrigo azul y ojos grises."
+    output = build_production_pack(item, episode, tmp_path / "pack")
+    assert (output / "storyboard.md").is_file()
+    assets = json.loads((output / "asset-manifest.json").read_text(encoding="utf-8"))
+    assert assets["scenes"][0]["provenance"] == "prompt_only_no_image_generated"
+    production = json.loads((output / "production.json").read_text(encoding="utf-8"))
+    assert production["human_approval_required"] is True
+    assert production["publishing_enabled"] is False
