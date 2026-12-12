@@ -131,3 +131,41 @@ def test_voice_cache_only_voices_what_changed(settings, tmp_path, monkeypatch):
     assert [w.text for w in b.words][:3] == [w.text for w in a.words][:3]
     tts.synthesize_lines(lines, tmp_path / "three", s.with_overrides(voice_cache=False))
     assert len(calls) == 5
+
+
+# Character audio production manifest validation
+from purffle_shorts.audio import AudioProductionError, validate_audio_manifest
+
+
+def test_series_audio_manifest_validates_character_voice_and_dialogue(tmp_path):
+    data = {
+        "schema_version": 1,
+        "characters": {"lira": "es-ES-ElviraNeural"},
+        "scenes": [{"duration": 12, "dialogue": [{"character_id": "lira", "text": "No te vayas."}]}],
+    }
+    prepared = validate_audio_manifest(data, tmp_path)[0]
+    assert prepared["duration"] == 12
+    assert prepared["scenes"][0]["dialogue"][0]["character_id"] == "lira"
+
+
+def test_series_audio_manifest_rejects_unknown_speaker(tmp_path):
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": [{"character_id": "unknown", "text": "Hola"}]}]}
+    with pytest.raises(AudioProductionError, match="sin voz"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_series_audio_manifest_rejects_music_path_traversal(tmp_path):
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": []}], "music": "../outside.mp3"}
+    with pytest.raises(AudioProductionError, match="escapa"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_series_audio_manifest_accepts_timed_effects(tmp_path):
+    effect = tmp_path / "impact.wav"
+    effect.write_bytes(b"audio")
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": []}],
+            "effects": [{"file": "impact.wav", "at": 2, "volume": 0.5}]}
+    assert validate_audio_manifest(data, tmp_path)[0]["effects"][0]["at"] == 2
