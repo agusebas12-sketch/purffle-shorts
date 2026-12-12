@@ -33,14 +33,13 @@ def test_quality_report_blocks_empty_episode_scenes():
     assert "no-scenes" in {check.code for check in report.blockers}
 
 
-def test_continuity_report_flags_speaker_not_in_scene():
+def test_continuity_report_flags_repeated_canon_fact():
     item = project()
-    item.characters.append(Character(id="nox", name="Nox", role="rival"))
-    episode = item.episodes[0]
-    episode.scenes = [Scene(number=1, location="Calle", characters=["lira"],
-                            dialogue=[{"character_id": "nox", "text": "Te encontré."}])]
-    report = continuity_report(item, episode)
-    assert any(check["code"] == "speaker-not-present" for check in report["checks"])
+    item.episodes[0].canon_facts = ["La llave siempre está rota."]
+    later = Episode(number=2, title="La segunda señal", canon_facts=["La llave siempre está rota."])
+    item.episodes.append(later)
+    report = continuity_report(item, later)
+    assert any(check["code"] == "repeated-canon-fact" for check in report["checks"])
 
 
 def test_production_pack_exports_editable_manifests(tmp_path: Path):
