@@ -34,7 +34,7 @@ Purffle is an original animated-series studio, not a single-format Shorts genera
 - `ContinuityEngine`: canon retrieval and contradiction checks.
 - `DistributionAdapter`: platform-specific packaging, not story authoring.
 
-The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The dashboard now links to a standalone browser-based Series Lab (`/static/series-studio.html`) for editing a series bible, cast, seasons, episodes and scenes, saving locally in the browser, importing/exporting JSON and downloading storyboard/production manifests. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `screenplay`, `quality-check` and `production-pack`. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
+The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The dashboard now links to a standalone browser-based Series Lab (`/static/series-studio.html`) for editing a series bible, cast, seasons, episodes and scenes, saving locally in the browser, importing/exporting JSON and downloading storyboard/production manifests. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `screenplay`, `quality-check`, `production-pack` and `render`. The render command uses the existing FFmpeg/voice pipeline, supplied scene PNGs, local-only visuals and a free Edge/system voice fallback; it always forces upload off. It applies Ken Burns camera movement to the supplied stills, so this is animated editing rather than full character-motion synthesis. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
 
 ## Storage layout
 
@@ -75,3 +75,16 @@ Project files are durable source-of-truth data. Generated media is stored separa
 - Do not merge the existing Roblox-style PR as-is. Reuse concepts only after replacing its art direction and validating the new project model.
 - Provider adapters must declare cost and local/offline capability. Free/local is the default; paid APIs require explicit opt-in.
 - Never publish an episode that has not passed the quality gate and explicit release approval.
+
+
+## Render an episode from supplied artwork
+
+1. Export a package:
+   `purffle-shorts series production-pack --series <slug> --number 1`
+2. Create one original scene image for every scene at the exact `suggested_path` listed in `asset-manifest.json` (PNG).
+3. Render a vertical episode:
+   `purffle-shorts series render --series <slug> --number 1 --format short`
+4. Render a horizontal chapter:
+   `purffle-shorts series render --series <slug> --number 1 --format long`
+
+The renderer does not call an LLM or paid image API, and it never uploads. Each scene still is given a Ken Burns camera move, captions and narration. Full character animation and generated art are separate future engines; the renderer will not pretend still images are character animation.
