@@ -169,17 +169,64 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
             "suggested_path": f"assets/scenes/scene-{scene.number:03d}-{slugify(scene.location)[:48]}.png",
             "provenance": "prompt_only_no_image_generated",
         })
-    character_assets = [{
-        "asset_id": f"character-{c.id}-reference",
-        "kind": "character_reference",
-        "character_id": c.id,
-        "status": "needed",
-        "prompt": " ".join(filter(None, [guide["medium"], guide["rendering"], c.visual_description,
-                                          "Character model sheet: front, profile, three-quarter, expressions.",
-                                          "Keep the design original and consistent."])),
-        "suggested_path": f"assets/characters/{c.id}-reference.png",
-        "provenance": "prompt_only_no_image_generated",
-    } for c in project.characters]
+    character_assets = []
+    for character in project.characters:
+        character_assets.extend([
+            {
+                "asset_id": f"character-{character.id}-reference",
+                "kind": "character_reference",
+                "character_id": character.id,
+                "status": "needed",
+                "prompt": " ".join(filter(None, [guide["medium"], guide["rendering"], character.visual_description,
+                                                  "Character model sheet: front, profile, three-quarter, expressions.",
+                                                  "Keep the design original and consistent."])),
+                "suggested_path": f"assets/characters/{character.id}-reference.png",
+                "provenance": "prompt_only_no_image_generated",
+            },
+            {
+                "asset_id": f"character-{character.id}-sprite",
+                "kind": "transparent_character_sprite",
+                "character_id": character.id,
+                "status": "needed",
+                "prompt": " ".join(filter(None, [guide["medium"], character.visual_description,
+                                                  "Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design."])),
+                "suggested_path": f"assets/characters/{character.id}-sprite.png",
+                "provenance": "prompt_only_no_image_generated",
+            },
+        ])
+    motion_scenes = []
+    for scene in episode.scenes:
+        layers = []
+        for index, character_id in enumerate(scene.characters):
+            x = round((index + 1) / (len(scene.characters) + 1), 3)
+            layers.append({
+                "character_id": character_id,
+                "sprite": f"assets/characters/{character_id}-sprite.png",
+                "keyframes": [
+                    {"at": 0, "x": x, "y": 0.72, "scale": 1, "rotation": 0},
+                    {"at": 1, "x": min(0.95, x + 0.04), "y": 0.72, "scale": 1.03, "rotation": 0},
+                ],
+                "status": "needs_sprite_and_motion_review",
+            })
+        motion_scenes.append({
+            "scene_number": scene.number,
+            "duration": max(1, scene.estimated_seconds),
+            "background": f"assets/scenes/scene-{scene.number:03d}-{slugify(scene.location)[:48]}.png",
+            "layers": layers,
+        })
+    motion_manifest = {
+        "schema_version": 1,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "scenes": motion_scenes,
+        "notes": [
+            "Plantilla editable; no se han generado imágenes.",
+            "Los fondos deben ser PNG/JPG y los sprites de personajes PNG transparentes.",
+            "Revisa las posiciones, escalas y keyframes antes del render.",
+            "La animación actual mueve capas 2D; no incluye rigging, expresiones ni lip-sync.",
+        ],
+    }
     audio = {
         "default_language": project.language,
         "voices": [{"character_id": c.id, "character_name": c.name,
@@ -204,6 +251,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
         "style-guide.json": guide,
         "continuity-report.json": continuity,
         "asset-manifest.json": {"characters": character_assets, "scenes": assets},
+        "motion-manifest.json": motion_manifest,
         "audio-plan.json": audio,
         "production.json": package,
     }
