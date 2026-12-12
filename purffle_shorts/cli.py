@@ -241,7 +241,8 @@ def cmd_series_pack(args, settings: Settings) -> int:
 def cmd_series_render(args, settings: Settings) -> int:
     """Render a reviewed episode using supplied scene artwork and the existing local video pipeline."""
     from .pipeline import Studio
-    from .script import Scene as ScriptScene, Script
+    from .script import Scene as ScriptScene
+    from .script import Script
     from .series import load_project, slugify
     from .series_studio import quality_report, style_guide
 
