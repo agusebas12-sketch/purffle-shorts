@@ -34,7 +34,7 @@ Purffle is an original animated-series studio, not a single-format Shorts genera
 - `ContinuityEngine`: canon retrieval and contradiction checks.
 - `DistributionAdapter`: platform-specific packaging, not story authoring.
 
-The first two implementation slices in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list` and `screenplay`. These are creative planning tools, not a completed animation or publishing engine.
+The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `screenplay`, `quality-check` and `production-pack`. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
 
 ## Storage layout
 
