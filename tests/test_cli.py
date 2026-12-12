@@ -37,3 +37,13 @@ def test_live_line_shows_stage_percent_and_time_left():
         cli._Console.live = None
     after = out.getvalue()[len(text):]
     assert after.startswith("\r\033[K") and "Voice ready" in after and after.rstrip().endswith("1080x1920")
+
+
+def test_series_outline_command_is_registered():
+    args = build_parser().parse_args([
+        "series", "outline", "--series", "los-herederos-del-vacio",
+        "--number", "1", "--format", "long", "--seconds", "600",
+    ])
+    assert args.series_command == "outline"
+    assert args.format == "long"
+    assert args.seconds == 600
