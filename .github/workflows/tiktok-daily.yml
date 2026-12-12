@@ -42,12 +42,25 @@ jobs:
             RUN_ID="$EVENT_RUN_ID"
             RUN_NUMBER="$EVENT_RUN_NUMBER"
           else
-            DATA=$(gh api \
-              "repos/$GITHUB_REPOSITORY/actions/workflows/daily-short.yml/runs?status=success&per_page=20" \
-              --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0] | if . == null then empty else "\(.id) \(.run_number)" end')
+            DATA=""
+            while read -r CANDIDATE_ID CANDIDATE_NUMBER; do
+              [ -n "${CANDIDATE_ID:-}" ] || continue
+              ARTIFACT_COUNT=$(gh api \
+                "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_ID/artifacts" \
+                --jq "[.artifacts[] | select(.name == \"short-$CANDIDATE_NUMBER\" and .expired == false)] | length")
+
+              if [ "$ARTIFACT_COUNT" -gt 0 ]; then
+                DATA="$CANDIDATE_ID $CANDIDATE_NUMBER"
+                break
+              fi
+
+              echo "La ejecución $CANDIDATE_NUMBER no tiene un artefacto disponible; se probará una anterior."
+            done < <(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/daily-short.yml/runs?status=success&per_page=50" \
+              --jq '.workflow_runs[] | select(.head_branch == "main") | "\(.id) \(.run_number)"')
 
             if [ -z "$DATA" ]; then
-              echo "ERROR: No se encontró una ejecución exitosa de YouTube."
+              echo "ERROR: No se encontró ningún Short exitoso de YouTube con artefacto disponible."
               exit 1
             fi
 
