@@ -1,9 +1,8 @@
 import json
 from pathlib import Path
 
-from purffle_shorts.series import Character, Episode, Scene
+from purffle_shorts.series import Character, Episode, Scene, SeriesProject
 from purffle_shorts.series_studio import build_production_pack, continuity_report, quality_report, style_guide
-from purffle_shorts.series import SeriesProject
 
 
 def project():
