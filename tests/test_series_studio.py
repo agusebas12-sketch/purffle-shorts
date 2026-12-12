@@ -3,7 +3,19 @@ import json
 
 from purffle_shorts.series import Character, Episode, Scene
 from purffle_shorts.series_studio import build_production_pack, continuity_report, quality_report, style_guide
-from test_series import project
+from purffle_shorts.series import SeriesProject
+
+
+def project():
+    return SeriesProject(
+        title="Los herederos del vacío",
+        genre=["fantasy", "action", "mystery"],
+        visual_style="anime",
+        formats=["short", "long"],
+        premise="Una joven descubre un poder perdido.",
+        characters=[Character(id="lira", name="Lira", role="protagonist")],
+        episodes=[Episode(number=1, title="La señal")],
+    )
 
 
 def test_style_guide_is_selected_per_series():
