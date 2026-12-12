@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
 from PIL import Image
 
+from purffle_shorts.pipeline import Result
 from purffle_shorts.series import (
+    _confirmed_destinations,
     _alpha,
     _clean_character,
     _episode_script,
@@ -72,13 +76,9 @@ def test_episode_script_assigns_one_distinct_local_visual_per_scene(tmp_path):
     assert (tmp_path / "media" / "visualframeb.png").exists()
 
 
-from purffle_shorts.pipeline import Result
-from purffle_shorts.config import Settings
-from purffle_shorts.series import _confirmed_destinations
-
 
 def test_episode_advances_only_after_all_configured_destinations_confirm():
-    settings = Settings.from_env().with_overrides(publish_to=["youtube", "instagram"])
+    settings = SimpleNamespace(publish_to=["youtube", "instagram"])
     result = Result(True, status="uploaded", youtube_id="yt-123",
                     posts={"instagram": {"status": "posted", "id": "ig-456"}})
     confirmed, receipts = _confirmed_destinations(result, settings)
