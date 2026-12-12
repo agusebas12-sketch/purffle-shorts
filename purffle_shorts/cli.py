@@ -371,6 +371,22 @@ def cmd_series_audio(args, settings: Settings) -> int:
     print("Voces Edge TTS gratuitas; música y efectos proceden de archivos locales. Sin publicación.")
     return 0
 
+def cmd_series_visuals(args, settings: Settings) -> int:
+    """Generate pending production artwork with a local ComfyUI server; never publishes."""
+    from .visuals import generate_visual_assets
+
+    generated = generate_visual_assets(
+        args.manifest, args.workflow, server=args.server, positive_node=args.positive_node,
+        negative_node=args.negative_node, negative_prompt=args.negative_prompt,
+        timeout=args.timeout, allow_remote=args.allow_remote,
+    )
+    print(f"✔ Recursos visuales generados: {len(generated)}")
+    for path in generated:
+        print(f"  {path}")
+    print("Generación mediante ComfyUI; no se ha publicado ni subido ningún contenido.")
+    return 0
+
+
 def cmd_series_animate(args, settings: Settings) -> int:
     """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
     from .motion import render_motion_manifest
@@ -975,6 +991,18 @@ def build_parser() -> argparse.ArgumentParser:
     aud.add_argument("--output", help="output MP3 path (default: manifest path with .mp3)")
     aud.add_argument("--env-file")
     aud.set_defaults(func=cmd_series_audio)
+
+    vis = series_sub.add_parser("visuals", help="generate pending artwork using a local ComfyUI server")
+    vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
+    vis.add_argument("--workflow", required=True, help="ComfyUI workflow exported in API format")
+    vis.add_argument("--server", default="http://127.0.0.1:8188")
+    vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
+    vis.add_argument("--negative-node", default="7", help="workflow node ID for negative prompt")
+    vis.add_argument("--negative-prompt", default="text, watermark, logo, low quality, malformed anatomy, extra limbs")
+    vis.add_argument("--timeout", type=int, default=900)
+    vis.add_argument("--allow-remote", action="store_true", help="allow a non-local ComfyUI host explicitly")
+    vis.add_argument("--env-file")
+    vis.set_defaults(func=cmd_series_visuals)
 
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
