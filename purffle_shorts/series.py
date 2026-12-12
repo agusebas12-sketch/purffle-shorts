@@ -140,7 +140,7 @@ class SeriesProject:
     language: str = "es"
     audience: str = "general"
     premise: str = ""
-    world_bible: dict = field(default_factory=dict)
+    world_bible: WorldBible = field(default_factory=WorldBible)
     characters: list[Character] = field(default_factory=list)
     episodes: list[Episode] = field(default_factory=list)
     seasons: list[SeasonPlan] = field(default_factory=list)
@@ -164,7 +164,7 @@ class SeriesProject:
             raise SeriesValidationError("No repitas formatos.")
         if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", self.language):
             raise SeriesValidationError("Código de idioma no válido (ejemplo: es).")
-        ids: set[str] = set()
+        if not isinstance(self.world_bible, WorldBible):\n            raise SeriesValidationError("La biblia del universo no tiene un formato válido.")\n        ids: set[str] = set()
         for character in self.characters:
             character.validate()
             if character.id in ids:
@@ -190,7 +190,7 @@ class SeriesProject:
     @classmethod
     def from_dict(cls, data: dict) -> "SeriesProject":
         values = dict(data)
-        values["characters"] = [Character(**item) for item in values.get("characters", [])]
+        values["world_bible"] = WorldBible(**values.get("world_bible", {}))\n        values["characters"] = [Character(**item) for item in values.get("characters", [])]
         values["episodes"] = [Episode(**{**item, "scenes": [Scene(**scene) for scene in item.get("scenes", [])]})
                               for item in values.get("episodes", [])]
         values["seasons"] = [SeasonPlan(**item) for item in values.get("seasons", [])]
