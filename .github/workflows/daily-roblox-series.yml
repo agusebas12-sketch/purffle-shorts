@@ -40,6 +40,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
 
+      - name: Validate Instagram publishing configuration
+        env:
+          INSTAGRAM_USER_ID: ${{ vars.INSTAGRAM_USER_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: |
+          test -n "$INSTAGRAM_USER_ID" || {
+            echo "::error::Configura la variable de repositorio INSTAGRAM_USER_ID con el ID de la cuenta profesional de Instagram."
+            exit 1
+          }
+          test -n "$INSTAGRAM_ACCESS_TOKEN" || {
+            echo "::error::Falta el secreto INSTAGRAM_ACCESS_TOKEN."
+            exit 1
+          }
+
       - name: Restore YouTube authorization
         env:
           YOUTUBE_TOKEN_JSON_B64: ${{ secrets.YOUTUBE_TOKEN_JSON_B64 }}
@@ -69,7 +83,7 @@ jobs:
           YT_TOKEN_FILE: ${{ runner.temp }}/token.json
           UPLOAD: "true"
           PUBLISH_TO: "youtube,instagram"
-          INSTAGRAM_USER_ID: "17841424470871658"
+          INSTAGRAM_USER_ID: ${{ vars.INSTAGRAM_USER_ID }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           KEEP_VIDEOS: "true"
           VISUAL_SOURCES: local
