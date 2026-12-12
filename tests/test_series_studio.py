@@ -58,7 +58,7 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     assert (output / "storyboard.md").is_file()
     assets = json.loads((output / "asset-manifest.json").read_text(encoding="utf-8"))
     assert assets["scenes"][0]["provenance"] == "prompt_only_no_image_generated"
-    assert assets["scenes"][0]["suggested_path"].endswith("scene-001-estacion-abandonada.png")
+    assert assets["scenes"][0]["suggested_path"].endswith("scene-001-estaci-n-abandonada.png")
     production = json.loads((output / "production.json").read_text(encoding="utf-8"))
     assert production["human_approval_required"] is True
     assert production["publishing_enabled"] is False
