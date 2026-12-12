@@ -47,8 +47,7 @@ jobs:
               [ -n "${CANDIDATE_ID:-}" ] || continue
               ARTIFACT_COUNT=$(gh api \
                 "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_ID/artifacts" \
-                --jq --arg name "short-$CANDIDATE_NUMBER" \
-                '[.artifacts[] | select(.name == $name and .expired == false)] | length')
+                --jq "[.artifacts[] | select(.name == \"short-$CANDIDATE_NUMBER\" and .expired == false)] | length")
 
               if [ "$ARTIFACT_COUNT" -gt 0 ]; then
                 DATA="$CANDIDATE_ID $CANDIDATE_NUMBER"
