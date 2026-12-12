@@ -80,7 +80,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
     for index, scene in enumerate(scenes, 1):
         if not isinstance(scene, dict):
             raise MotionRenderError(f"Escena {index} no válida.")
-        duration = _number(scene.get("duration"), f"scene[{index}].duration", 0.5, 120)
+        duration = _number(scene.get("duration"), f"scene[{index}].duration", 0.5, 900)
         total += duration
         if total > 900:
             raise MotionRenderError("La duración total supera 15 minutos.")
