@@ -360,6 +360,17 @@ def cmd_series_render(args, settings: Settings) -> int:
     return 0
 
 
+
+def cmd_series_audio(args, settings: Settings) -> int:
+    """Create character dialogue, music and SFX soundtrack from a local manifest."""
+    from .audio import render_dialogue_audio
+
+    output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp3")
+    result = render_dialogue_audio(args.manifest, output)
+    print(f"✔ Banda sonora generada: {result}")
+    print("Voces Edge TTS gratuitas; música y efectos proceden de archivos locales. Sin publicación.")
+    return 0
+
 def cmd_series_animate(args, settings: Settings) -> int:
     """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
     from .motion import render_motion_manifest
@@ -958,6 +969,12 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--directory")
     sr.add_argument("--env-file")
     sr.set_defaults(func=cmd_series_render)
+
+    aud = series_sub.add_parser("audio", help="synthesize character dialogue and mix local music/SFX")
+    aud.add_argument("--manifest", required=True, help="audio JSON manifest with character voices and scene dialogue")
+    aud.add_argument("--output", help="output MP3 path (default: manifest path with .mp3)")
+    aud.add_argument("--env-file")
+    aud.set_defaults(func=cmd_series_audio)
 
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
