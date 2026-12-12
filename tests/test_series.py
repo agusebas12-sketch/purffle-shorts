@@ -67,6 +67,12 @@ def test_slug_rejects_empty_title():
         slugify(" !!! ")
 
 
+def test_slugify_transliterates_spanish_accents_and_enye():
+    assert slugify("Los herederos del vacío") == "los-herederos-del-vacio"
+    assert slugify("Estación y corazón") == "estacion-y-corazon"
+    assert slugify("Año de sueños") == "ano-de-suenos"
+
+
 def test_load_rejects_invalid_project(tmp_path: Path):
     path = tmp_path / "series.json"
     path.write_text('{"title":"Test","genre":["invalid"],"visual_style":"anime"}', encoding="utf-8")
