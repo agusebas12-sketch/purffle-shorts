@@ -1,4 +1,6 @@
-import pytest\n\nfrom purffle_shorts.series import Character, Episode, SeriesProject, SeriesValidationError
+import pytest
+
+from purffle_shorts.series import Character, Episode, SeriesProject, SeriesValidationError
 from purffle_shorts.series_writer import SCREENPLAY_SCHEMA, generate_screenplay, screenplay_prompt
 
 
