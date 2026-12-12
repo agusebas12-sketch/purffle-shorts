@@ -48,7 +48,13 @@ footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-
 <div class="row"><div><label>Número de episodio</label><input id="episodeNo" type="number" min="1" value="1"></div><div><label>Título del episodio</label><input id="episodeTitle" placeholder="La señal"></div></div>
 <label>Sinopsis</label><textarea id="synopsis"></textarea><label>Gancho final</label><textarea id="cliffhanger"></textarea>
 <button class="primary" id="addEpisode">Crear episodio</button><div id="episodes"></div></section>
-<section><h2>04 · Escenas y guion</h2><p class="muted">Selecciona un episodio y añade acciones, planos, indicaciones visuales y diálogos por personaje.</p>
+<section><h2>04 · Escaleta narrativa</h2>
+<p class="muted">Genera una estructura de historia por género, con tiempos orientativos. Funciona sin API ni coste; es una escaleta editable, no un guion dialogado.</p>
+<div class="row"><div><label>Formato</label><select id="outlineFormat"><option value="short">Episodio corto · 9:16</option><option value="long">Capítulo largo · 16:9</option></select></div><div><label>Duración objetivo (segundos)</label><input id="outlineSeconds" type="number" min="30" max="900" value="45"></div></div>
+<div class="actions"><button class="primary" id="makeOutline">Generar escaleta offline</button></div>
+<div id="outlineReport" class="status" style="margin-top:12px">Selecciona un episodio y genera su estructura.</div>
+</section>
+<section><h2>05 · Escenas y guion</h2><p class="muted">Selecciona un episodio y añade acciones, planos, indicaciones visuales y diálogos por personaje.</p>
 <label>Episodio</label><select id="episodeSelect"></select>
 <div class="row"><div><label>Número de escena</label><input id="sceneNo" type="number" min="1" value="1"></div><div><label>Ubicación</label><input id="location" placeholder="Estación abandonada"></div></div>
 <label>Personajes presentes (IDs separados por coma)</label><input id="sceneChars" placeholder="lira,nox">
