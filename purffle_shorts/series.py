@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -432,7 +433,11 @@ def make_next_episode(settings: Settings, *, episode_count: int = 5, duration: i
         end_cta="Sigue la historia mañana",
     )
     producer = Studio(episode_settings, progress=progress)
-    result = producer.make(script=script, upload=upload)
+    try:
+        result = producer.make(script=script, upload=upload)
+    finally:
+        state.pop("_media_dir", None)
+        shutil.rmtree(media_dir, ignore_errors=True)
     published = bool(upload and result.ok and result.status in ("uploaded", "scheduled")
                      and (result.youtube_id or result.status == "scheduled"))
     if published:
@@ -442,9 +447,7 @@ def make_next_episode(settings: Settings, *, episode_count: int = 5, duration: i
             "instagram": (result.posts.get("instagram") or {}).get("status", "not-configured"),
         }
         state["next_episode"] = index + 2
-        state.pop("_media_dir", None)
         _save_state(state_path, state)
     elif not upload:
-        state.pop("_media_dir", None)
         _save_state(state_path, state)
     return result, state, published
