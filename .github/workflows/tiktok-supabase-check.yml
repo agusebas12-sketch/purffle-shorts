@@ -1,0 +1,59 @@
+name: TikTok Supabase Connection Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-supabase:
+    name: Verify Supabase connection (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required secrets and stored TikTok authorization
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+
+          for NAME in SUPABASE_URL SUPABASE_SECRET_KEY; do
+            if [ -z "${!NAME:-}" ]; then
+              echo "ERROR: Falta el secreto $NAME en GitHub Actions."
+              exit 1
+            fi
+          done
+
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *)
+              echo "ERROR: SUPABASE_URL no parece una URL válida de proyecto Supabase."
+              exit 1
+              ;;
+          esac
+
+          RESPONSE_FILE="$(mktemp)"
+          trap 'rm -f "$RESPONSE_FILE"' EXIT
+
+          HTTP=$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/tiktok_tokens?select=id,access_token,refresh_token,open_id,scope&id=eq.1" \
+            -H "apikey: $SUPABASE_SECRET_KEY")
+
+          if [ "$HTTP" != "200" ]; then
+            echo "ERROR: Supabase rechazó la consulta de solo lectura (HTTP $HTTP)."
+            exit 1
+          fi
+
+          if ! jq -e 'length == 1 and (.[0].id == 1) and (.[0].access_token | type == "string" and length > 0) and (.[0].refresh_token | type == "string" and length > 0) and (.[0].open_id | type == "string" and length > 0)' "$RESPONSE_FILE" >/dev/null; then
+            echo "ERROR: La fila esperada no existe o faltan campos de autorización. No se mostrarán tokens."
+            exit 1
+          fi
+
+          echo "OK: GitHub Actions se autenticó en Supabase."
+          echo "OK: Existe una fila de TikTok con access token, refresh token y open_id."
+          echo "OK: No se modificó ningún dato ni se contactó con TikTok."
