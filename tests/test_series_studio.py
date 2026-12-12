@@ -58,6 +58,14 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     assets = json.loads((output / "asset-manifest.json").read_text(encoding="utf-8"))
     assert assets["scenes"][0]["provenance"] == "prompt_only_no_image_generated"
     assert assets["scenes"][0]["suggested_path"].endswith("scene-001-estacion-abandonada.png")
+    sprite = next(item for item in assets["characters"] if item["kind"] == "transparent_character_sprite")
+    assert sprite["suggested_path"] == "assets/characters/lira-sprite.png"
+    motion = json.loads((output / "motion-manifest.json").read_text(encoding="utf-8"))
+    assert motion["schema_version"] == 1
+    assert motion["scenes"][0]["background"] == assets["scenes"][0]["suggested_path"]
+    assert motion["scenes"][0]["layers"][0]["sprite"] == sprite["suggested_path"]
+    assert motion["scenes"][0]["layers"][0]["keyframes"][0]["at"] == 0
+    assert motion["scenes"][0]["layers"][0]["keyframes"][-1]["at"] == 1
     production = json.loads((output / "production.json").read_text(encoding="utf-8"))
     assert production["human_approval_required"] is True
     assert production["publishing_enabled"] is False
