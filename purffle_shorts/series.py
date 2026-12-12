@@ -190,7 +190,8 @@ class SeriesProject:
     @classmethod
     def from_dict(cls, data: dict) -> "SeriesProject":
         values = dict(data)
-        values["world_bible"] = WorldBible(**values.get("world_bible", {}))\n        values["characters"] = [Character(**item) for item in values.get("characters", [])]
+        values["world_bible"] = WorldBible(**values.get("world_bible", {}))
+        values["characters"] = [Character(**item) for item in values.get("characters", [])]
         values["episodes"] = [Episode(**{**item, "scenes": [Scene(**scene) for scene in item.get("scenes", [])]})
                               for item in values.get("episodes", [])]
         values["seasons"] = [SeasonPlan(**item) for item in values.get("seasons", [])]
