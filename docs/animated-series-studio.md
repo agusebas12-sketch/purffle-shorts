@@ -34,7 +34,7 @@ Purffle is an original animated-series studio, not a single-format Shorts genera
 - `ContinuityEngine`: canon retrieval and contradiction checks.
 - `DistributionAdapter`: platform-specific packaging, not story authoring.
 
-The first implementation slice in `purffle_shorts/series.py` introduces validated, serializable series, character and episode records, plus atomic JSON persistence. It is intentionally not presented as a completed animation or publishing engine.
+The first two implementation slices in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list` and `screenplay`. These are creative planning tools, not a completed animation or publishing engine.
 
 ## Storage layout
 
@@ -59,8 +59,9 @@ Project files are durable source-of-truth data. Generated media is stored separa
 
 ## Implementation milestones
 
-- **M1 — project model:** series/character/episode schema, validation, persistence and tests. (This PR.)
-- **M2 — creative workflow:** world bible, season planner, screenplay schema, episode CLI and Studio UI.
+- **M1 — project model:** series/character/episode schema, validation, persistence and tests. (Implemented.)
+- **M2 — creative planning:** world bible, season planner, scene/dialogue schema, episode CLI and screenplay-manifest export. (Implemented in this PR.)
+- **M2b — Studio UI and assisted writing:** visual project editor, season/episode planner UI, optional LLM-assisted outlines and script drafts with approval gates.
 - **M3 — visual production:** style profiles, character reference sheets, asset registry and pluggable image/animation backends.
 - **M4 — audio and editing:** stable voice casting, dialogue timing, music/SFX, chapter assembly and bespoke short edits.
 - **M5 — continuity and quality:** canon checks, episode state machine, resumable production and human approval.
