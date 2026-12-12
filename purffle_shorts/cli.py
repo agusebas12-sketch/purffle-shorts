@@ -709,6 +709,25 @@ def cmd_series_screenplay(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_outline(args, settings: Settings) -> int:
+    from .series import load_project
+    from .story_engine import export_episode_blueprint
+
+    root = _series_root(args, settings)
+    project = load_project(_find_series(root, args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    output = Path(args.output) if args.output else (
+        root / project.slug / "episodes" / f"episode-{episode.number:03d}" / f"outline-{args.format}.json"
+    )
+    result = export_episode_blueprint(project, episode, output, args.format, args.seconds)
+    print(f"✔ Escaleta narrativa exportada: {result}")
+    print("Incluye beats por género y tiempos orientativos. Es una escaleta editable, no un guion dialogado.")
+    print("No usa IA externa, no genera medios y no publica.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="purffle-shorts", description="Autonomous AI YouTube Shorts studio.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -845,6 +864,15 @@ def build_parser() -> argparse.ArgumentParser:
     el.add_argument("--directory")
     el.add_argument("--env-file")
     el.set_defaults(func=cmd_series_episode_list)
+    so = series_sub.add_parser("outline", help="create an offline genre-aware episode beat sheet")
+    so.add_argument("--series", required=True)
+    so.add_argument("--number", type=int, required=True)
+    so.add_argument("--format", choices=["short", "long"], default="short")
+    so.add_argument("--seconds", type=int, help="target duration: 30-60 short or 300-900 long")
+    so.add_argument("--output")
+    so.add_argument("--directory")
+    so.add_argument("--env-file")
+    so.set_defaults(func=cmd_series_outline)
     sp = series_sub.add_parser("screenplay", help="export a validated episode screenplay manifest")
     sp.add_argument("--series", required=True)
     sp.add_argument("--number", type=int, required=True)
