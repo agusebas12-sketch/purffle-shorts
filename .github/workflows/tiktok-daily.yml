@@ -1,8 +1,11 @@
-
-name: TikTok Daily
+name: TikTok Draft Upload
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Daily Spanish Short"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
@@ -10,33 +13,51 @@ permissions:
 
 jobs:
   subir-borrador:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Encontrar la última ejecución exitosa de YouTube
+      - name: Identificar la ejecución de YouTube
         id: latest
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
         shell: bash
         run: |
           set -euo pipefail
 
-          DATA=$(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/daily-short.yml/runs?status=success&per_page=10" \
-            --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0] | if . == null then empty else "\(.id) \(.run_number)" end')
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            if [ "$EVENT_CONCLUSION" != "success" ] || [ "$EVENT_BRANCH" != "main" ]; then
+              echo "La ejecución de YouTube no terminó correctamente en main."
+              exit 1
+            fi
+            RUN_ID="$EVENT_RUN_ID"
+            RUN_NUMBER="$EVENT_RUN_NUMBER"
+          else
+            DATA=$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/daily-short.yml/runs?status=success&per_page=20" \
+              --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0] | if . == null then empty else "\(.id) \(.run_number)" end')
 
-          if [ -z "$DATA" ]; then
-            echo "ERROR: No se encontró una ejecución exitosa de YouTube."
-            exit 1
+            if [ -z "$DATA" ]; then
+              echo "ERROR: No se encontró una ejecución exitosa de YouTube."
+              exit 1
+            fi
+
+            RUN_ID=$(awk '{print $1}' <<< "$DATA")
+            RUN_NUMBER=$(awk '{print $2}' <<< "$DATA")
           fi
 
-          echo "run_id=$(awk '{print $1}' <<< "$DATA")" >> "$GITHUB_OUTPUT"
-          echo "run_number=$(awk '{print $2}' <<< "$DATA")" >> "$GITHUB_OUTPUT"
-          echo "Ejecución de YouTube encontrada: $DATA"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Ejecución de YouTube seleccionada: $RUN_NUMBER"
 
       - name: Descargar el Short generado por YouTube
         uses: actions/download-artifact@v4
@@ -44,7 +65,7 @@ jobs:
           name: short-${{ steps.latest.outputs.run_number }}
           repository: ${{ github.repository }}
           run-id: ${{ steps.latest.outputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           path: video
 
       - name: Preparar herramientas
@@ -54,50 +75,112 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq curl
 
-      - name: Subir vídeo a TikTok como borrador
+      - name: Renovar autorización y subir el vídeo como borrador
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
 
           WORK_DIR=$(mktemp -d)
-          trap 'rm -rf "$WORK_DIR"; unset TOKEN UPLOAD_URL' EXIT
+          trap 'rm -rf "$WORK_DIR"; unset ACCESS_TOKEN REFRESH_TOKEN UPLOAD_URL' EXIT
+
+          for NAME in SUPABASE_URL SUPABASE_SECRET_KEY TIKTOK_CLIENT_KEY TIKTOK_CLIENT_SECRET; do
+            if [ -z "${!NAME:-}" ]; then
+              echo "ERROR: Falta el secreto requerido: $NAME."
+              exit 1
+            fi
+          done
 
           VIDEO=$(find video -type f -name '*.mp4' -print -quit)
-
           if [ -z "$VIDEO" ]; then
             echo "ERROR: No se encontró ningún MP4 descargado."
             exit 1
           fi
-
-          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SECRET_KEY:-}" ]; then
-            echo "ERROR: Faltan los secretos de Supabase."
-            exit 1
-          fi
-
           SIZE=$(stat -c%s "$VIDEO")
-          echo "Vídeo encontrado: $VIDEO ($SIZE bytes)"
+          echo "Vídeo preparado ($SIZE bytes)."
 
-          HTTP=$(curl -sS -o "$WORK_DIR/supabase.json" -w '%{http_code}' \
-            "$SUPABASE_URL/rest/v1/tiktok_tokens?select=access_token&id=eq.1" \
+          HTTP=$(curl -sS -o "$WORK_DIR/stored.json" -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/tiktok_tokens?select=refresh_token,open_id,scope&id=eq.1" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Authorization: Bearer $SUPABASE_SECRET_KEY")
 
           if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ]; then
-            echo "ERROR: Supabase respondió HTTP $HTTP."
+            echo "ERROR: No se pudo leer la autorización de TikTok en Supabase (HTTP $HTTP)."
             exit 1
           fi
 
-          TOKEN=$(jq -er '.[0].access_token | select(type == "string" and length > 0)' \
-            "$WORK_DIR/supabase.json") || {
-              echo "ERROR: No se encontró el token de TikTok en el registro id=1."
-              exit 1
-            }
+          REFRESH_TOKEN=$(jq -er '.[0].refresh_token | select(type == "string" and length > 0)' "$WORK_DIR/stored.json") || {
+            echo "ERROR: No hay refresh token guardado en Supabase."
+            exit 1
+          }
+          STORED_OPEN_ID=$(jq -r '.[0].open_id // empty' "$WORK_DIR/stored.json")
+          STORED_SCOPE=$(jq -r '.[0].scope // "user.info.basic,video.upload"' "$WORK_DIR/stored.json")
+          rm -f "$WORK_DIR/stored.json"
 
-          rm -f "$WORK_DIR/supabase.json"
+          HTTP=$(curl -sS -o "$WORK_DIR/refreshed.json" -w '%{http_code}' \
+            -X POST "https://open.tiktokapis.com/v2/oauth/token/" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "client_key=$TIKTOK_CLIENT_KEY" \
+            --data-urlencode "client_secret=$TIKTOK_CLIENT_SECRET" \
+            --data-urlencode "grant_type=refresh_token" \
+            --data-urlencode "refresh_token=$REFRESH_TOKEN")
+
+          if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ] || ! jq -e '.access_token and .refresh_token and .expires_in' "$WORK_DIR/refreshed.json" >/dev/null; then
+            echo "ERROR: TikTok no pudo renovar la autorización (HTTP $HTTP)."
+            jq -c '{error: .error, error_description: .error_description}' "$WORK_DIR/refreshed.json" 2>/dev/null || true
+            exit 1
+          fi
+
+          ACCESS_TOKEN=$(jq -er '.access_token' "$WORK_DIR/refreshed.json")
+          NEW_REFRESH_TOKEN=$(jq -er '.refresh_token' "$WORK_DIR/refreshed.json")
+          OPEN_ID=$(jq -r --arg old "$STORED_OPEN_ID" '.open_id // $old' "$WORK_DIR/refreshed.json")
+          SCOPE=$(jq -r --arg old "$STORED_SCOPE" '.scope // $old' "$WORK_DIR/refreshed.json")
+          EXPIRES_IN=$(jq -er '.expires_in' "$WORK_DIR/refreshed.json")
+          REFRESH_EXPIRES_IN=$(jq -r '.refresh_expires_in // empty' "$WORK_DIR/refreshed.json")
+
+          EXPIRES_AT=$(date -u -d "+$EXPIRES_IN seconds" +%Y-%m-%dT%H:%M:%SZ)
+          if [ -n "$REFRESH_EXPIRES_IN" ]; then
+            REFRESH_EXPIRES_AT=$(date -u -d "+$REFRESH_EXPIRES_IN seconds" +%Y-%m-%dT%H:%M:%SZ)
+          else
+            REFRESH_EXPIRES_AT=$(date -u -d "+365 days" +%Y-%m-%dT%H:%M:%SZ)
+          fi
+
+          jq -n \
+            --arg access_token "$ACCESS_TOKEN" \
+            --arg refresh_token "$NEW_REFRESH_TOKEN" \
+            --arg open_id "$OPEN_ID" \
+            --arg scope "$SCOPE" \
+            --arg expires_at "$EXPIRES_AT" \
+            --arg refresh_expires_at "$REFRESH_EXPIRES_AT" \
+            '{
+              access_token: $access_token,
+              refresh_token: $refresh_token,
+              open_id: (if $open_id == "" then null else $open_id end),
+              scope: $scope,
+              expires_at: $expires_at,
+              refresh_expires_at: $refresh_expires_at,
+              updated_at: (now | todate)
+            }' > "$WORK_DIR/update.json"
+
+          HTTP=$(curl -sS -o "$WORK_DIR/update-response.txt" -w '%{http_code}' \
+            -X PATCH "$SUPABASE_URL/rest/v1/tiktok_tokens?id=eq.1" \
+            -H "apikey: $SUPABASE_SECRET_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            --data-binary "@$WORK_DIR/update.json")
+
+          if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ]; then
+            echo "ERROR: No se pudieron guardar los tokens renovados en Supabase (HTTP $HTTP)."
+            exit 1
+          fi
+          rm -f "$WORK_DIR/refreshed.json" "$WORK_DIR/update.json" "$WORK_DIR/update-response.txt"
+          echo "Autorización renovada y rotación guardada en Supabase."
 
           BODY=$(jq -n --argjson size "$SIZE" '{
             source_info: {
@@ -110,14 +193,13 @@ jobs:
 
           HTTP=$(curl -sS -o "$WORK_DIR/init.json" -w '%{http_code}' \
             https://open.tiktokapis.com/v2/post/publish/inbox/video/init/ \
-            -H "Authorization: Bearer $TOKEN" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             -d "$BODY")
 
           API_CODE=$(jq -r '.error.code // "unknown"' "$WORK_DIR/init.json")
-
           if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ] || [ "$API_CODE" != "ok" ]; then
-            echo "ERROR: TikTok rechazó la solicitud (HTTP $HTTP)."
+            echo "ERROR: TikTok rechazó la solicitud de borrador (HTTP $HTTP)."
             jq -c '{error: .error}' "$WORK_DIR/init.json" 2>/dev/null || true
             exit 1
           fi
@@ -137,10 +219,7 @@ jobs:
             exit 1
           fi
 
-          unset TOKEN UPLOAD_URL
-
-          echo "TikTok aceptó la carga del vídeo."
+          unset ACCESS_TOKEN UPLOAD_URL
+          echo "TikTok aceptó el vídeo para su bandeja de borradores."
           echo "ID de seguimiento: $PUBLISH_ID"
-          echo "La carga no confirma una publicación pública."
-          echo "Revisa TikTok para completar el proceso de borrador."
-          
+          echo "No se ha realizado ninguna publicación pública."
