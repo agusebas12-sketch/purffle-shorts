@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -390,7 +389,7 @@ def _episode_script(state: dict, episode: dict, duration: int):
         "cast": [chars[0]["name"], chars[1]["name"]],
         "scenes": scenes,
         "description": (
-            f"{episode['description']}\\n\\nSerie: {state['title']} — Capítulo {episode['number']} de "
+            f"{episode['description']}\n\nSerie: {state['title']} — Capítulo {episode['number']} de "
             f"{len(state['episodes'])}. Sigue la historia para no perderte el próximo capítulo."
         ),
         "hashtags": ["#roblox", "#mininovela", "#historias", "#capitulos"],
