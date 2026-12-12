@@ -148,5 +148,5 @@ def export_episode_blueprint(
     blueprint = build_episode_blueprint(project, episode, format, target_seconds)
     destination = Path(output).expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(blueprint, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    destination.write_text(json.dumps(blueprint, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return destination
