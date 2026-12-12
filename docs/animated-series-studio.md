@@ -212,3 +212,28 @@ purffle-shorts series visuals --manifest path/to/asset-manifest.json --workflow 
 The command submits each pending character reference, transparent sprite and scene keyframe prompt, waits for ComfyUI, validates the returned image, and saves it to the manifest's suggested path. The default server is `http://127.0.0.1:8188`; remote hosts are rejected unless the operator explicitly passes `--allow-remote`. Override node IDs with `--positive-node` and `--negative-node`. Use a ComfyUI workflow/model capable of producing transparent PNGs for character cut-outs; ordinary image workflows may return opaque backgrounds and those need manual cleanup before animation. Generation is local and model-dependent: it is not guaranteed to run on a phone or low-memory device, and no model weights are bundled.
 
 This produces original artwork, not finished animation. Feed approved transparent character sprites into the existing 2D layer/keyframe renderer; separate body-part layers can be animated independently. Facial rigging, automatic lip-sync and automatic motion planning remain future work. Nothing in this command uploads or publishes.
+
+
+### Expression and mouth-state animation
+
+The 2D renderer also supports per-layer PNG variants (for example `neutral`, `blink`, `talk`, `smile`, `sad`) and normalized `state_keyframes`. At render time it switches the visible transparent sprite at the specified points while the same layer continues its body position/scale/rotation animation. This enables manually authored facial-expression and mouth-flap sequences without a paid service. The variants must be aligned PNG exports from the same character model; the renderer does not invent facial art or claim phoneme-accurate lip-sync. Independent layers can be used for torso, head, arms and face parts to form a cut-out puppet rig.
+
+Example layer:
+
+```json
+{
+  "sprite": "assets/characters/hero-neutral.png",
+  "variants": {
+    "neutral": "assets/characters/hero-neutral.png",
+    "talk": "assets/characters/hero-mouth-open.png",
+    "blink": "assets/characters/hero-blink.png"
+  },
+  "state_keyframes": [
+    {"at": 0, "state": "neutral"},
+    {"at": 0.2, "state": "talk"},
+    {"at": 0.45, "state": "neutral"},
+    {"at": 0.7, "state": "blink"},
+    {"at": 1, "state": "neutral"}
+  ]
+}
+```
