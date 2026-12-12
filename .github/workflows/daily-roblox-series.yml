@@ -69,7 +69,7 @@ jobs:
           YT_TOKEN_FILE: ${{ runner.temp }}/token.json
           UPLOAD: "true"
           PUBLISH_TO: "youtube,instagram"
-          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_USER_ID: "17841424470871658"
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           KEEP_VIDEOS: "true"
           VISUAL_SOURCES: local
