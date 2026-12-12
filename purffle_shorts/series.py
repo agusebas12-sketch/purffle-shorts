@@ -84,6 +84,10 @@ class Scene:
                 raise SeriesValidationError("Cada diálogo necesita character_id y texto.")
             if line["character_id"] not in character_ids:
                 raise SeriesValidationError(f"Diálogo asignado a personaje desconocido: {line['character_id']}")
+            if line["character_id"] not in self.characters:
+                raise SeriesValidationError(
+                    f"El personaje {line['character_id']} habla sin estar presente en la escena {self.number}."
+                )
 
 
 @dataclass
@@ -190,7 +194,7 @@ class SeriesProject:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "SeriesProject":
+    def from_dict(cls, data: dict) -> SeriesProject:
         values = dict(data)
         values["world_bible"] = WorldBible(**values.get("world_bible", {}))
         values["characters"] = [Character(**item) for item in values.get("characters", [])]
