@@ -140,3 +140,16 @@ purffle-shorts series animate --manifest path/to/motion.json --output renders/sc
 ```
 
 The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
+
+
+### Integrated production handoff
+
+Every new production pack now also includes `motion-manifest.json`. It is pre-populated with each scene background path, transparent sprite paths for the characters present in that scene, duration, and editable start/end motion keyframes. The asset manifest now requests both a character model reference and a separate transparent full-body sprite. These are prompts and file slots only; the pack does not claim that artwork has been generated.
+
+After placing the PNG backgrounds and transparent character sprites at the exact paths listed in `asset-manifest.json`, review the motion keyframes in `motion-manifest.json` and render from the production directory:
+
+```bash
+purffle-shorts series animate --manifest motion-manifest.json --output renders/episode-motion.mp4
+```
+
+The renderer rejects asset paths that escape the production directory. It supports both short and long episodes up to 15 minutes total. Each scene is limited by the total manifest duration, not by the short-form format. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
