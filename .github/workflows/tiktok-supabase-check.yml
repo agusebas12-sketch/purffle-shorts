@@ -1,4 +1,5 @@
 name: TikTok Supabase Connection Check
+# Trigger a read-only verification run.
 
 on:
   workflow_dispatch:
