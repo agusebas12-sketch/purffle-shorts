@@ -101,3 +101,42 @@ purffle-shorts series write --series <slug> --number 1 --format long
 The writer uses Ollama locally (`llama3.1` by default), with no paid API call or automatic remote fallback. Install/run Ollama and pull a compatible model first. To deliberately use the remote provider configured in the environment, add `--allow-remote`; that provider may incur costs. The generated screenplay includes scene action, character dialogue, shot/camera direction, visual prompts, sound notes, timing, cliffhanger and new canon facts. It validates scene numbering, character references and duration before saving.
 
 This is a full text screenplay and production handoff, not generated visual media. It does not create character model sheets or PNGs, animate bodies/faces, synthesize per-character voices, or publish. Those require compatible visual/motion/audio engines and remain separate milestones. The old daily content workflow now exits without publishing, pending merge of this PR.
+
+
+## Offline 2D character-layer animation
+
+The new `series animate` command adds a practical, free motion stage between artwork preparation and final editing. It composites transparent PNG character cut-outs over supplied scene backgrounds and interpolates per-character position, scale and rotation with eased keyframes. This produces actual frame-by-frame movement of character layers; it is not AI-generated full-body animation, skeletal rigging or lip-sync. Character art and scene backgrounds must be supplied by the creator.
+
+Example `motion.json` (paths are relative to the manifest file):
+
+```json
+{
+  "schema_version": 1,
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "scenes": [
+    {
+      "duration": 4,
+      "background": "art/station.png",
+      "layers": [
+        {
+          "sprite": "characters/lira.png",
+          "keyframes": [
+            {"at": 0, "x": 0.2, "y": 0.72, "scale": 1},
+            {"at": 1, "x": 0.72, "y": 0.72, "scale": 1.08, "rotation": 3}
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Run:
+
+```bash
+purffle-shorts series animate --manifest path/to/motion.json --output renders/scene-motion.mp4
+```
+
+The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
