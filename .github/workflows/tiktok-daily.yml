@@ -106,8 +106,7 @@ jobs:
 
           HTTP=$(curl -sS -o "$WORK_DIR/stored.json" -w '%{http_code}' \
             "$SUPABASE_URL/rest/v1/tiktok_tokens?select=refresh_token,open_id,scope&id=eq.1" \
-            -H "apikey: $SUPABASE_SECRET_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SECRET_KEY")
+            -H "apikey: $SUPABASE_SECRET_KEY")
 
           if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ]; then
             echo "ERROR: No se pudo leer la autorización de TikTok en Supabase (HTTP $HTTP)."
@@ -170,7 +169,6 @@ jobs:
           HTTP=$(curl -sS -o "$WORK_DIR/update-response.txt" -w '%{http_code}' \
             -X PATCH "$SUPABASE_URL/rest/v1/tiktok_tokens?id=eq.1" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/json" \
             -H "Prefer: return=minimal" \
             --data-binary "@$WORK_DIR/update.json")
@@ -182,12 +180,27 @@ jobs:
           rm -f "$WORK_DIR/refreshed.json" "$WORK_DIR/update.json" "$WORK_DIR/update-response.txt"
           echo "Autorización renovada y rotación guardada en Supabase."
 
-          BODY=$(jq -n --argjson size "$SIZE" '{
+          # TikTok requires files over 64 MB to be sent in sequential chunks.
+          # Balance the chunks so every chunk stays between 5 MB and 64 MB.
+          if [ "$SIZE" -le 67108864 ]; then
+            CHUNK_SIZE="$SIZE"
+            CHUNK_COUNT=1
+          else
+            CHUNK_COUNT=$(( (SIZE + 67108863) / 67108864 ))
+            CHUNK_SIZE=$(( SIZE / CHUNK_COUNT ))
+          fi
+
+          if [ "$CHUNK_COUNT" -gt 1000 ] || [ "$CHUNK_SIZE" -lt 1 ]; then
+            echo "ERROR: El vídeo supera los límites de transferencia de TikTok."
+            exit 1
+          fi
+
+          BODY=$(jq -n --argjson size "$SIZE" --argjson chunk "$CHUNK_SIZE" --argjson count "$CHUNK_COUNT" '{
             source_info: {
               source: "FILE_UPLOAD",
               video_size: $size,
-              chunk_size: $size,
-              total_chunk_count: 1
+              chunk_size: $chunk,
+              total_chunk_count: $count
             }
           }')
 
@@ -207,17 +220,41 @@ jobs:
           UPLOAD_URL=$(jq -er '.data.upload_url' "$WORK_DIR/init.json")
           PUBLISH_ID=$(jq -er '.data.publish_id' "$WORK_DIR/init.json")
 
-          HTTP=$(curl -sS -o "$WORK_DIR/upload.txt" -w '%{http_code}' \
-            -X PUT "$UPLOAD_URL" \
-            -H "Content-Type: video/mp4" \
-            -H "Content-Length: $SIZE" \
-            -H "Content-Range: bytes 0-$((SIZE - 1))/$SIZE" \
-            --data-binary "@$VIDEO")
+          OFFSET=0
+          for ((INDEX=0; INDEX<CHUNK_COUNT; INDEX++)); do
+            REMAINING=$((SIZE - OFFSET))
+            if [ "$INDEX" -eq $((CHUNK_COUNT - 1)) ]; then
+              CHUNK_BYTES="$REMAINING"
+            else
+              CHUNK_BYTES="$CHUNK_SIZE"
+            fi
+            LAST_BYTE=$((OFFSET + CHUNK_BYTES - 1))
+            CHUNK_FILE="$WORK_DIR/chunk-$INDEX.bin"
 
-          if [ "$HTTP" -lt 200 ] || [ "$HTTP" -ge 300 ]; then
-            echo "ERROR: La carga del vídeo falló con HTTP $HTTP."
-            exit 1
-          fi
+            dd if="$VIDEO" of="$CHUNK_FILE" iflag=skip_bytes,count_bytes \
+              skip="$OFFSET" count="$CHUNK_BYTES" status=none
+
+            HTTP=$(curl -sS -o "$WORK_DIR/upload-$INDEX.txt" -w '%{http_code}' \
+              -X PUT "$UPLOAD_URL" \
+              -H "Content-Type: video/mp4" \
+              -H "Content-Length: $CHUNK_BYTES" \
+              -H "Content-Range: bytes $OFFSET-$LAST_BYTE/$SIZE" \
+              --data-binary "@$CHUNK_FILE")
+
+            if [ "$INDEX" -eq $((CHUNK_COUNT - 1)) ]; then
+              if [ "$HTTP" != "201" ]; then
+                echo "ERROR: TikTok no confirmó el último bloque (HTTP $HTTP)."
+                exit 1
+              fi
+            elif [ "$HTTP" != "206" ]; then
+              echo "ERROR: TikTok rechazó el bloque $((INDEX + 1)) (HTTP $HTTP)."
+              exit 1
+            fi
+
+            rm -f "$CHUNK_FILE" "$WORK_DIR/upload-$INDEX.txt"
+            OFFSET=$((LAST_BYTE + 1))
+          done
+
 
           unset ACCESS_TOKEN UPLOAD_URL
           echo "TikTok aceptó el vídeo para su bandeja de borradores."
