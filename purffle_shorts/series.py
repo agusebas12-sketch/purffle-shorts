@@ -211,8 +211,7 @@ def save_project(project: SeriesProject, root: str | Path) -> Path:
         raise SeriesValidationError("Ruta de proyecto no válida.")
     destination.mkdir(parents=True, exist_ok=True)
     target = destination / "series.json"
-    payload = json.dumps(project.to_dict(), ensure_ascii=False, indent=2) + "
-"
+    payload = json.dumps(project.to_dict(), ensure_ascii=False, indent=2) + "\n"
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=destination, delete=False) as handle:
         handle.write(payload)
         temporary = Path(handle.name)
