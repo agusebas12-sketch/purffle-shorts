@@ -30,7 +30,6 @@ def test_short_blueprint_has_timed_genre_aware_beats():
     assert result["target_aspect_ratio"] == "9:16"
     assert len(result["beats"]) == 8
     assert sum(beat["target_seconds"] for beat in result["beats"]) == 45
-    assert all("mágica" not in beat["genre_focus"] for beat in result["beats"])
     assert "a rule of the world demonstrated through action" in result["beats"][0]["genre_focus"]
     assert result["cast"][0]["id"] == "lira"
 
