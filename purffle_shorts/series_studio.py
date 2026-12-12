@@ -11,8 +11,8 @@ from pathlib import Path
 
 from .series import (
     Episode,
-    episode_manifest,
     SeriesProject,
+    episode_manifest,
     slugify,
 )
 
