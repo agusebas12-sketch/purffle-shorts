@@ -261,6 +261,32 @@ def print_result(r) -> None:
           + (f"\n  https://youtube.com/shorts/{r.youtube_id}" if r.youtube_id else "") + _posts(r))
 
 
+
+def cmd_series(args, s: Settings) -> int:
+    from .series import make_next_episode
+
+    line = live_line(args)
+    try:
+        result, state, published = make_next_episode(
+            s, episode_count=args.episodes, duration=args.target_seconds or 55,
+            upload=not args.no_upload, progress=line,
+        )
+    finally:
+        end_live(line)
+
+    print(f"\nSerie: {state['title']}")
+    print(f"Temporada: {state['next_episode'] - 1 if published else state['next_episode']}/{len(state['episodes'])}")
+    print_result(result)
+    if args.no_upload and result.ok:
+        print("Vista previa generada. El capítulo no se ha marcado como publicado.")
+        return 0
+    if published:
+        print("Capítulo publicado; el siguiente se preparará en la próxima ejecución.")
+        return 0
+    print("El capítulo no se ha marcado como publicado. Se conservará para reintentar.")
+    return 1
+
+
 def cmd_demo(args, s: Settings) -> int:
     from .pipeline import Studio
     s = s.with_overrides(offline=True, upload=False)
@@ -476,6 +502,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--workers", type=int, help="videos made in parallel")
     r.add_argument("--delay", type=int, help="seconds between batches")
     r.set_defaults(func=cmd_run)
+
+    rs = sub.add_parser("series", help="create and publish the next episode of an original blocky-avatar mini-series")
+    _common(rs)
+    rs.add_argument("--episodes", type=int, default=5, help="episodes per season (3-10; default 5)")
+    rs.set_defaults(func=cmd_series)
 
     m = sub.add_parser("make", help="make one video now")
     _common(m)
