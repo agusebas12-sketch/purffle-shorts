@@ -203,6 +203,38 @@ def build_settings(args: argparse.Namespace) -> Settings:
     return s
 
 
+def cmd_series_write(args, settings: Settings) -> int:
+    """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
+    from .llm import LLM
+    from .series import load_project, save_project
+    from .series_writer import generate_screenplay
+
+    project_path = _find_series(_series_root(args, settings), args.series)
+    project = load_project(project_path)
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    if args.allow_remote:
+        model_settings = settings
+        print("Aviso: se utilizará el proveedor remoto configurado; puede generar costes según tu cuenta.")
+    else:
+        model_settings = settings.with_overrides(llm_provider="ollama", llm_model=args.model or "llama3.1")
+        print(f"Modo local sin coste de API: Ollama ({args.model or 'llama3.1'}).")
+    llm = LLM(model_settings)
+    result = generate_screenplay(project, episode, llm, args.format)
+    saved = save_project(project, project_path.parent.parent)
+    output = Path(args.output) if args.output else (
+        project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "production" / "screenplay.json"
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    print(f"✔ Guion completo guardado: {output}")
+    print(f"✔ Proyecto actualizado: {saved}")
+    print(f"Escenas: {result['scene_count']} · Duración estimada: {result['estimated_seconds']} s")
+    print("Solo se ha escrito el guion. No se han generado imágenes, animado personajes ni publicado contenido.")
+    return 0
+
+
 def cmd_series_quality(args, settings: Settings) -> int:
     from .series import load_project
     from .series_studio import continuity_report, quality_report
@@ -881,6 +913,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--env-file")
     sp.set_defaults(func=cmd_series_screenplay)
 
+
+    sw = series_sub.add_parser("write", help="write a complete screenplay using a local model by default")
+    sw.add_argument("--series", required=True)
+    sw.add_argument("--number", type=int, required=True)
+    sw.add_argument("--format", choices=["short", "long"], default="short")
+    sw.add_argument("--model", default="llama3.1", help="local Ollama model (no API cost)")
+    sw.add_argument("--allow-remote", action="store_true", help="explicitly allow the configured remote LLM provider")
+    sw.add_argument("--output")
+    sw.add_argument("--directory")
+    sw.add_argument("--env-file")
+    sw.set_defaults(func=cmd_series_write)
 
     sq = series_sub.add_parser("quality-check", help="run continuity and production checks")
     sq.add_argument("--series", required=True)
