@@ -97,7 +97,36 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
             if not sprite.is_file() or sprite.suffix.lower() != ".png":
                 raise MotionRenderError(f"Sprite PNG inexistente: {sprite}")
-            clean_layers.append({"sprite": sprite, "keyframes": _keyframes(layer)})
+            variants_data = layer.get("variants", {})
+            if not isinstance(variants_data, dict):
+                raise MotionRenderError("variants debe ser un mapa de estados a archivos PNG.")
+            variants = {}
+            for state, relative_path in variants_data.items():
+                if not isinstance(state, str) or not state or not isinstance(relative_path, str):
+                    raise MotionRenderError("Cada variante necesita un nombre de estado y una ruta PNG.")
+                variant_path = _asset_path(base, relative_path, "variante")
+                if not variant_path.is_file() or variant_path.suffix.lower() != ".png":
+                    raise MotionRenderError(f"Sprite de variante inexistente: {variant_path}")
+                variants[state] = variant_path
+            state_frames = layer.get("state_keyframes", [])
+            if not isinstance(state_frames, list):
+                raise MotionRenderError("state_keyframes debe ser una lista.")
+            clean_states = []
+            previous_state_at = -1.0
+            for state_frame in state_frames:
+                if not isinstance(state_frame, dict) or state_frame.get("state") not in variants:
+                    raise MotionRenderError("Cada estado facial debe referenciar una variante existente.")
+                at = _number(state_frame.get("at"), "state_keyframe.at", 0, 1)
+                if at <= previous_state_at:
+                    raise MotionRenderError("Los estados faciales deben estar ordenados y no repetirse.")
+                previous_state_at = at
+                clean_states.append({"at": at, "state": state_frame["state"]})
+            if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
+                raise MotionRenderError("Los estados faciales deben cubrir la escena: at=0 y at=1.")
+            clean_layers.append({
+                "sprite": sprite, "keyframes": _keyframes(layer),
+                "variants": variants, "state_keyframes": clean_states,
+            })
         prepared.append({"duration": duration, "background": background, "layers": clean_layers})
     return width, height, fps, prepared
 
@@ -117,7 +146,15 @@ def compose_frame(background_path: Path, layers: list[dict], progress: float, si
     width, height = size
     canvas = Image.open(background_path).convert("RGB").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
     for layer in layers:
-        sprite = Image.open(layer["sprite"]).convert("RGBA")
+        sprite_path = layer["sprite"]
+        if layer.get("state_keyframes"):
+            active_state = layer["state_keyframes"][0]["state"]
+            for state_frame in layer["state_keyframes"]:
+                if state_frame["at"] > progress:
+                    break
+                active_state = state_frame["state"]
+            sprite_path = layer["variants"][active_state]
+        sprite = Image.open(sprite_path).convert("RGBA")
         pose = _pose(layer["keyframes"], progress)
         target_width = max(1, round(sprite.width * pose["scale"] * width / 720))
         target_height = max(1, round(sprite.height * pose["scale"] * width / 720))
