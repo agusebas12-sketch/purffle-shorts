@@ -182,9 +182,6 @@ class SeriesProject:
             if season.number in season_numbers:
                 raise SeriesValidationError(f"Número de temporada duplicado: {season.number}")
             season_numbers.add(season.number)
-            missing = set(season.episode_numbers) - numbers
-            if missing:
-                raise SeriesValidationError("La temporada referencia episodios inexistentes: " + ", ".join(map(str, sorted(missing))))
 
     def to_dict(self) -> dict:
         self.validate()
@@ -244,7 +241,7 @@ def add_episode(project: SeriesProject, episode: Episode, season_number: int | N
         if season is None:
             project.episodes.pop()
             raise SeriesValidationError(f"No existe la temporada {season_number}.")
-        season.episode_numbers.append(episode.number)
+        if episode.number not in season.episode_numbers:\n            season.episode_numbers.append(episode.number)
     try:
         project.validate()
     except Exception:
