@@ -153,3 +153,47 @@ purffle-shorts series animate --manifest motion-manifest.json --output renders/e
 ```
 
 The renderer rejects asset paths that escape the production directory. It supports both short and long episodes up to 15 minutes total. Each scene is limited by the total manifest duration, not by the short-form format. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
+
+
+## Character dialogue soundtrack (new)
+
+The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Voice IDs are explicit per character so the same character keeps the same voice across scenes and episodes. This stage requires network access to the free Edge TTS service when synthesizing speech; it does not use a paid API or upload anything. Music and effects must be files the creator is entitled to use.
+
+Create an `audio-manifest.json` beside the episode assets:
+
+```json
+{
+  "schema_version": 1,
+  "characters": {
+    "lira": "es-ES-ElviraNeural",
+    "daren": "es-ES-AlvaroNeural"
+  },
+  "scenes": [
+    {
+      "duration": 12,
+      "dialogue": [
+        {"character_id": "lira", "text": "No deberías haber vuelto."},
+        {"character_id": "daren", "text": "No tenía otra opción."}
+      ]
+    },
+    {
+      "duration": 8,
+      "dialogue": [
+        {"character_id": "lira", "text": "Entonces dime la verdad."}
+      ]
+    }
+  ],
+  "music": "audio/atmosphere.mp3",
+  "effects": [
+    {"file": "audio/door-hit.wav", "at": 12.5, "volume": 0.65}
+  ]
+}
+```
+
+Run:
+
+```bash
+purffle-shorts series audio --manifest audio-manifest.json --output renders/episode-audio.mp3
+```
+
+The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs; choose them from the existing `purffle-shorts voices --lang es` command. The first implementation uses evenly spaced dialogue starts within each scene; precise word-level acting, emotional performance, lip-sync and locally hosted neural voices remain future improvements. It never publishes or touches platform credentials.
