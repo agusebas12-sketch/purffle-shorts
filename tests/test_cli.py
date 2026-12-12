@@ -37,3 +37,11 @@ def test_live_line_shows_stage_percent_and_time_left():
         cli._Console.live = None
     after = out.getvalue()[len(text):]
     assert after.startswith("\r\033[K") and "Voice ready" in after and after.rstrip().endswith("1080x1920")
+
+
+def test_series_command_accepts_season_length_and_preview_flags():
+    args = build_parser().parse_args(["series", "--episodes", "7", "--duration", "60", "--no-upload"])
+    assert args.command == "series"
+    assert args.episodes == 7
+    assert args.target_seconds == 60
+    assert args.no_upload is True
