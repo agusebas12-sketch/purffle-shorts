@@ -17,7 +17,6 @@ const pendingStates = new Map();
 function supabaseHeaders() {
   return {
     apikey: SUPABASE_SECRET_KEY,
-    Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
     "Content-Type": "application/json"
   };
 }
