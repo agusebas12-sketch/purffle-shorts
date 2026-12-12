@@ -1,7 +1,4 @@
-"""Series project foundations for Purffle's original animated-story studio.
-
-This module deliberately handles creative project data only. It does not render or publish videos.
-"""
+"""Validated creative bible and season/episode planning for Purffle series."""
 from __future__ import annotations
 
 import json
@@ -17,11 +14,10 @@ GENRES = (
 )
 VISUAL_STYLES = ("anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed")
 VIDEO_FORMATS = ("short", "long")
-DEFAULT_FORMATS = ("short", "long")
 
 
 class SeriesValidationError(ValueError):
-    """Raised when a series bible contains invalid or unsafe project data."""
+    """Raised when a series bible or episode plan is invalid."""
 
 
 def slugify(value: str) -> str:
@@ -51,6 +47,46 @@ class Character:
 
 
 @dataclass
+class WorldBible:
+    setting: str = ""
+    era: str = ""
+    rules: list[str] = field(default_factory=list)
+    locations: list[str] = field(default_factory=list)
+    factions: list[str] = field(default_factory=list)
+    timeline: list[str] = field(default_factory=list)
+    glossary: dict[str, str] = field(default_factory=dict)
+    canon_constraints: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Scene:
+    number: int
+    location: str
+    time: str = ""
+    characters: list[str] = field(default_factory=list)
+    action: str = ""
+    dialogue: list[dict[str, str]] = field(default_factory=list)
+    shot: str = ""
+    visual_prompt: str = ""
+    audio_notes: str = ""
+    estimated_seconds: int = 10
+
+    def validate(self, character_ids: set[str]) -> None:
+        if self.number < 1 or not self.location.strip():
+            raise SeriesValidationError("Cada escena necesita número y ubicación.")
+        unknown = set(self.characters) - character_ids
+        if unknown:
+            raise SeriesValidationError("Personajes desconocidos en escena: " + ", ".join(sorted(unknown)))
+        if self.estimated_seconds < 1 or self.estimated_seconds > 900:
+            raise SeriesValidationError("Duración estimada de escena fuera de rango.")
+        for line in self.dialogue:
+            if not line.get("character_id") or not line.get("text", "").strip():
+                raise SeriesValidationError("Cada diálogo necesita character_id y texto.")
+            if line["character_id"] not in character_ids:
+                raise SeriesValidationError(f"Diálogo asignado a personaje desconocido: {line['character_id']}")
+
+
+@dataclass
 class Episode:
     number: int
     title: str
@@ -58,12 +94,41 @@ class Episode:
     status: str = "planned"
     short_video: str | None = None
     long_video: str | None = None
+    scenes: list[Scene] = field(default_factory=list)
+    cliffhanger: str = ""
+    canon_facts: list[str] = field(default_factory=list)
 
-    def validate(self) -> None:
+    def validate(self, character_ids: set[str] | None = None) -> None:
         if self.number < 1 or not self.title.strip():
             raise SeriesValidationError("Cada episodio necesita número positivo y título.")
         if self.status not in {"planned", "scripted", "assets_ready", "rendered", "approved"}:
             raise SeriesValidationError(f"Estado de episodio no válido: {self.status}")
+        ids = character_ids or set()
+        seen: set[int] = set()
+        for scene in self.scenes:
+            scene.validate(ids)
+            if scene.number in seen:
+                raise SeriesValidationError(f"Número de escena duplicado: {scene.number}")
+            seen.add(scene.number)
+
+
+@dataclass
+class SeasonPlan:
+    number: int
+    title: str
+    objective: str = ""
+    synopsis: str = ""
+    episode_numbers: list[int] = field(default_factory=list)
+    planned_reveals: list[str] = field(default_factory=list)
+    finale: str = ""
+
+    def validate(self) -> None:
+        if self.number < 1 or not self.title.strip():
+            raise SeriesValidationError("La temporada necesita número positivo y título.")
+        if len(set(self.episode_numbers)) != len(self.episode_numbers):
+            raise SeriesValidationError("La temporada contiene episodios duplicados.")
+        if any(n < 1 for n in self.episode_numbers):
+            raise SeriesValidationError("Los números de episodio deben ser positivos.")
 
 
 @dataclass
@@ -71,14 +136,15 @@ class SeriesProject:
     title: str
     genre: list[str]
     visual_style: str
-    formats: list[str] = field(default_factory=lambda: list(DEFAULT_FORMATS))
+    formats: list[str] = field(default_factory=lambda: ["short", "long"])
     language: str = "es"
     audience: str = "general"
     premise: str = ""
     world_bible: dict = field(default_factory=dict)
     characters: list[Character] = field(default_factory=list)
     episodes: list[Episode] = field(default_factory=list)
-    version: int = 1
+    seasons: list[SeasonPlan] = field(default_factory=list)
+    version: int = 2
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
     @property
@@ -99,17 +165,26 @@ class SeriesProject:
         if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", self.language):
             raise SeriesValidationError("Código de idioma no válido (ejemplo: es).")
         ids: set[str] = set()
-        numbers: set[int] = set()
         for character in self.characters:
             character.validate()
             if character.id in ids:
                 raise SeriesValidationError(f"ID de personaje duplicado: {character.id}")
             ids.add(character.id)
+        numbers: set[int] = set()
         for episode in self.episodes:
-            episode.validate()
+            episode.validate(ids)
             if episode.number in numbers:
                 raise SeriesValidationError(f"Número de episodio duplicado: {episode.number}")
             numbers.add(episode.number)
+        season_numbers: set[int] = set()
+        for season in self.seasons:
+            season.validate()
+            if season.number in season_numbers:
+                raise SeriesValidationError(f"Número de temporada duplicado: {season.number}")
+            season_numbers.add(season.number)
+            missing = set(season.episode_numbers) - numbers
+            if missing:
+                raise SeriesValidationError("La temporada referencia episodios inexistentes: " + ", ".join(map(str, sorted(missing))))
 
     def to_dict(self) -> dict:
         self.validate()
@@ -119,7 +194,9 @@ class SeriesProject:
     def from_dict(cls, data: dict) -> "SeriesProject":
         values = dict(data)
         values["characters"] = [Character(**item) for item in values.get("characters", [])]
-        values["episodes"] = [Episode(**item) for item in values.get("episodes", [])]
+        values["episodes"] = [Episode(**{**item, "scenes": [Scene(**scene) for scene in item.get("scenes", [])]})
+                              for item in values.get("episodes", [])]
+        values["seasons"] = [SeasonPlan(**item) for item in values.get("seasons", [])]
         project = cls(**values)
         project.validate()
         return project
@@ -147,5 +224,58 @@ def load_project(path: str | Path) -> SeriesProject:
     if source.is_dir():
         source = source / "series.json"
     with source.open(encoding="utf-8") as handle:
-        data = json.load(handle)
-    return SeriesProject.from_dict(data)
+        return SeriesProject.from_dict(json.load(handle))
+
+
+def add_season(project: SeriesProject, season: SeasonPlan) -> None:
+    if any(item.number == season.number for item in project.seasons):
+        raise SeriesValidationError(f"La temporada {season.number} ya existe.")
+    project.seasons.append(season)
+    project.validate()
+
+
+def add_episode(project: SeriesProject, episode: Episode, season_number: int | None = None) -> None:
+    if any(item.number == episode.number for item in project.episodes):
+        raise SeriesValidationError(f"El episodio {episode.number} ya existe.")
+    episode.validate({item.id for item in project.characters})
+    project.episodes.append(episode)
+    if season_number is not None:
+        season = next((item for item in project.seasons if item.number == season_number), None)
+        if season is None:
+            project.episodes.pop()
+            raise SeriesValidationError(f"No existe la temporada {season_number}.")
+        season.episode_numbers.append(episode.number)
+    try:
+        project.validate()
+    except Exception:
+        project.episodes.pop()
+        if season_number is not None:
+            season.episode_numbers.remove(episode.number)
+        raise
+
+
+def episode_manifest(project: SeriesProject, episode: Episode) -> dict:
+    """Return a production-ready screenplay manifest, without invoking AI or publishing."""
+    project.validate()
+    episode.validate({item.id for item in project.characters})
+    return {
+        "schema_version": 1,
+        "series": project.title,
+        "series_slug": project.slug,
+        "episode_number": episode.number,
+        "episode_title": episode.title,
+        "synopsis": episode.synopsis,
+        "genre": project.genre,
+        "visual_style": project.visual_style,
+        "language": project.language,
+        "characters": [asdict(c) for c in project.characters if any(
+            c.id in scene.characters for scene in episode.scenes
+        )],
+        "scenes": [asdict(scene) for scene in episode.scenes],
+        "cliffhanger": episode.cliffhanger,
+        "canon_facts": episode.canon_facts,
+        "deliverables": {
+            "short": {"enabled": "short" in project.formats, "aspect_ratio": "9:16", "target_seconds": [30, 60]},
+            "long": {"enabled": "long" in project.formats, "aspect_ratio": "16:9", "target_minutes": [5, 15]},
+        },
+    }
