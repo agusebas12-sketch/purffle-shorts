@@ -3,8 +3,18 @@ from pathlib import Path
 import pytest
 
 from purffle_shorts.series import (
-    Character, Episode, Scene, SeasonPlan, SeriesProject, SeriesValidationError,
-    add_episode, add_season, episode_manifest, load_project, save_project, slugify,
+    Character,
+    Episode,
+    Scene,
+    SeasonPlan,
+    SeriesProject,
+    SeriesValidationError,
+    add_episode,
+    add_season,
+    episode_manifest,
+    load_project,
+    save_project,
+    slugify,
 )
 
 
@@ -117,4 +127,17 @@ def test_duplicate_scene_numbers_rejected():
         Scene(number=1, location="Bosque"),
     ]
     with pytest.raises(SeriesValidationError, match="escena duplicado"):
+        item.validate()
+
+
+def test_dialogue_character_must_be_in_scene():
+    item = project()
+    item.characters.append(Character(id="nox", name="Nox", role="rival"))
+    item.episodes[0].scenes = [Scene(
+        number=1,
+        location="Calle",
+        characters=["lira"],
+        dialogue=[{"character_id": "nox", "text": "Te encontré."}],
+    )]
+    with pytest.raises(SeriesValidationError, match="sin estar presente"):
         item.validate()
