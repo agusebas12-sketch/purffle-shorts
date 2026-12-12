@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import logging.handlers
+import json
 import os
 import shutil
 import sys
@@ -500,6 +501,89 @@ def cmd_series_list(args, s: Settings) -> int:
     return 0
 
 
+def _series_root(args, settings: Settings) -> Path:
+    return Path(args.directory or (settings.data_path / "series"))
+
+
+def _find_series(root: Path, slug: str) -> Path:
+    from .series import slugify
+    path = (root / slugify(slug) / "series.json").resolve()
+    if path.parent.parent != root.expanduser().resolve():
+        raise ValueError("Ruta de serie no válida.")
+    if not path.is_file():
+        raise FileNotFoundError(f"No existe la serie: {slug}. Usa 'series list'.")
+    return path
+
+
+def cmd_series_season_add(args, settings: Settings) -> int:
+    from .series import SeasonPlan, add_season, load_project, save_project
+    root = _series_root(args, settings)
+    path = _find_series(root, args.series)
+    project = load_project(path)
+    season = SeasonPlan(
+        number=args.number, title=args.title, objective=args.objective or "",
+        synopsis=args.synopsis or "",
+        episode_numbers=[int(x) for x in args.episodes.split(",") if x.strip()],
+        planned_reveals=[x.strip() for x in (args.reveals or "").split("|") if x.strip()],
+        finale=args.finale or "",
+    )
+    add_season(project, season)
+    saved = save_project(project, root)
+    print(f"✔ Temporada {season.number} añadida a {project.title}: {saved}")
+    return 0
+
+
+def cmd_series_episode_add(args, settings: Settings) -> int:
+    from .series import Episode, Scene, add_episode, load_project, save_project
+    root = _series_root(args, settings)
+    path = _find_series(root, args.series)
+    project = load_project(path)
+    scenes = []
+    if args.scenes_json:
+        with Path(args.scenes_json).open(encoding="utf-8") as handle:
+            raw = json.load(handle)
+        if not isinstance(raw, list):
+            raise ValueError("--scenes-json debe contener una lista JSON de escenas.")
+        scenes = [Scene(**item) for item in raw]
+    episode = Episode(
+        number=args.number, title=args.title, synopsis=args.synopsis or "",
+        scenes=scenes, cliffhanger=args.cliffhanger or "",
+        canon_facts=[x.strip() for x in (args.canon or "").split("|") if x.strip()],
+    )
+    add_episode(project, episode, args.season)
+    saved = save_project(project, root)
+    print(f"✔ Episodio {episode.number} añadido: {saved}")
+    print("Guion estructurado guardado. Aún no se ha generado ni publicado vídeo.")
+    return 0
+
+
+def cmd_series_episode_list(args, settings: Settings) -> int:
+    from .series import load_project
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    for episode in sorted(project.episodes, key=lambda item: item.number):
+        print(f"E{episode.number:02d} · {episode.title} · {episode.status} · {len(episode.scenes)} escena(s)")
+    if not project.episodes:
+        print("Esta serie todavía no tiene episodios.")
+    return 0
+
+
+def cmd_series_screenplay(args, settings: Settings) -> int:
+    from .series import episode_manifest, load_project
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    manifest = episode_manifest(project, episode)
+    output = Path(args.output) if args.output else (
+        _series_root(args, settings) / project.slug / "episodes" / f"episode-{episode.number:03d}" / "screenplay.json"
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    print(f"✔ Guion estructurado exportado: {output}")
+    print("Este manifiesto sirve de entrada a futuros motores visuales y de audio; no renderiza.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="purffle-shorts", description="Autonomous AI YouTube Shorts studio.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -607,6 +691,42 @@ def build_parser() -> argparse.ArgumentParser:
     sl.add_argument("--directory")
     sl.add_argument("--env-file")
     sl.set_defaults(func=cmd_series_list)
+    ss = series_sub.add_parser("season-add", help="add a season plan to a series")
+    ss.add_argument("--series", required=True, help="series title/slug")
+    ss.add_argument("--number", type=int, required=True)
+    ss.add_argument("--title", required=True)
+    ss.add_argument("--objective", default="")
+    ss.add_argument("--synopsis", default="")
+    ss.add_argument("--episodes", default="", help="comma-separated episode numbers already created")
+    ss.add_argument("--reveals", default="", help="planned reveals separated by |")
+    ss.add_argument("--finale", default="")
+    ss.add_argument("--directory")
+    ss.add_argument("--env-file")
+    ss.set_defaults(func=cmd_series_season_add)
+    ea = series_sub.add_parser("episode-add", help="add an episode and optional scene JSON")
+    ea.add_argument("--series", required=True)
+    ea.add_argument("--number", type=int, required=True)
+    ea.add_argument("--title", required=True)
+    ea.add_argument("--synopsis", default="")
+    ea.add_argument("--season", type=int)
+    ea.add_argument("--scenes-json", help="path to a JSON list of scenes")
+    ea.add_argument("--cliffhanger", default="")
+    ea.add_argument("--canon", default="", help="canon facts separated by |")
+    ea.add_argument("--directory")
+    ea.add_argument("--env-file")
+    ea.set_defaults(func=cmd_series_episode_add)
+    el = series_sub.add_parser("episode-list", help="list episodes in a series")
+    el.add_argument("--series", required=True)
+    el.add_argument("--directory")
+    el.add_argument("--env-file")
+    el.set_defaults(func=cmd_series_episode_list)
+    sp = series_sub.add_parser("screenplay", help="export a validated episode screenplay manifest")
+    sp.add_argument("--series", required=True)
+    sp.add_argument("--number", type=int, required=True)
+    sp.add_argument("--output")
+    sp.add_argument("--directory")
+    sp.add_argument("--env-file")
+    sp.set_defaults(func=cmd_series_screenplay)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
