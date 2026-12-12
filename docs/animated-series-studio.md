@@ -1,0 +1,76 @@
+# Purffle Animated Series Studio — architecture
+
+## Product contract
+
+Purffle is an original animated-series studio, not a single-format Shorts generator. It supports every story genre, a visual direction selected per series, and two independent deliverables: short vertical episodes and longer chapters. A series may use anime, 2D, stylized 3D, manhwa/comic, cinematic or mixed art direction. No fruit characters, no Roblox-specific art direction, and no imitation of protected franchises or existing characters.
+
+## Production pipeline
+
+1. **Series brief** — title, premise, genre mix, language, audience and intended formats.
+2. **World bible** — setting, timeline, rules, geography, factions, terminology and canon constraints.
+3. **Character bible** — stable IDs, names, roles, personality, visual description, voice direction, relationships and continuity notes.
+4. **Season planner** — season objective, episode arcs, reveals, pacing and a canon timeline.
+5. **Episode writer** — scene-by-scene screenplay with dialogue, action, shot intent, duration and references to existing character/world IDs.
+6. **Continuity review** — validate facts against prior episodes and flag contradictions before production.
+7. **Art direction** — per-series style guide, palette, model sheets, environment references and prompt templates.
+8. **Scene production** — create/reuse backgrounds, character poses, shot assets and motion instructions through pluggable providers.
+9. **Audio** — character voice assignment, dialogue timing, narration, music and sound effects.
+10. **Assembly** — render a chapter master (initial target 5–15 minutes) and separately authored short edits (initial target 30–60 seconds), not arbitrary crops.
+11. **Quality gate** — inspect continuity, subtitles, audio levels, aspect ratio, rights/safety and render integrity.
+12. **Distribution preparation** — export metadata and assets. Existing YouTube/Instagram/TikTok integrations remain isolated from creative generation.
+
+## Target architecture
+
+- `SeriesProject`: durable project metadata and selected formats.
+- `WorldBible`: canon rules, places, timeline, factions and glossary.
+- `Character`: stable character identity and appearance/voice references.
+- `SeasonPlan`: episode order, arcs, cliffhangers and planned reveals.
+- `Episode`: screenplay, scene list, continuity references and deliverable state.
+- `StyleProfile`: medium, palette, line/render treatment, camera language and negative constraints.
+- `AssetRegistry`: immutable asset IDs, hashes, provenance, licenses and character/style references.
+- `SceneEngine`: provider-neutral scene/shot descriptions and asset selection.
+- `VoiceEngine`: voice casting, dialogue synthesis and timing.
+- `RenderEngine`: independent 9:16 short and 16:9 chapter compositions.
+- `ContinuityEngine`: canon retrieval and contradiction checks.
+- `DistributionAdapter`: platform-specific packaging, not story authoring.
+
+The first implementation slice in `purffle_shorts/series.py` introduces validated, serializable series, character and episode records, plus atomic JSON persistence. It is intentionally not presented as a completed animation or publishing engine.
+
+## Storage layout
+
+```text
+data/series/<series-slug>/
+  series.json
+  world-bible.json
+  style-profile.json
+  characters/<character-id>.json
+  seasons/season-01.json
+  episodes/episode-001/
+    screenplay.json
+    continuity-report.json
+    assets/
+    audio/
+    renders/
+      short-9x16.mp4
+      chapter-16x9.mp4
+```
+
+Project files are durable source-of-truth data. Generated media is stored separately and can be rebuilt from its manifests. Existing SQLite video history remains intact; series data should not be mixed into upload history.
+
+## Implementation milestones
+
+- **M1 — project model:** series/character/episode schema, validation, persistence and tests. (This PR.)
+- **M2 — creative workflow:** world bible, season planner, screenplay schema, episode CLI and Studio UI.
+- **M3 — visual production:** style profiles, character reference sheets, asset registry and pluggable image/animation backends.
+- **M4 — audio and editing:** stable voice casting, dialogue timing, music/SFX, chapter assembly and bespoke short edits.
+- **M5 — continuity and quality:** canon checks, episode state machine, resumable production and human approval.
+- **M6 — distribution:** reuse current integrations behind explicit approval gates; TikTok remains inbox/drafts only.
+
+## Operational safeguards
+
+- No changes to GitHub secrets, OAuth credentials, Supabase or Render configuration.
+- No workflow dispatches or real uploads as part of creative development.
+- Existing daily factual-story automation must not be rebranded as series production. Keep the old workflow untouched until a separate reviewed change replaces its schedule and adds explicit content-type guards.
+- Do not merge the existing Roblox-style PR as-is. Reuse concepts only after replacing its art direction and validating the new project model.
+- Provider adapters must declare cost and local/offline capability. Free/local is the default; paid APIs require explicit opt-in.
+- Never publish an episode that has not passed the quality gate and explicit release approval.
