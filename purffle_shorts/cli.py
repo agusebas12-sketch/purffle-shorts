@@ -203,6 +203,41 @@ def build_settings(args: argparse.Namespace) -> Settings:
     return s
 
 
+def cmd_series_quality(args, settings: Settings) -> int:
+    from .series import load_project
+    from .series_studio import continuity_report, quality_report
+
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    report = quality_report(project, episode)
+    continuity = continuity_report(project, episode)
+    for check in report.checks:
+        print(f"[{check.level.upper()}] {check.message}")
+    for check in continuity["checks"]:
+        print(f"[CONTINUITY:{check['level'].upper()}] {check['message']}")
+    return 0 if report.passed and not any(c["level"] == "blocker" for c in continuity["checks"]) else 2
+
+
+def cmd_series_pack(args, settings: Settings) -> int:
+    from .series import load_project
+    from .series_studio import build_production_pack
+
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    output = Path(args.output) if args.output else (
+        _series_root(args, settings) / project.slug / "episodes" / f"episode-{episode.number:03d}" / "production"
+    )
+    result = build_production_pack(project, episode, output)
+    print(f"✔ Paquete de producción exportado: {result}")
+    print("Incluye guion, storyboard, guía visual, continuidad, plan de audio y manifiesto de recursos.")
+    print("No genera imágenes/audio ni publica; requiere motores y aprobación humana.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -727,6 +762,21 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--directory")
     sp.add_argument("--env-file")
     sp.set_defaults(func=cmd_series_screenplay)
+
+
+    sq = series_sub.add_parser("quality-check", help="run continuity and production checks")
+    sq.add_argument("--series", required=True)
+    sq.add_argument("--number", type=int, required=True)
+    sq.add_argument("--directory")
+    sq.add_argument("--env-file")
+    sq.set_defaults(func=cmd_series_quality)
+    pk = series_sub.add_parser("production-pack", help="export visual/audio handoff manifests")
+    pk.add_argument("--series", required=True)
+    pk.add_argument("--number", type=int, required=True)
+    pk.add_argument("--output")
+    pk.add_argument("--directory")
+    pk.add_argument("--env-file")
+    pk.set_defaults(func=cmd_series_pack)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
