@@ -14,8 +14,6 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 
 const pendingStates = new Map();
-let refreshInProgress = null;
-
 function supabaseHeaders() {
   return {
     apikey: SUPABASE_SECRET_KEY,
@@ -80,103 +78,6 @@ async function loadTokens() {
 
   const rows = await response.json();
   return rows[0] || null;
-}
-
-async function refreshTokensIfNeeded() {
-  if (refreshInProgress) return refreshInProgress;
-
-  refreshInProgress = (async () => {
-    const stored = await loadTokens();
-
-    if (!stored) {
-      console.log("Todavía no hay tokens de TikTok guardados.");
-      return;
-    }
-
-    const expiresAt = Date.parse(stored.expires_at);
-
-    // Renovar cuando falten 10 minutos o menos.
-    if (
-      Number.isFinite(expiresAt) &&
-      expiresAt - Date.now() > 10 * 60 * 1000
-    ) {
-      return;
-    }
-
-    const refreshExpiresAt = Date.parse(
-      stored.refresh_expires_at
-    );
-
-    if (
-      Number.isFinite(refreshExpiresAt) &&
-      refreshExpiresAt <= Date.now()
-    ) {
-      console.error(
-        "El refresh token ha caducado. Hace falta volver a autorizar TikTok."
-      );
-      return;
-    }
-
-    if (!stored.refresh_token) {
-      throw new Error("No existe refresh token guardado.");
-    }
-
-    const body = new URLSearchParams({
-      client_key: CLIENT_KEY,
-      client_secret: CLIENT_SECRET,
-      grant_type: "refresh_token",
-      refresh_token: stored.refresh_token
-    });
-
-    const response = await fetch(
-      "https://open.tiktokapis.com/v2/oauth/token/",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "Cache-Control": "no-cache"
-        },
-        body
-      }
-    );
-
-    const result = await response.json();
-
-    if (
-      !response.ok ||
-      result.error ||
-      !result.access_token ||
-      !result.refresh_token
-    ) {
-      console.error("TikTok rechazó la renovación:", {
-        status: response.status,
-        error: result.error,
-        description: result.error_description
-      });
-      throw new Error("No se pudieron renovar los tokens.");
-    }
-
-    const now = Date.now();
-
-    await saveTokens({
-      accessToken: result.access_token,
-      refreshToken: result.refresh_token,
-      openId: result.open_id || stored.open_id,
-      scope: result.scope || stored.scope,
-      expiresAt: now + Number(result.expires_in) * 1000,
-      refreshExpiresAt: result.refresh_expires_in
-        ? now + Number(result.refresh_expires_in) * 1000
-        : refreshExpiresAt
-    });
-
-    console.log("Tokens renovados y guardados en Supabase.");
-  })();
-
-  try {
-    await refreshInProgress;
-  } finally {
-    refreshInProgress = null;
-  }
 }
 
 app.get("/", (req, res) => {
@@ -327,7 +228,7 @@ app.get("/auth/callback", async (req, res) => {
         <title>Purffle Shorts</title>
         <h1>Autorización recibida</h1>
         <p>TikTok devolvió los tokens y Supabase confirmó su almacenamiento.</p>
-        <p>El servidor comprobará periódicamente si debe renovarlos. La renovación debe verificarse en los registros de Render.</p>
+        <p>La autorización se renueva de forma segura antes de cada envío automático a TikTok.</p>
         <p>El vídeo se enviará a TikTok como borrador. Tendrás que revisarlo y publicarlo manualmente desde TikTok.</p>
         <a href="/">Volver a Purffle Shorts</a>
       </html>
@@ -341,18 +242,7 @@ app.get("/auth/callback", async (req, res) => {
   }
 });
 
-async function tokenMaintenance() {
-  try {
-    await refreshTokensIfNeeded();
-  } catch (err) {
-    console.error("Mantenimiento de tokens:", err.message);
-  }
-}
-
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Servidor iniciado en el puerto ${PORT}`);
-
-  // Comprobar al arrancar y después cada cinco minutos.
-  tokenMaintenance();
-  setInterval(tokenMaintenance, 5 * 60 * 1000);
+  console.log("La renovación de tokens se realiza en el flujo de subida de TikTok.");
 });
