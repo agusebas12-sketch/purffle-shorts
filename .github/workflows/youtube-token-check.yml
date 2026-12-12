@@ -1,0 +1,37 @@
+name: YouTube Token Secret Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decode and validate YouTube authorization (read-only)
+        env:
+          YOUTUBE_TOKEN_JSON_B64: ${{ secrets.YOUTUBE_TOKEN_JSON_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$YOUTUBE_TOKEN_JSON_B64" || {
+            echo "ERROR: Falta YOUTUBE_TOKEN_JSON_B64"
+            exit 1
+          }
+          printf '%s' "$YOUTUBE_TOKEN_JSON_B64" | base64 --decode > "$RUNNER_TEMP/youtube-token.json"
+          python - "$RUNNER_TEMP/youtube-token.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              data = json.load(f)
+          required = ("refresh_token", "client_id", "client_secret")
+          missing = [key for key in required if not isinstance(data.get(key), str) or not data[key].strip()]
+          if missing:
+              print("ERROR: Faltan campos OAuth obligatorios: " + ", ".join(missing))
+              raise SystemExit(1)
+          print("OK: Base64 decodificado y JSON válido.")
+          print("OK: refresh_token, client_id y client_secret presentes.")
+          print("OK: No se contactó con Google ni se publicó ningún vídeo.")
+          PY
+          chmod 600 "$RUNNER_TEMP/youtube-token.json"
