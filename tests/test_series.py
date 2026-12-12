@@ -64,12 +64,12 @@ def test_load_rejects_invalid_project(tmp_path: Path):
         load_project(path)
 
 
-def test_add_season_requires_existing_episode_numbers():
+def test_season_can_plan_episodes_before_they_are_written():
     item = project()
-    add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1]))
-    assert item.seasons[0].episode_numbers == [1]
-    with pytest.raises(SeriesValidationError, match="inexistentes"):
-        add_season(item, SeasonPlan(number=2, title="La guerra", episode_numbers=[99]))
+    add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3]))
+    assert item.seasons[0].episode_numbers == [1, 2, 3]
+    add_episode(item, Episode(number=2, title="La puerta"), season_number=1)
+    assert item.seasons[0].episode_numbers == [1, 2, 3]
 
 
 def test_add_episode_and_build_screenplay_manifest():
