@@ -227,7 +227,7 @@ def cmd_series_write(args, settings: Settings) -> int:
         project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "production" / "screenplay.json"
     )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"✔ Guion completo guardado: {output}")
     print(f"✔ Proyecto actualizado: {saved}")
     print(f"Escenas: {result['scene_count']} · Duración estimada: {result['estimated_seconds']} s")
