@@ -61,7 +61,7 @@ Project files are durable source-of-truth data. Generated media is stored separa
 
 - **M1 — project model:** series/character/episode schema, validation, persistence and tests. (Implemented.)
 - **M2 — creative planning:** world bible, season planner, scene/dialogue schema, episode CLI and screenplay-manifest export. (Implemented in this PR.)
-- **M2b — Studio UI and assisted writing:** visual project editor and season/episode planner UI (implemented); offline genre-aware timed beat-sheet engine (implemented); optional LLM-assisted full scripts with approval gates (not yet implemented).
+- **M2b — Studio UI and assisted writing:** visual project editor and season/episode planner UI (implemented); offline genre-aware timed beat-sheet engine (implemented); optional full screenplay writer with scene/dialogue validation (implemented in this PR; local Ollama by default, remote providers require an explicit flag).
 - **M3 — visual production:** style profiles, character reference sheets, asset registry and pluggable image/animation backends.
 - **M4 — audio and editing:** stable voice casting, dialogue timing, music/SFX, chapter assembly and bespoke short edits.
 - **M5 — continuity and quality:** canon checks, episode state machine, resumable production and human approval.
@@ -71,7 +71,7 @@ Project files are durable source-of-truth data. Generated media is stored separa
 
 - No changes to GitHub secrets, OAuth credentials, Supabase or Render configuration.
 - No workflow dispatches or real uploads as part of creative development.
-- Existing daily factual-story automation must not be rebranded as series production. Keep the old workflow untouched until a separate reviewed change replaces its schedule and adds explicit content-type guards.
+- The legacy Daily Spanish Short workflow is disabled on this branch: its schedule and publishing steps are removed, and manual invocation exits safely. This change must be merged before the default-branch schedule is actually disabled.
 - Do not merge the existing Roblox-style PR as-is. Reuse concepts only after replacing its art direction and validating the new project model.
 - Provider adapters must declare cost and local/offline capability. Free/local is the default; paid APIs require explicit opt-in.
 - Never publish an episode that has not passed the quality gate and explicit release approval.
@@ -88,3 +88,16 @@ Project files are durable source-of-truth data. Generated media is stored separa
    `purffle-shorts series render --series <slug> --number 1 --format long`
 
 The renderer does not call an LLM or paid image API, and it never uploads. Each scene still is given a Ken Burns camera move, captions and narration. Full character animation and generated art are separate future engines; the renderer will not pretend still images are character animation.
+
+## Full screenplay writing (local-first)
+
+Create the series and episode using the existing `series init` and `episode-add` commands, then run:
+
+```bash
+purffle-shorts series write --series <slug> --number 1 --format short
+purffle-shorts series write --series <slug> --number 1 --format long
+```
+
+The writer uses Ollama locally (`llama3.1` by default), with no paid API call or automatic remote fallback. Install/run Ollama and pull a compatible model first. To deliberately use the remote provider configured in the environment, add `--allow-remote`; that provider may incur costs. The generated screenplay includes scene action, character dialogue, shot/camera direction, visual prompts, sound notes, timing, cliffhanger and new canon facts. It validates scene numbering, character references and duration before saving.
+
+This is a full text screenplay and production handoff, not generated visual media. It does not create character model sheets or PNGs, animate bodies/faces, synthesize per-character voices, or publish. Those require compatible visual/motion/audio engines and remain separate milestones. The old daily content workflow now exits without publishing, pending merge of this PR.
