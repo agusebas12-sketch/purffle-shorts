@@ -42,3 +42,10 @@ The state file is stored at `DATA_DIR/roblox_series/current.json` (normally `dat
 - `INSTAGRAM_ACCESS_TOKEN` for direct Instagram Reels publishing.
 
 The Instagram account ID is the same one already used by the existing Instagram workflow. Missing or invalid Instagram credentials are reported by the cross-post stage; they are not silently treated as a successful Reel publication. TikTok is not included in this workflow.
+
+
+### Configuración de publicación de Instagram
+
+El workflow diario lee el ID de la cuenta profesional desde la variable de repositorio de GitHub Actions `INSTAGRAM_USER_ID` (Settings → Secrets and variables → Actions → Variables). Debe contener el ID numérico de la cuenta de Instagram conectada a la app Meta. El token permanece en el secreto `INSTAGRAM_ACCESS_TOKEN`; no se almacena en el repositorio.
+
+El avance al siguiente capítulo exige confirmación de todos los destinos configurados. Para Instagram solo cuentan los estados `posted` o `scheduled` con ID de publicación; `submitted`, `draft`, `failed` y `skipped` no avanzan la temporada.
