@@ -75,3 +75,14 @@ def test_manifest_rejects_excessive_duration(tmp_path: Path):
     data = {"schema_version": 1, "scenes": [{"duration": 121, "background": "bg.png"}]}
     with pytest.raises(MotionRenderError, match="duration"):
         validate_manifest(data, tmp_path)
+
+
+def test_manifest_rejects_asset_path_escape(tmp_path: Path):
+    outside = tmp_path.parent / "outside.png"
+    Image.new("RGB", (320, 320), "navy").save(outside)
+    data = {
+        "schema_version": 1,
+        "scenes": [{"duration": 2, "background": "../outside.png"}],
+    }
+    with pytest.raises(MotionRenderError, match="fuera"):
+        validate_manifest(data, tmp_path)
