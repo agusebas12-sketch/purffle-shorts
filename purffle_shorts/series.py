@@ -164,7 +164,9 @@ class SeriesProject:
             raise SeriesValidationError("No repitas formatos.")
         if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", self.language):
             raise SeriesValidationError("Código de idioma no válido (ejemplo: es).")
-        if not isinstance(self.world_bible, WorldBible):\n            raise SeriesValidationError("La biblia del universo no tiene un formato válido.")\n        ids: set[str] = set()
+        if not isinstance(self.world_bible, WorldBible):
+            raise SeriesValidationError("La biblia del universo no tiene un formato válido.")
+        ids: set[str] = set()
         for character in self.characters:
             character.validate()
             if character.id in ids:
@@ -209,7 +211,8 @@ def save_project(project: SeriesProject, root: str | Path) -> Path:
         raise SeriesValidationError("Ruta de proyecto no válida.")
     destination.mkdir(parents=True, exist_ok=True)
     target = destination / "series.json"
-    payload = json.dumps(project.to_dict(), ensure_ascii=False, indent=2) + "\n"
+    payload = json.dumps(project.to_dict(), ensure_ascii=False, indent=2) + "
+"
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=destination, delete=False) as handle:
         handle.write(payload)
         temporary = Path(handle.name)
@@ -242,7 +245,8 @@ def add_episode(project: SeriesProject, episode: Episode, season_number: int | N
         if season is None:
             project.episodes.pop()
             raise SeriesValidationError(f"No existe la temporada {season_number}.")
-        if episode.number not in season.episode_numbers:\n            season.episode_numbers.append(episode.number)
+        if episode.number not in season.episode_numbers:
+            season.episode_numbers.append(episode.number)
     try:
         project.validate()
     except Exception:
