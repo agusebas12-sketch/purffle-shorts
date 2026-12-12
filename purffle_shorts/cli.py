@@ -578,7 +578,7 @@ def cmd_series_screenplay(args, settings: Settings) -> int:
         _series_root(args, settings) / project.slug / "episodes" / f"episode-{episode.number:03d}" / "screenplay.json"
     )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"✔ Guion estructurado exportado: {output}")
     print("Este manifiesto sirve de entrada a futuros motores visuales y de audio; no renderiza.")
     return 0
