@@ -75,8 +75,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq curl
 
-      - name: Renovar token de TikTok y guardar la rotación en Supabase
-        id: token
+      - name: Renovar autorización y subir el vídeo como borrador
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -88,7 +87,7 @@ jobs:
           umask 077
 
           WORK_DIR=$(mktemp -d)
-          trap 'rm -rf "$WORK_DIR"; unset ACCESS_TOKEN REFRESH_TOKEN' EXIT
+          trap 'rm -rf "$WORK_DIR"; unset ACCESS_TOKEN REFRESH_TOKEN UPLOAD_URL' EXIT
 
           for NAME in SUPABASE_URL SUPABASE_SECRET_KEY TIKTOK_CLIENT_KEY TIKTOK_CLIENT_SECRET; do
             if [ -z "${!NAME:-}" ]; then
@@ -96,6 +95,14 @@ jobs:
               exit 1
             fi
           done
+
+          VIDEO=$(find video -type f -name '*.mp4' -print -quit)
+          if [ -z "$VIDEO" ]; then
+            echo "ERROR: No se encontró ningún MP4 descargado."
+            exit 1
+          fi
+          SIZE=$(stat -c%s "$VIDEO")
+          echo "Vídeo preparado ($SIZE bytes)."
 
           HTTP=$(curl -sS -o "$WORK_DIR/stored.json" -w '%{http_code}' \
             "$SUPABASE_URL/rest/v1/tiktok_tokens?select=refresh_token,open_id,scope&id=eq.1" \
@@ -111,8 +118,8 @@ jobs:
             echo "ERROR: No hay refresh token guardado en Supabase."
             exit 1
           }
-          OPEN_ID=$(jq -r '.[0].open_id // empty' "$WORK_DIR/stored.json")
-          SCOPE=$(jq -r '.[0].scope // "user.info.basic,video.upload"' "$WORK_DIR/stored.json")
+          STORED_OPEN_ID=$(jq -r '.[0].open_id // empty' "$WORK_DIR/stored.json")
+          STORED_SCOPE=$(jq -r '.[0].scope // "user.info.basic,video.upload"' "$WORK_DIR/stored.json")
           rm -f "$WORK_DIR/stored.json"
 
           HTTP=$(curl -sS -o "$WORK_DIR/refreshed.json" -w '%{http_code}' \
@@ -131,8 +138,8 @@ jobs:
 
           ACCESS_TOKEN=$(jq -er '.access_token' "$WORK_DIR/refreshed.json")
           NEW_REFRESH_TOKEN=$(jq -er '.refresh_token' "$WORK_DIR/refreshed.json")
-          OPEN_ID=$(jq -r '.open_id // empty' "$WORK_DIR/refreshed.json")
-          SCOPE=$(jq -r '.scope // empty' "$WORK_DIR/refreshed.json")
+          OPEN_ID=$(jq -r --arg old "$STORED_OPEN_ID" '.open_id // $old' "$WORK_DIR/refreshed.json")
+          SCOPE=$(jq -r --arg old "$STORED_SCOPE" '.scope // $old' "$WORK_DIR/refreshed.json")
           EXPIRES_IN=$(jq -er '.expires_in' "$WORK_DIR/refreshed.json")
           REFRESH_EXPIRES_IN=$(jq -r '.refresh_expires_in // empty' "$WORK_DIR/refreshed.json")
 
@@ -172,29 +179,8 @@ jobs:
             echo "ERROR: No se pudieron guardar los tokens renovados en Supabase (HTTP $HTTP)."
             exit 1
           fi
-
-          echo "access_token=$ACCESS_TOKEN" >> "$GITHUB_OUTPUT"
-          echo "Token de TikTok renovado y rotación guardada correctamente."
-
-      - name: Subir vídeo a TikTok como borrador
-        env:
-          ACCESS_TOKEN: ${{ steps.token.outputs.access_token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-
-          WORK_DIR=$(mktemp -d)
-          trap 'rm -rf "$WORK_DIR"; unset ACCESS_TOKEN UPLOAD_URL' EXIT
-
-          VIDEO=$(find video -type f -name '*.mp4' -print -quit)
-          if [ -z "$VIDEO" ]; then
-            echo "ERROR: No se encontró ningún MP4 descargado."
-            exit 1
-          fi
-
-          SIZE=$(stat -c%s "$VIDEO")
-          echo "Vídeo preparado para TikTok ($SIZE bytes)."
+          rm -f "$WORK_DIR/refreshed.json" "$WORK_DIR/update.json" "$WORK_DIR/update-response.txt"
+          echo "Autorización renovada y rotación guardada en Supabase."
 
           BODY=$(jq -n --argjson size "$SIZE" '{
             source_info: {
