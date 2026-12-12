@@ -230,7 +230,7 @@ app.get("/auth/tiktok", (req, res) => {
   url.search = new URLSearchParams({
     client_key: CLIENT_KEY,
     response_type: "code",
-    scope: "user.info.basic,video.publish,video.upload",
+    scope: "user.info.basic,video.upload",
     redirect_uri: REDIRECT_URI,
     state
   }).toString();
@@ -328,7 +328,7 @@ app.get("/auth/callback", async (req, res) => {
         <h1>Autorización recibida</h1>
         <p>TikTok devolvió los tokens y Supabase confirmó su almacenamiento.</p>
         <p>El servidor comprobará periódicamente si debe renovarlos. La renovación debe verificarse en los registros de Render.</p>
-        <p>La publicación automática de vídeos todavía no está configurada.</p>
+        <p>El vídeo se enviará a TikTok como borrador. Tendrás que revisarlo y publicarlo manualmente desde TikTok.</p>
         <a href="/">Volver a Purffle Shorts</a>
       </html>
     `);
