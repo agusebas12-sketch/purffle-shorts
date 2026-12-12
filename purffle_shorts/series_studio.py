@@ -167,7 +167,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
                 "Maintain original character model consistency.",
                 "Avoid: " + guide["avoid"],
             ])),
-            "suggested_path": f"assets/scenes/scene-{scene.number:03d}.png",
+            "suggested_path": f"assets/scenes/scene-{scene.number:03d}-{re.sub(r\'[^a-z0-9]+\', \'-\', scene.location.lower()).strip(\'-\')[:48]}.png",
             "provenance": "prompt_only_no_image_generated",
         })
     character_assets = [{
