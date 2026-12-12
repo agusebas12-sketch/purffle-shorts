@@ -2,7 +2,10 @@
 
 import subprocess
 
+import pytest
+
 from purffle_shorts import ffmpeg
+from purffle_shorts.audio import AudioProductionError, validate_audio_manifest
 from purffle_shorts.render import mix_audio
 
 from .conftest import needs_ffmpeg
@@ -134,7 +137,6 @@ def test_voice_cache_only_voices_what_changed(settings, tmp_path, monkeypatch):
 
 
 # Character audio production manifest validation
-from purffle_shorts.audio import AudioProductionError, validate_audio_manifest
 
 
 def test_series_audio_manifest_validates_character_voice_and_dialogue(tmp_path):
