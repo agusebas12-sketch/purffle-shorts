@@ -99,3 +99,58 @@ def test_manifest_rejects_asset_path_escape(tmp_path: Path):
     }
     with pytest.raises(MotionRenderError, match="fuera"):
         validate_manifest(data, tmp_path)
+
+
+
+def test_expression_sprite_states_switch_during_animation(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "neutral.png")
+    Image.new("RGBA", (64, 128), (0, 255, 0, 255)).save(tmp_path / "talk.png")
+    data = {
+        "schema_version": 1,
+        "width": 320,
+        "height": 320,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "neutral.png",
+                "variants": {"neutral": "neutral.png", "talk": "talk.png"},
+                "state_keyframes": [
+                    {"at": 0, "state": "neutral"},
+                    {"at": 0.4, "state": "talk"},
+                    {"at": 1, "state": "neutral"},
+                ],
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    neutral = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.2, (320, 320))
+    talking = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.7, (320, 320))
+    assert neutral.getpixel((160, 160)) == (255, 0, 0)
+    assert talking.getpixel((160, 160)) == (0, 255, 0)
+
+
+def test_expression_state_must_reference_existing_variant(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "variants": {"neutral": "hero.png"},
+                "state_keyframes": [{"at": 0, "state": "neutral"}, {"at": 1, "state": "missing"}],
+                "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="variante existente"):
+        validate_manifest(data, tmp_path)
