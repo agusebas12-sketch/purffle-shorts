@@ -70,10 +70,23 @@ def test_manifest_accepts_portrait_motion_and_composes_frame(tmp_path: Path):
     assert frame.getpixel((180, 448)) != (0, 0, 128)
 
 
-def test_manifest_rejects_excessive_duration(tmp_path: Path):
+def test_manifest_accepts_long_scene_duration(tmp_path: Path):
     Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
     data = {"schema_version": 1, "scenes": [{"duration": 121, "background": "bg.png"}]}
-    with pytest.raises(MotionRenderError, match="duration"):
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    assert scenes[0]["duration"] == 121
+
+
+def test_manifest_rejects_excessive_total_duration(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [
+            {"duration": 450, "background": "bg.png"},
+            {"duration": 451, "background": "bg.png"},
+        ],
+    }
+    with pytest.raises(MotionRenderError, match="total"):
         validate_manifest(data, tmp_path)
 
 
