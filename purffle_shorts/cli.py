@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import logging.handlers
-import json
 import os
 import shutil
 import sys
