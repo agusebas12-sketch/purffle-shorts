@@ -1,0 +1,110 @@
+{
+  "default_language": "es",
+  "voices": [
+    {
+      "character_id": "mara",
+      "character_name": "Mara",
+      "voice_direction": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural",
+      "prosody": {
+        "rate": "-4%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    },
+    {
+      "character_id": "teo",
+      "character_name": "Teo",
+      "voice_direction": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "status": "unassigned",
+      "voice": "es-MX-JorgeNeural",
+      "prosody": {
+        "rate": "+3%",
+        "pitch": "+2Hz",
+        "volume": "+0%"
+      }
+    },
+    {
+      "character_id": "ines",
+      "character_name": "Inés",
+      "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "-1Hz",
+        "volume": "+0%"
+      }
+    },
+    {
+      "character_id": "madre",
+      "character_name": "Madre de Mara y Teo",
+      "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    }
+  ],
+  "scene_cues": [
+    {
+      "scene_number": 1,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "Esa frecuencia llevaba diez años muerta."
+        },
+        {
+          "character_id": "mara",
+          "text": "La reparé cuando era pequeña. Mi madre decía que nunca debía responder si volvía a sonar."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces, ¿por qué ha pronunciado tu nombre?"
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Mira la foto. Hay alguien entre las nubes."
+        },
+        {
+          "character_id": "teo",
+          "text": "No aparece cuando miro el cielo, solo en la fotografía. Y está mirando hacia aquí."
+        },
+        {
+          "character_id": "mara",
+          "text": "Acércala. Quiero ver su rostro."
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "No es una llamada. Es una dirección."
+        },
+        {
+          "character_id": "teo",
+          "text": "Las coordenadas señalan un lugar que no aparece en ningún mapa."
+        },
+        {
+          "character_id": "mara",
+          "text": "Mi madre dejó esto para que encontráramos la entrada."
+        }
+      ]
+    }
+  ],
+  "music_policy": "Use original, licensed or public-domain music only."
+}

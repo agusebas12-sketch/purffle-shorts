@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "characters": [
+    {
+      "asset_id": "character-mara-reference",
+      "kind": "character_reference",
+      "character_id": "mara",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original. Character model sheet: front, profile, three-quarter, expressions. Keep the design original and consistent.",
+      "suggested_path": "assets/characters/mara-reference.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-mara-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "mara",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "suggested_path": "assets/characters/mara-sprite.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-reference",
+      "kind": "character_reference",
+      "character_id": "teo",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original. Character model sheet: front, profile, three-quarter, expressions. Keep the design original and consistent.",
+      "suggested_path": "assets/characters/teo-reference.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "teo",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "suggested_path": "assets/characters/teo-sprite.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-reference",
+      "kind": "character_reference",
+      "character_id": "ines",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original. Character model sheet: front, profile, three-quarter, expressions. Keep the design original and consistent.",
+      "suggested_path": "assets/characters/ines-reference.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "ines",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "suggested_path": "assets/characters/ines-sprite.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-reference",
+      "kind": "character_reference",
+      "character_id": "madre",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Mujer humana adulta, cabello oscuro largo con un mechón plateado, mirada cálida y abrigo claro. En grabaciones aparece con textura analógica y en proyecciones con contornos de luz azul. Diseño anime original. Character model sheet: front, profile, three-quarter, expressions. Keep the design original and consistent.",
+      "suggested_path": "assets/characters/madre-reference.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "madre",
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration Mujer humana adulta, cabello oscuro largo con un mechón plateado, mirada cálida y abrigo claro. En grabaciones aparece con textura analógica y en proyecciones con contornos de luz azul. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "suggested_path": "assets/characters/madre-sprite.png",
+      "provenance": "prompt_only_no_image_generated"
+    }
+  ],
+  "scenes": [
+    {
+      "asset_id": "scene-001-keyframe",
+      "kind": "scene_keyframe",
+      "scene_number": 1,
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Núcleo mecánico con anillos de luz y cables conectados a la radio. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Mara conecta la radio al núcleo. Teo descubre que detenerlo también borrará los recuerdos almacenados. Characters: mara, teo Location: Núcleo de la máquina Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "suggested_path": "assets/scenes/scene-001-nucleo-de-la-maquina.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "scene-002-keyframe",
+      "kind": "scene_keyframe",
+      "scene_number": 2,
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Inés frente a controles antiguos, luz tenue y atmósfera emotiva. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Inés confiesa que la máquina está usando los recuerdos de la madre para mantener una copia del cielo. Characters: mara, ines Location: Sala de control Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "suggested_path": "assets/scenes/scene-002-sala-de-control.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "scene-003-keyframe",
+      "kind": "scene_keyframe",
+      "scene_number": 3,
+      "status": "needed",
+      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Amanecer vertical sobre la ciudad; los tres contemplan un nuevo color en el horizonte. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Mara elige conservar la memoria humana, no la simulación. El cielo recupera un color desconocido. Characters: mara, teo, ines Location: Azotea al amanecer Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "suggested_path": "assets/scenes/scene-003-azotea-al-amanecer.png",
+      "provenance": "prompt_only_no_image_generated"
+    }
+  ]
+}

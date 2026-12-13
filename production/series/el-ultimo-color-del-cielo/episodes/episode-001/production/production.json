@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "series": "El último color del cielo",
+  "episode_number": 1,
+  "deliverables": {
+    "short": {
+      "format": "short",
+      "aspect_ratio": "9:16",
+      "target_seconds": [
+        30,
+        60
+      ]
+    }
+  },
+  "production_status": "planning",
+  "human_approval_required": true,
+  "publishing_enabled": false,
+  "quality": {
+    "passed": true,
+    "checks": [
+      {
+        "code": "ready-for-human-review",
+        "level": "ok",
+        "message": "Estructura lista para revisión humana."
+      }
+    ]
+  }
+}

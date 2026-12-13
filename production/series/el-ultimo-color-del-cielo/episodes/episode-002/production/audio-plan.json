@@ -1,0 +1,90 @@
+{
+  "default_language": "es",
+  "voices": [
+    {
+      "character_id": "mara",
+      "character_name": "Mara",
+      "voice_direction": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "teo",
+      "character_name": "Teo",
+      "voice_direction": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "status": "unassigned",
+      "voice": "es-MX-JorgeNeural"
+    },
+    {
+      "character_id": "ines",
+      "character_name": "Inés",
+      "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "madre",
+      "character_name": "Madre de Mara y Teo",
+      "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    }
+  ],
+  "scene_cues": [
+    {
+      "scene_number": 1,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "¿Y si no deberíamos entrar?"
+        },
+        {
+          "character_id": "mara",
+          "text": "Llevamos diez años buscando una respuesta. No voy a marcharme ahora."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces no te separarás de mí."
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "Esa fecha es mañana."
+        },
+        {
+          "character_id": "teo",
+          "text": "Pero el panel también muestra tu nombre y una hora que todavía no ha llegado."
+        },
+        {
+          "character_id": "mara",
+          "text": "Alguien sabía que vendríamos antes de que nosotros lo supiéramos."
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "Si habéis llegado hasta aquí, el cielo ya os ha elegido."
+        },
+        {
+          "character_id": "mara",
+          "text": "¿Quién es usted? ¿Y qué sabe de mi madre?"
+        },
+        {
+          "character_id": "ines",
+          "text": "La conocí. Pero algunas respuestas pueden cambiar lo que recordáis."
+        }
+      ]
+    }
+  ],
+  "music_policy": "Use original, licensed or public-domain music only."
+}

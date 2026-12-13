@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "series": "El último color del cielo",
+  "series_slug": "el-ultimo-color-del-cielo",
+  "episode_number": 1,
+  "episode_title": "La noche sin azul",
+  "synopsis": "Mara capta una transmisión imposible justo cuando el cielo pierde su último tono azul.",
+  "genre": [
+    "mystery",
+    "science-fiction",
+    "drama",
+    "thriller"
+  ],
+  "visual_style": "anime",
+  "language": "es",
+  "characters": [
+    {
+      "id": "mara",
+      "name": "Mara",
+      "role": "Protagonista",
+      "description": "Joven reparadora de radios que busca respuestas sobre la desaparición de su madre.",
+      "visual_description": "Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original.",
+      "voice_description": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "relationships": {},
+      "traits": [
+        "ingeniosa",
+        "valiente",
+        "desconfiada"
+      ],
+      "continuity_notes": [
+        "Siempre lleva la radio antigua de su madre."
+      ]
+    },
+    {
+      "id": "teo",
+      "name": "Teo",
+      "role": "Hermano de Mara",
+      "description": "Adolescente que conoce las calles y detecta patrones que los adultos ignoran.",
+      "visual_description": "Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original.",
+      "voice_description": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "relationships": {},
+      "traits": [
+        "observador",
+        "leal",
+        "impulsivo"
+      ],
+      "continuity_notes": [
+        "Conserva una fotografía familiar parcialmente quemada."
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "location": "Taller de Mara",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo"
+      ],
+      "action": "La radio de su madre se enciende sola. Una voz pronuncia su nombre mientras el cielo cambia de color.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "Esa frecuencia llevaba diez años muerta."
+        },
+        {
+          "character_id": "mara",
+          "text": "La reparé cuando era pequeña. Mi madre decía que nunca debía responder si volvía a sonar."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces, ¿por qué ha pronunciado tu nombre?"
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Primer plano de la radio iluminándose; ventana al fondo con cielo que pierde el azul. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 2,
+      "location": "Azotea del edificio",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo"
+      ],
+      "action": "Teo fotografía el horizonte. En todas las imágenes aparece una silueta que nadie ve a simple vista.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Mira la foto. Hay alguien entre las nubes."
+        },
+        {
+          "character_id": "teo",
+          "text": "No aparece cuando miro el cielo, solo en la fotografía. Y está mirando hacia aquí."
+        },
+        {
+          "character_id": "mara",
+          "text": "Acércala. Quiero ver su rostro."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Plano vertical de los hermanos frente a una ciudad nocturna y una silueta luminosa. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 3,
+      "location": "Escalera de servicio",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo"
+      ],
+      "action": "La radio transmite tres golpes y unas coordenadas. Mara reconoce la letra de su madre en el código.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "No es una llamada. Es una dirección."
+        },
+        {
+          "character_id": "teo",
+          "text": "Las coordenadas señalan un lugar que no aparece en ningún mapa."
+        },
+        {
+          "character_id": "mara",
+          "text": "Mi madre dejó esto para que encontráramos la entrada."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Pantalla de radio con coordenadas y reflejos azules residuales. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    }
+  ],
+  "cliffhanger": "Las coordenadas señalan un lugar que fue borrado de todos los mapas.",
+  "canon_facts": [
+    "Mara conserva la radio de su madre.",
+    "Teo conserva la fotografía familiar.",
+    "Inés conoce el proyecto del cielo y revela la verdad progresivamente."
+  ],
+  "deliverable": {
+    "format": "short",
+    "aspect_ratio": "9:16",
+    "target_seconds": [
+      30,
+      60
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "default_language": "es",
+  "voices": [
+    {
+      "character_id": "mara",
+      "character_name": "Mara",
+      "voice_direction": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "teo",
+      "character_name": "Teo",
+      "voice_direction": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "status": "unassigned",
+      "voice": "es-MX-JorgeNeural"
+    },
+    {
+      "character_id": "ines",
+      "character_name": "Inés",
+      "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "madre",
+      "character_name": "Madre de Mara y Teo",
+      "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    }
+  ],
+  "scene_cues": [
+    {
+      "scene_number": 1,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "Queríamos salvarlos. No sabíamos qué perderíamos."
+        },
+        {
+          "character_id": "mara",
+          "text": "Construisteis una máquina para guardar los recuerdos de toda la ciudad."
+        },
+        {
+          "character_id": "ines",
+          "text": "Y cuando falló, algunos recuerdos dejaron de pertenecer a quienes los vivieron."
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Mamá estuvo aquí antes que nosotros."
+        },
+        {
+          "character_id": "mara",
+          "text": "Ese patrón aparece también en la fotografía que conservas."
+        },
+        {
+          "character_id": "teo",
+          "text": "No es una simple foto familiar. Es una parte del mecanismo."
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "madre",
+          "text": "Mara, no apagues el cielo."
+        },
+        {
+          "character_id": "madre",
+          "text": "Si destruyes el núcleo sin comprenderlo, perderás la última conexión que nos queda."
+        },
+        {
+          "character_id": "mara",
+          "text": "No sé si eres realmente tú, pero necesito saber la verdad."
+        }
+      ]
+    }
+  ],
+  "music_policy": "Use original, licensed or public-domain music only."
+}

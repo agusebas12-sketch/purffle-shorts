@@ -111,6 +111,11 @@ class History:
     def recent(self, limit: int = 20) -> list[dict]:
         return self._all("SELECT * FROM videos ORDER BY id DESC LIMIT ?", (limit,))
 
+    def find_by_video_path(self, video_path: str) -> dict | None:
+        """Find an existing history entry for an exact rendered file path."""
+        rows = self._all("SELECT * FROM videos WHERE video_path = ? ORDER BY id DESC LIMIT 1", (video_path,))
+        return rows[0] if rows else None
+
     def delete_video(self, vid: int) -> None:
         self._exec("DELETE FROM videos WHERE id = ?", (vid,))
 
