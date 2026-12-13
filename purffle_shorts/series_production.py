@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .voice_registry import apply_voice_registry, find_voice_registry, load_voice_registry
+
 
 class SeriesProductionError(ValueError):
     """Invalid or incomplete episode production package."""
@@ -39,6 +41,9 @@ def build_audio_manifest(
     motion_manifest_path = Path(motion_manifest_path).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
     plan = _read_json(audio_plan_path, "audio-plan.json")
+    registry_path = find_voice_registry(audio_plan_path)
+    if registry_path is not None:
+        plan = apply_voice_registry(plan, load_voice_registry(registry_path))
     motion = _read_json(motion_manifest_path, "motion-manifest.json")
     voice_rows = plan.get("voices")
     scene_rows = plan.get("scene_cues")
