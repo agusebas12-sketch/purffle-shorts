@@ -109,6 +109,35 @@ def test_manifest_accepts_portrait_motion_and_composes_frame(tmp_path: Path):
     assert frame.getpixel((180, 448)) != (0, 0, 128)
 
 
+def test_manifest_keeps_original_animation_duration_when_scene_is_extended(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 15.64,
+            "animation_duration": 15.0,
+            "background": "bg.png",
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    assert scenes[0]["duration"] == pytest.approx(15.64)
+    assert scenes[0]["animation_duration"] == pytest.approx(15.0)
+
+
+def test_manifest_rejects_animation_duration_longer_than_extended_scene(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 15.0,
+            "animation_duration": 15.5,
+            "background": "bg.png",
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="fuera de rango"):
+        validate_manifest(data, tmp_path)
+
+
 def test_manifest_accepts_long_scene_duration(tmp_path: Path):
     Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
     data = {"schema_version": 1, "scenes": [{"duration": 121, "background": "bg.png"}]}
