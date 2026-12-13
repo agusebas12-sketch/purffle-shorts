@@ -93,7 +93,7 @@ def apply_voice_registry(
                 "ese motor está registrado, pero todavía no está conectado al renderizador."
             )
         row["voice"] = identity["voice_id"]
-        row["prosody"] = dict(identity["prosody"])
+        row["prosody"] = {**row.get("prosody", {}), **identity["prosody"]}
         row["voice_identity"] = {
             "engine": identity["engine"],
             "locale": identity["locale"],
