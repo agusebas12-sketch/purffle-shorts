@@ -233,6 +233,27 @@ def generate_cloudflare_visual_assets(
     except (OSError, json.JSONDecodeError) as exc:
         raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
     assets = _assets(manifest)
+    motion_path = root / "motion-manifest.json"
+    if motion_path.is_file():
+        try:
+            motion = json.loads(motion_path.read_text(encoding="utf-8"))
+            required_paths = {
+                scene.get("background")
+                for scene in motion.get("scenes", [])
+                if isinstance(scene, dict) and isinstance(scene.get("background"), str)
+            }
+            for scene in motion.get("scenes", []):
+                if isinstance(scene, dict):
+                    for layer in scene.get("layers", []):
+                        if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
+                            required_paths.add(layer["sprite"])
+            assets = [asset for asset in assets if asset["path"] in required_paths]
+        except (OSError, json.JSONDecodeError, AttributeError) as exc:
+            raise VisualGenerationError(f"No se pudo leer motion-manifest.json para elegir recursos: {exc}") from exc
+    else:
+        assets = [asset for asset in assets if asset["kind"] != "character_reference"]
+    if not assets:
+        raise VisualGenerationError("No hay recursos visuales pendientes requeridos por el manifiesto de movimiento.")
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
     today = datetime.now(timezone.utc).date().isoformat()
     usage = {"date": today, "generated": 0}
