@@ -11,6 +11,41 @@ from purffle_shorts.motion import (
 )
 
 
+
+def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeypatch):
+    from PIL import Image, ImageDraw
+    from purffle_shorts.motion import compose_frame
+
+    background = tmp_path / "background.png"
+    sprite_path = tmp_path / "sprite.png"
+    Image.new("RGB", (64, 64), "navy").save(background)
+    sprite = Image.new("RGBA", (16, 24), (0, 0, 0, 0))
+    ImageDraw.Draw(sprite).rectangle((2, 2, 14, 22), fill="red")
+    sprite.save(sprite_path)
+
+    layer = {
+        "sprite": sprite_path,
+        "keyframes": [
+            {"at": 0, "x": 0.5, "y": 0.5, "scale": 1.0, "rotation": 0.0},
+            {"at": 1, "x": 0.5, "y": 0.5, "scale": 1.0, "rotation": 0.0},
+        ],
+    }
+    cache = {}
+    resize_calls = []
+    original_resize = Image.Image.resize
+
+    def counted_resize(image, size, *args, **kwargs):
+        resize_calls.append((image.size, size))
+        return original_resize(image, size, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "resize", counted_resize)
+    compose_frame(background, [layer], 0.0, (64, 64), cache)
+    compose_frame(background, [layer], 1.0, (64, 64), cache)
+
+    # One resize for the background and one for the character sprite total.
+    assert len(resize_calls) == 2
+    assert sum(1 for key in cache if key[0] == "sprite-transform") == 1
+
 def test_keyframes_interpolate_with_smoothstep():
     frames = [
         {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0},
