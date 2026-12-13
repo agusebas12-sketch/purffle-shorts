@@ -56,6 +56,7 @@ def build_audio_manifest(
         raise SeriesProductionError("Los nombres de las voces no pueden estar vacíos.")
 
     characters: dict[str, str] = {}
+    voice_configs: dict[str, dict[str, Any]] = {}
     for index, row in enumerate(voice_rows):
         if not isinstance(row, dict):
             raise SeriesProductionError("Entrada de voz de personaje no válida.")
@@ -67,6 +68,9 @@ def build_audio_manifest(
         characters[character_id] = assigned.strip() if isinstance(assigned, str) and assigned.strip() else (
             default_voice if index % 2 == 0 else alternate_voice
         )
+        identity = row.get("voice_identity")
+        if isinstance(identity, dict):
+            voice_configs[character_id] = dict(identity)
 
     cues_by_number: dict[int, dict[str, Any]] = {}
     for cue in scene_rows:
@@ -120,6 +124,8 @@ def build_audio_manifest(
                 key: str(profile[key]) for key in ("rate", "pitch", "volume") if key in profile
             }
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
+    if voice_configs:
+        manifest["voice_configs"] = voice_configs
     if voice_profiles:
         manifest["voice_profiles"] = voice_profiles
     # Optional local soundtrack assets pass through to audio.py, which validates
