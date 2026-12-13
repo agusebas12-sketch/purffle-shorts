@@ -62,7 +62,7 @@ def test_build_audio_manifest_rejects_unknown_speaker(tmp_path: Path):
                              tmp_path / "audio-manifest.json")
 
 
-def test_produce_episode_connects_animation_audio_and_final_mux(tmp_path: Path, monkeypatch):
+def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_format(tmp_path: Path, monkeypatch):
     _package(tmp_path)
     import purffle_shorts.audio as audio
     import purffle_shorts.motion as motion
@@ -71,7 +71,7 @@ def test_produce_episode_connects_animation_audio_and_final_mux(tmp_path: Path, 
     def fake_motion(manifest, output):
         Path(output).write_bytes(b"silent-video")
         data = json.loads(Path(manifest).read_text(encoding="utf-8"))
-        assert (data["width"], data["height"]) == (1280, 720)
+        assert (data["width"], data["height"]) == (720, 1280)
         return Path(output)
 
     def fake_audio(manifest, output):
@@ -87,7 +87,7 @@ def test_produce_episode_connects_animation_audio_and_final_mux(tmp_path: Path, 
     monkeypatch.setattr(production.shutil, "which", lambda _: "ffmpeg")
     monkeypatch.setattr(production.subprocess, "run", fake_mux)
 
-    result = produce_episode(tmp_path, tmp_path / "renders" / "episode-long.mp4", format="long")
+    result = produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4", format="short")
     assert result.read_bytes() == b"final-mp4"
     assert not list(tmp_path.glob(".motion-render-*.json"))
     assert not list(tmp_path.glob(".audio-render-*.json"))
