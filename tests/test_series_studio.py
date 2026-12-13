@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from purffle_shorts.series import Character, Episode, Scene, SeriesProject
+from purffle_shorts.series import Character, Episode, Scene, SeasonPlan, SeriesProject
 from purffle_shorts.series_studio import build_production_pack, continuity_report, quality_report, style_guide
 
 
@@ -42,8 +42,15 @@ def test_continuity_report_flags_repeated_canon_fact():
     assert any(check["code"] == "repeated-canon-fact" for check in report["checks"])
 
 
+def test_production_pack_blocks_seasons_with_fewer_than_five_episodes(tmp_path: Path):
+    item = project()
+    with pytest.raises(ValueError, match="al menos 5 capítulos cortos"):
+        build_production_pack(item, item.episodes[0], tmp_path / "blocked")
+
+
 def test_production_pack_exports_editable_manifests(tmp_path: Path):
     item = project()
+    item.seasons.append(SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3, 4, 5]))
     episode = item.episodes[0]
     episode.synopsis = "Lira encuentra una puerta que no debería existir."
     episode.cliffhanger = "Al otro lado alguien pronuncia su nombre."
