@@ -198,10 +198,10 @@ def compose_frame(
         # maps to the same cache entry on every frame.
         rotation = round(float(pose["rotation"]), 6)
         transform_key = (
-            "sprite-transform", sprite_path.resolve(), target_width,
-            target_height, rotation,
+            str(sprite_path.resolve()), target_width, target_height, rotation,
         )
-        if transform_key not in cache:
+        transform_cache = cache.setdefault("sprite-transforms", {})
+        if transform_key not in transform_cache:
             # Scale/rotation often stay constant for many frames. Reuse the
             # transformed cut-out instead of resampling it on every frame.
             transformed = sprite.resize(
@@ -213,11 +213,10 @@ def compose_frame(
                 )
             # Bound memory when a continuously changing scale creates new
             # transform keys throughout a long render.
-            transform_keys = [key for key in cache if key[0] == "sprite-transform"]
-            if len(transform_keys) >= 32:
-                cache.pop(transform_keys[0], None)
-            cache[transform_key] = transformed
-        transformed = cache[transform_key]
+            if len(transform_cache) >= 32:
+                transform_cache.pop(next(iter(transform_cache)))
+            transform_cache[transform_key] = transformed
+        transformed = transform_cache[transform_key]
         center_x = round(pose["x"] * width)
         center_y = round(pose["y"] * height)
         canvas.alpha_composite(
