@@ -171,7 +171,7 @@ def loudness(path: str | Path) -> float | None:
 
 
 def probe(path: str | Path) -> dict:
-    """Return {duration, width, height, has_audio, has_video} for a media file."""
+    """Return container and per-stream durations plus dimensions and stream presence."""
     path = str(path)
     fp = ffprobe_bin()
     if fp:
@@ -181,27 +181,42 @@ def probe(path: str | Path) -> dict:
         if out.returncode == 0:
             data = json.loads(out.stdout or "{}")
             streams = data.get("streams", [])
-            v = next((s for s in streams if s.get("codec_type") == "video"), {})
-            dur = data.get("format", {}).get("duration") or v.get("duration") or 0
+            video = next((s for s in streams if s.get("codec_type") == "video"), {})
+            audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
+            duration = data.get("format", {}).get("duration") or video.get("duration") or 0
+
+            def stream_duration(stream: dict) -> float:
+                try:
+                    return float(stream.get("duration") or 0)
+                except (TypeError, ValueError):
+                    return 0.0
+
             return {
-                "duration": float(dur or 0),
-                "width": int(v.get("width") or 0),
-                "height": int(v.get("height") or 0),
-                "has_audio": any(s.get("codec_type") == "audio" for s in streams),
-                "has_video": bool(v),
+                "duration": float(duration or 0),
+                "video_duration": stream_duration(video),
+                "audio_duration": stream_duration(audio),
+                "width": int(video.get("width") or 0),
+                "height": int(video.get("height") or 0),
+                "has_audio": bool(audio),
+                "has_video": bool(video),
             }
-    # Fallback: parse `ffmpeg -i` banner (imageio-ffmpeg ships without ffprobe).
+    # Fallback: the ffmpeg banner exposes one container duration, not independent
+    # stream durations. Preserve that limitation while still reporting stream presence.
     proc = subprocess.run([ffmpeg_bin(), "-hide_banner", "-i", path], capture_output=True, text=True)
     err = proc.stderr
-    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
-    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
-    vm = re.search(r"Stream #.*Video:.*?(\d{2,5})x(\d{2,5})", err)
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    duration = int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3)) if match else 0.0
+    video_match = re.search(r"Stream #.*Video:.*?(\d{2,5})x(\d{2,5})", err)
+    has_audio = "Audio:" in err
+    has_video = video_match is not None
     return {
-        "duration": dur,
-        "width": int(vm.group(1)) if vm else 0,
-        "height": int(vm.group(2)) if vm else 0,
-        "has_audio": "Audio:" in err,
-        "has_video": vm is not None,
+        "duration": duration,
+        "video_duration": duration if has_video else 0.0,
+        "audio_duration": duration if has_audio else 0.0,
+        "width": int(video_match.group(1)) if video_match else 0,
+        "height": int(video_match.group(2)) if video_match else 0,
+        "has_audio": has_audio,
+        "has_video": has_video,
     }
 
 
