@@ -52,7 +52,6 @@ data/series/<series-slug>/
     audio/
     renders/
       short-9x16.mp4
-      chapter-16x9.mp4
 ```
 
 Project files are durable source-of-truth data. Generated media is stored separately and can be rebuilt from its manifests. Existing SQLite video history remains intact; series data should not be mixed into upload history.
