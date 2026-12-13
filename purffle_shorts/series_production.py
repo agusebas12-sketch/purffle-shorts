@@ -126,6 +126,8 @@ def build_audio_manifest(
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
     if voice_configs:
         manifest["voice_configs"] = voice_configs
+        if any(config.get("engine") == "chatterbox" for config in voice_configs.values()) and registry_path:
+            manifest["voice_reference_root"] = str(registry_path.parent.resolve())
     if voice_profiles:
         manifest["voice_profiles"] = voice_profiles
     # Optional local soundtrack assets pass through to audio.py, which validates
