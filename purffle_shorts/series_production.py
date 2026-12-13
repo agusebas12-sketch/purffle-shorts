@@ -158,6 +158,27 @@ def build_audio_manifest(
     return output_path
 
 
+def _validate_rendered_episode(info: dict[str, Any], expected_duration: float) -> None:
+    """Reject an MP4 unless it is a complete vertical episode with synced audio."""
+    if not isinstance(info, dict):
+        raise SeriesProductionError("FFprobe no devolvió información válida del episodio.")
+    if not info.get("has_video") or not info.get("has_audio"):
+        raise SeriesProductionError("El MP4 final debe contener pistas de vídeo y audio.")
+    if info.get("width") != 720 or info.get("height") != 1280:
+        raise SeriesProductionError("El MP4 final no tiene la resolución vertical esperada de 720x1280.")
+    try:
+        duration = float(info.get("duration", 0))
+        expected = float(expected_duration)
+    except (TypeError, ValueError):
+        raise SeriesProductionError("No se pudo verificar la duración del MP4 final.") from None
+    if not 0 < duration <= 60 or not 0 < expected <= 60:
+        raise SeriesProductionError("La duración del episodio debe ser mayor que cero y no superar 60 segundos.")
+    if abs(duration - expected) > 1.5:
+        raise SeriesProductionError(
+            f"El MP4 final ({duration:.2f}s) no coincide con el calendario de audio ({expected:.2f}s)."
+        )
+
+
 def produce_episode(
     production_dir: str | Path,
     output_path: str | Path,
@@ -283,6 +304,12 @@ def produce_episode(
         )
         if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
             raise SeriesProductionError("FFmpeg no pudo combinar el episodio: " + result.stderr[-1200:])
+        from . import ffmpeg as media_ffmpeg
+        try:
+            media_info = media_ffmpeg.probe(output_path)
+        except Exception as exc:
+            raise SeriesProductionError(f"No se pudo verificar el MP4 final con FFprobe: {exc}") from exc
+        _validate_rendered_episode(media_info, float(timing["duration"]))
     finally:
         for temporary in (silent_video, soundtrack, render_manifest, audio_manifest, timing_manifest):
             temporary.unlink(missing_ok=True)
