@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 class VisualGenerationError(ValueError):
@@ -183,13 +183,13 @@ def generate_visual_assets(
 def _cloudflare_sprite_prompt(prompt: str, kind: str) -> str:
     if kind == "transparent_character_sprite":
         return (
-            prompt.rstrip() +
+            prompt.replace("transparent background", "solid magenta chroma-key background").rstrip() +
             " Isolated full-body character, centered, complete silhouette. "
             "Use a perfectly flat, uniform pure magenta chroma-key background "
             "(RGB 255, 0, 255), no shadows, no gradients, no scenery, no props "
             "outside the character. Do not use magenta in the character design."
         )
-    return prompt
+    return prompt.rstrip() + " Vertical portrait 9:16 composition for a mobile anime short."
 
 
 def _remove_magenta_key(image: Image.Image) -> Image.Image:
@@ -311,6 +311,15 @@ def generate_cloudflare_visual_assets(
                         f"No se detectó el fondo magenta del sprite {asset['asset_id']}; "
                         "se conserva el manifiesto sin marcarlo como generado."
                     )
+                bounds = image.getchannel("A").getbbox()
+                if bounds is None:
+                    raise VisualGenerationError(f"El sprite {asset['asset_id']} quedó completamente transparente.")
+                image = ImageOps.expand(image.crop(bounds), border=8, fill=(0, 0, 0, 0))
+            elif asset["kind"] == "scene_keyframe":
+                image = ImageOps.fit(
+                    image.convert("RGB"), (720, 1280), method=Image.Resampling.LANCZOS,
+                    centering=(0.5, 0.5),
+                ).convert("RGBA")
             image.save(output, format="PNG")
         except requests.RequestException as exc:
             raise VisualGenerationError(
