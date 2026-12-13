@@ -1,7 +1,7 @@
 from pathlib import Path
 
-import pytest
 from PIL import Image, ImageDraw
+import pytest
 
 from purffle_shorts.motion import (
     MotionRenderError,
