@@ -253,7 +253,7 @@ def generate_cloudflare_visual_assets(
     else:
         assets = [asset for asset in assets if asset["kind"] != "character_reference"]
     if not assets:
-        raise VisualGenerationError("No hay recursos visuales pendientes requeridos por el manifiesto de movimiento.")
+        return []
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
     today = datetime.now(timezone.utc).date().isoformat()
     usage = {"date": today, "generated": 0}
