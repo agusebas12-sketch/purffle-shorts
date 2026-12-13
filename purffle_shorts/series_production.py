@@ -179,6 +179,76 @@ def _validate_rendered_episode(info: dict[str, Any], expected_duration: float) -
         )
 
 
+def _apply_dialogue_facial_states(motion_data: dict[str, Any], timing: dict[str, Any]) -> None:
+    """Drive authored talk/neutral sprite variants from measured dialogue timings."""
+    scenes = motion_data.get("scenes")
+    timed_scenes = timing.get("scenes")
+    dialogue_rows = timing.get("dialogue", [])
+    if not isinstance(scenes, list) or not isinstance(timed_scenes, list):
+        raise SeriesProductionError("El calendario de diálogo no contiene escenas válidas.")
+    if len(scenes) != len(timed_scenes) or not isinstance(dialogue_rows, list):
+        raise SeriesProductionError("El calendario de diálogo no coincide con las escenas animadas.")
+
+    by_scene: dict[int, list[dict[str, Any]]] = {}
+    for row in dialogue_rows:
+        if not isinstance(row, dict):
+            raise SeriesProductionError("Entrada de sincronización de diálogo no válida.")
+        index = row.get("scene_index")
+        character_id = row.get("character_id")
+        start, end = row.get("start"), row.get("end")
+        if (isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(scenes)
+                or not isinstance(character_id, str) or not character_id.strip()
+                or isinstance(start, bool) or not isinstance(start, (int, float))
+                or isinstance(end, bool) or not isinstance(end, (int, float))
+                or not 0 <= start < end):
+            raise SeriesProductionError("Tiempo o personaje no válido en el calendario de diálogo.")
+        by_scene.setdefault(index, []).append(row)
+
+    for scene_index, (scene, timed_scene) in enumerate(zip(scenes, timed_scenes)):
+        if not isinstance(scene, dict) or not isinstance(timed_scene, dict):
+            raise SeriesProductionError("Escena o tiempo de escena no válido.")
+        scene_start = timed_scene.get("start")
+        scene_duration = timed_scene.get("duration")
+        if (isinstance(scene_start, bool) or not isinstance(scene_start, (int, float))
+                or isinstance(scene_duration, bool) or not isinstance(scene_duration, (int, float))
+                or scene_duration <= 0):
+            raise SeriesProductionError("Duración o inicio de escena no válido en el calendario.")
+        for layer in scene.get("layers", []):
+            if not isinstance(layer, dict) or layer.get("state_keyframes"):
+                continue  # Preserve deliberately authored facial animation.
+            character_id = layer.get("character_id")
+            variants = layer.get("variants", {})
+            if not isinstance(character_id, str) or not isinstance(variants, dict) or "talk" not in variants:
+                continue
+            resting_state = "neutral" if "neutral" in variants else "idle" if "idle" in variants else None
+            if resting_state is None:
+                continue
+            events: dict[float, tuple[int, str]] = {0.0: (0, resting_state), 1.0: (3, resting_state)}
+            scene_end = float(scene_start) + float(scene_duration)
+            for row in by_scene.get(scene_index, []):
+                if row["character_id"] != character_id:
+                    continue
+                start = max(float(scene_start), float(row["start"]))
+                end = min(scene_end, float(row["end"]))
+                if end <= start:
+                    continue
+                start_at = min(1.0, max(0.0, (start - float(scene_start)) / float(scene_duration)))
+                end_at = min(1.0, max(0.0, (end - float(scene_start)) / float(scene_duration)))
+                events[start_at] = (2, "talk")
+                events[end_at] = (1, resting_state)
+            ordered = []
+            for at in sorted(events):
+                state = events[at][1]
+                if ordered and ordered[-1]["state"] == state:
+                    continue
+                ordered.append({"at": at, "state": state})
+            if ordered[0]["at"] != 0.0:
+                ordered.insert(0, {"at": 0.0, "state": resting_state})
+            if ordered[-1]["at"] != 1.0:
+                ordered.append({"at": 1.0, "state": resting_state})
+            layer["state_keyframes"] = ordered
+
+
 def produce_episode(
     production_dir: str | Path,
     output_path: str | Path,
@@ -293,6 +363,7 @@ def produce_episode(
             original_duration = float(scene["duration"])
             scene["animation_duration"] = original_duration
             scene["duration"] = float(timing_row["duration"])
+        _apply_dialogue_facial_states(motion_data, timing)
         if float(timing["duration"]) > 60.0:
             raise SeriesProductionError("La sincronización supera el límite de 60 segundos del episodio.")
         render_manifest.write_text(
