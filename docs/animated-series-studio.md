@@ -2,11 +2,11 @@
 
 ## Product contract
 
-Purffle is an original animated-series studio, not a single-format Shorts generator. It supports every story genre, a visual direction selected per series, and two independent deliverables: short vertical episodes and longer chapters. A series may use anime, 2D, stylized 3D, manhwa/comic, cinematic or mixed art direction. No fruit characters, no Roblox-specific art direction, and no imitation of protected franchises or existing characters.
+Purffle is an original short-form animated-series studio. Every story is serialized into seasons of at least five short vertical episodes (9:16), each designed for roughly 30–60 seconds. It supports every story genre and a visual direction selected per story. A series may use anime, 2D, stylized 3D, manhwa/comic, cinematic or mixed art direction. No fruit characters, no Roblox-specific art direction, and no imitation of protected franchises or existing characters.
 
 ## Production pipeline
 
-1. **Series brief** — title, premise, genre mix, language, audience and intended formats.
+1. **Series brief** — title, premise, genre mix, language and audience. Every deliverable is a short vertical episode (9:16).
 2. **World bible** — setting, timeline, rules, geography, factions, terminology and canon constraints.
 3. **Character bible** — stable IDs, names, roles, personality, visual description, voice direction, relationships and continuity notes.
 4. **Season planner** — season objective, episode arcs, reveals, pacing and a canon timeline.
@@ -15,7 +15,7 @@ Purffle is an original animated-series studio, not a single-format Shorts genera
 7. **Art direction** — per-series style guide, palette, model sheets, environment references and prompt templates.
 8. **Scene production** — create/reuse backgrounds, character poses, shot assets and motion instructions through pluggable providers.
 9. **Audio** — character voice assignment, dialogue timing, narration, music and sound effects.
-10. **Assembly** — render a chapter master (initial target 5–15 minutes) and separately authored short edits (initial target 30–60 seconds), not arbitrary crops.
+10. **Assembly** — render each short vertical episode (initial target 30–60 seconds) as one chapter in a continuing story.
 11. **Quality gate** — inspect continuity, subtitles, audio levels, aspect ratio, rights/safety and render integrity.
 12. **Distribution preparation** — export metadata and assets. Existing YouTube/Instagram/TikTok integrations remain isolated from creative generation.
 
@@ -30,11 +30,11 @@ Purffle is an original animated-series studio, not a single-format Shorts genera
 - `AssetRegistry`: immutable asset IDs, hashes, provenance, licenses and character/style references.
 - `SceneEngine`: provider-neutral scene/shot descriptions and asset selection.
 - `VoiceEngine`: voice casting, dialogue synthesis and timing.
-- `RenderEngine`: independent 9:16 short and 16:9 chapter compositions.
+- `RenderEngine`: 9:16 vertical short episodes only.
 - `ContinuityEngine`: canon retrieval and contradiction checks.
 - `DistributionAdapter`: platform-specific packaging, not story authoring.
 
-The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The dashboard now links to a standalone browser-based Series Lab (`/static/series-studio.html`) for editing a series bible, cast, seasons, episodes and scenes, saving locally in the browser, importing/exporting JSON and downloading storyboard/production manifests. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `outline`, `screenplay`, `quality-check`, `production-pack` and `render`. The new offline `story_engine.py` creates editable, genre-aware beat sheets with timed scene slots for vertical shorts and long chapters, plus prior-episode canon context. The Series Lab UI includes the same offline outline workflow and downloads a JSON beat sheet. It is an outline engine, not a finished dialogue writer, and makes no external AI/API calls. The render command uses the existing FFmpeg/voice pipeline, supplied scene PNGs, local-only visuals and a free Edge/system voice fallback; it always forces upload off. It applies Ken Burns camera movement to the supplied stills, so this is animated editing rather than full character-motion synthesis. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
+The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The dashboard now links to a standalone browser-based Series Lab (`/static/series-studio.html`) for editing a series bible, cast, seasons, episodes and scenes, saving locally in the browser, importing/exporting JSON and downloading storyboard/production manifests. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `outline`, `screenplay`, `quality-check`, `production-pack` and `render`. The offline `story_engine.py` creates editable, genre-aware beat sheets with timed scene slots for vertical shorts, plus prior-episode canon context. The Series Lab UI includes the same offline outline workflow and downloads a JSON beat sheet. It is an outline engine, not a finished dialogue writer, and makes no external AI/API calls. The render command uses the existing FFmpeg/voice pipeline, supplied scene PNGs, local-only visuals and a free Edge/system voice fallback; it always forces upload off. It applies Ken Burns camera movement to the supplied stills, so this is animated editing rather than full character-motion synthesis. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
 
 ## Storage layout
 
@@ -85,8 +85,7 @@ Project files are durable source-of-truth data. Generated media is stored separa
 3. Render a vertical episode:
    `purffle-shorts series render --series <slug> --number 1 --format short`
 4. Render a horizontal chapter:
-   `purffle-shorts series render --series <slug> --number 1 --format long`
-
+ 
 The renderer does not call an LLM or paid image API, and it never uploads. Each scene still is given a Ken Burns camera move, captions and narration. Full character animation and generated art are separate future engines; the renderer will not pretend still images are character animation.
 
 ## Full screenplay writing (local-first)
@@ -95,7 +94,6 @@ Create the series and episode using the existing `series init` and `episode-add`
 
 ```bash
 purffle-shorts series write --series <slug> --number 1 --format short
-purffle-shorts series write --series <slug> --number 1 --format long
 ```
 
 The writer uses Ollama locally (`llama3.1` by default), with no paid API call or automatic remote fallback. Install/run Ollama and pull a compatible model first. To deliberately use the remote provider configured in the environment, add `--allow-remote`; that provider may incur costs. The generated screenplay includes scene action, character dialogue, shot/camera direction, visual prompts, sound notes, timing, cliffhanger and new canon facts. It validates scene numbering, character references and duration before saving.
@@ -152,7 +150,7 @@ After placing the PNG backgrounds and transparent character sprites at the exact
 purffle-shorts series animate --manifest motion-manifest.json --output renders/episode-motion.mp4
 ```
 
-The renderer rejects asset paths that escape the production directory. It supports both short and long episodes up to 15 minutes total. Each scene is limited by the total manifest duration, not by the short-form format. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
+The renderer rejects asset paths that escape the production directory. It is configured for short vertical episodes; each season must contain at least five planned chapters. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
 
 
 ## Character dialogue soundtrack (new)
