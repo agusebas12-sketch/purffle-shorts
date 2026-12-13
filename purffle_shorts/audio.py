@@ -17,6 +17,75 @@ class AudioProductionError(ValueError):
     """Invalid audio manifest or unavailable synthesis/rendering dependency."""
 
 
+_CHATTERBOX_MODEL = None
+_CHATTERBOX_DEVICE = None
+
+
+def _load_chatterbox():
+    """Load the optional multilingual V3 model once per process."""
+    global _CHATTERBOX_MODEL, _CHATTERBOX_DEVICE
+    if _CHATTERBOX_MODEL is not None:
+        return _CHATTERBOX_MODEL
+    try:
+        import torch
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    except ImportError as exc:
+        raise AudioProductionError(
+            "El motor Chatterbox no está instalado. Instala el extra opcional "
+            "'purffle-shorts[chatterbox]' en un entorno compatible."
+        ) from exc
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
+    try:
+        _CHATTERBOX_MODEL = ChatterboxMultilingualTTS.from_pretrained(
+            device=device, t3_model="v3",
+        )
+    except Exception as exc:
+        raise AudioProductionError(f"No se pudo cargar Chatterbox Multilingual V3: {exc}") from exc
+    _CHATTERBOX_DEVICE = device
+    return _CHATTERBOX_MODEL
+
+
+def _synthesize_chatterbox(
+    text: str, destination: Path, *, reference_audio: Path,
+    exaggeration: float = 0.5, cfg_weight: float = 0.5,
+) -> None:
+    """Generate Spanish dialogue using a consented character reference recording."""
+    if not reference_audio.is_file():
+        raise AudioProductionError(f"No existe el audio de referencia vocal: {reference_audio}")
+    try:
+        import torchaudio
+        model = _load_chatterbox()
+        waveform = model.generate(
+            text,
+            language_id="es",
+            audio_prompt_path=str(reference_audio),
+            exaggeration=exaggeration,
+            cfg_weight=cfg_weight,
+        )
+        wav_path = destination.with_suffix(".wav")
+        torchaudio.save(str(wav_path), waveform.detach().cpu(), model.sr)
+        binary = shutil.which("ffmpeg")
+        if not binary:
+            raise AudioProductionError("FFmpeg es necesario para convertir la voz Chatterbox a MP3.")
+        result = subprocess.run(
+            [binary, "-y", "-loglevel", "error", "-i", str(wav_path),
+             "-codec:a", "libmp3lame", "-b:a", "192k", str(destination)],
+            capture_output=True, text=True, check=False,
+        )
+        wav_path.unlink(missing_ok=True)
+        if result.returncode:
+            raise AudioProductionError("No se pudo convertir el audio Chatterbox: " + result.stderr[-800:])
+    except AudioProductionError:
+        raise
+    except Exception as exc:
+        raise AudioProductionError(f"Falló la síntesis Chatterbox: {exc}") from exc
+
+
 def _safe_asset(root: Path, value: str, label: str, required: bool = True) -> Path | None:
     if not value and not required:
         return None
@@ -43,6 +112,27 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
         if not isinstance(voice, str) or not voice.strip() or len(voice) > 100:
             raise AudioProductionError(f"Voz no válida para {character_id}.")
     voice_profiles = data.get("voice_profiles", {})
+    voice_configs = data.get("voice_configs", {})
+    if not isinstance(voice_configs, dict):
+        raise AudioProductionError("voice_configs debe ser un mapa por personaje.")
+    clean_configs = {}
+    for character_id, config in voice_configs.items():
+        if character_id not in characters or not isinstance(config, dict):
+            raise AudioProductionError(f"Configuración de motor no válida: {character_id}.")
+        engine = config.get("engine", "edge_tts")
+        if engine not in {"edge_tts", "chatterbox"}:
+            raise AudioProductionError(f"Motor de voz no compatible para {character_id}: {engine}.")
+        clean = dict(config)
+        if engine == "chatterbox":
+            reference = _safe_asset(root, str(config.get("reference_audio", "")),
+                                     f"audio de referencia de {character_id}")
+            clean["reference_audio"] = reference
+            for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
+                value = config.get(key, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                    raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
+                clean[key] = float(value)
+        clean_configs[character_id] = clean
     if not isinstance(voice_profiles, dict):
         raise AudioProductionError("voice_profiles debe ser un mapa de perfiles por personaje.")
     clean_profiles = {}
@@ -96,7 +186,7 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
             raise AudioProductionError("Volumen de efecto fuera de rango.")
         effects.append({"file": path, "at": float(at), "volume": float(volume)})
     return [{"duration": total, "scenes": prepared, "music": music, "effects": effects,
-              "voice_profiles": clean_profiles}]
+              "voice_profiles": clean_profiles, "voice_configs": clean_configs}]
 
 
 async def _synthesize_edge(
@@ -197,7 +287,16 @@ def render_dialogue_audio(
                 character_id = line["character_id"]
                 voice = data["characters"][character_id]
                 profile = prepared["voice_profiles"].get(character_id, {})
-                if synthesize is _synthesize_edge:
+                voice_config = prepared["voice_configs"].get(character_id, {})
+                engine = voice_config.get("engine", "edge_tts")
+                if engine == "chatterbox" and synthesize is _synthesize_edge:
+                    await asyncio.to_thread(
+                        _synthesize_chatterbox, line["text"], target,
+                        reference_audio=voice_config["reference_audio"],
+                        exaggeration=voice_config["exaggeration"],
+                        cfg_weight=voice_config["cfg_weight"],
+                    )
+                elif synthesize is _synthesize_edge:
                     await synthesize(
                         line["text"], voice, target,
                         rate=profile.get("rate", "+0%"),
