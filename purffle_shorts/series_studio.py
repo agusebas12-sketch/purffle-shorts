@@ -250,7 +250,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
         "screenplay.json": manifest,
         "style-guide.json": guide,
         "continuity-report.json": continuity,
-        "asset-manifest.json": {"characters": character_assets, "scenes": assets},
+        "asset-manifest.json": {"schema_version": 1, "characters": character_assets, "scenes": assets},
         "motion-manifest.json": motion_manifest,
         "audio-plan.json": audio,
         "production.json": package,
