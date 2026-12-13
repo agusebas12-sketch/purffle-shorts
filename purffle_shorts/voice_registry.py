@@ -87,10 +87,12 @@ def apply_voice_registry(
         identity = identities.get(character_id)
         if identity is None:
             continue
-        if identity["engine"] != "edge_tts":
+        if identity["engine"] not in {"edge_tts", "chatterbox"}:
+            raise VoiceRegistryError(f"Motor de voz no compatible para {character_id}: {identity['engine']}.")
+        if identity["engine"] == "chatterbox" and not identity.get("reference_audio"):
             raise VoiceRegistryError(
-                f"El personaje {character_id} usa {identity['engine']}; "
-                "ese motor está registrado, pero todavía no está conectado al renderizador."
+                f"El personaje {character_id} usa Chatterbox pero no tiene reference_audio; "
+                "añade una grabación propia o autorizada en la carpeta de la serie."
             )
         row["voice"] = identity["voice_id"]
         row["prosody"] = {**row.get("prosody", {}), **identity["prosody"]}
@@ -100,5 +102,7 @@ def apply_voice_registry(
             "model": identity.get("model"),
             "reference_audio": identity.get("reference_audio"),
             "style": identity.get("style"),
+            "exaggeration": identity.get("exaggeration", 0.5),
+            "cfg_weight": identity.get("cfg_weight", 0.5),
         }
     return result
