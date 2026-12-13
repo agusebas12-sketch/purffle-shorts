@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "characters": {
+    "mara": "es-MX-DaliaNeural",
+    "teo": "es-MX-JorgeNeural",
+    "ines": "es-MX-DaliaNeural",
+    "madre": "es-MX-DaliaNeural"
+  },
+  "scenes": [
+    {
+      "duration": 15.0,
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "Esa frecuencia llevaba diez años muerta."
+        },
+        {
+          "character_id": "mara",
+          "text": "La reparé cuando era pequeña. Mi madre decía que nunca debía responder si volvía a sonar."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces, ¿por qué ha pronunciado tu nombre?"
+        }
+      ]
+    },
+    {
+      "duration": 15.0,
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Mira la foto. Hay alguien entre las nubes."
+        },
+        {
+          "character_id": "teo",
+          "text": "No aparece cuando miro el cielo, solo en la fotografía. Y está mirando hacia aquí."
+        },
+        {
+          "character_id": "mara",
+          "text": "Acércala. Quiero ver su rostro."
+        }
+      ]
+    },
+    {
+      "duration": 15.0,
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "No es una llamada. Es una dirección."
+        },
+        {
+          "character_id": "teo",
+          "text": "Las coordenadas señalan un lugar que no aparece en ningún mapa."
+        },
+        {
+          "character_id": "mara",
+          "text": "Mi madre dejó esto para que encontráramos la entrada."
+        }
+      ]
+    }
+  ],
+  "voice_profiles": {
+    "mara": {
+      "rate": "-4%",
+      "pitch": "+0Hz",
+      "volume": "+0%"
+    },
+    "teo": {
+      "rate": "+3%",
+      "pitch": "+2Hz",
+      "volume": "+0%"
+    },
+    "ines": {
+      "rate": "-8%",
+      "pitch": "-1Hz",
+      "volume": "+0%"
+    },
+    "madre": {
+      "rate": "-8%",
+      "pitch": "+0Hz",
+      "volume": "+0%"
+    }
+  }
+}

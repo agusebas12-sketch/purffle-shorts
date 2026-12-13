@@ -1,0 +1,90 @@
+{
+  "default_language": "es",
+  "voices": [
+    {
+      "character_id": "mara",
+      "character_name": "Mara",
+      "voice_direction": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "teo",
+      "character_name": "Teo",
+      "voice_direction": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "status": "unassigned",
+      "voice": "es-MX-JorgeNeural"
+    },
+    {
+      "character_id": "ines",
+      "character_name": "Inés",
+      "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "madre",
+      "character_name": "Madre de Mara y Teo",
+      "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    }
+  ],
+  "scene_cues": [
+    {
+      "scene_number": 1,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "La ciudad recuerda lo que nosotros olvidamos."
+        },
+        {
+          "character_id": "mara",
+          "text": "¿Por eso aparecen símbolos cuando llueve?"
+        },
+        {
+          "character_id": "ines",
+          "text": "Son fragmentos de recuerdos. Seguid las marcas, pero no las toquéis."
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Esta voz... es la mía."
+        },
+        {
+          "character_id": "mara",
+          "text": "La grabación tiene una fecha futura. Todavía no has dicho esas palabras."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces, ¿quién está recordando algo que aún no ha ocurrido?"
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "madre",
+          "text": "No confíes en la primera luz."
+        },
+        {
+          "character_id": "madre",
+          "text": "La máquina puede mostrarte aquello que más deseas, pero no todo lo que ves es real."
+        },
+        {
+          "character_id": "mara",
+          "text": "Mamá... si puedes oírme, dime dónde estás."
+        }
+      ]
+    }
+  ],
+  "music_policy": "Use original, licensed or public-domain music only."
+}

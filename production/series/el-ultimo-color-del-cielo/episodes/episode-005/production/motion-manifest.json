@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "scenes": [
+    {
+      "scene_number": 1,
+      "duration": 15,
+      "background": "assets/scenes/scene-001-nucleo-de-la-maquina.png",
+      "layers": [
+        {
+          "character_id": "mara",
+          "sprite": "assets/characters/mara-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.333,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.373,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        },
+        {
+          "character_id": "teo",
+          "sprite": "assets/characters/teo-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.667,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.7070000000000001,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "duration": 15,
+      "background": "assets/scenes/scene-002-sala-de-control.png",
+      "layers": [
+        {
+          "character_id": "mara",
+          "sprite": "assets/characters/mara-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.333,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.373,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        },
+        {
+          "character_id": "ines",
+          "sprite": "assets/characters/ines-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.667,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.7070000000000001,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "duration": 15,
+      "background": "assets/scenes/scene-003-azotea-al-amanecer.png",
+      "layers": [
+        {
+          "character_id": "mara",
+          "sprite": "assets/characters/mara-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.25,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.29,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        },
+        {
+          "character_id": "teo",
+          "sprite": "assets/characters/teo-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.5,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.54,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        },
+        {
+          "character_id": "ines",
+          "sprite": "assets/characters/ines-sprite.png",
+          "keyframes": [
+            {
+              "at": 0,
+              "x": 0.75,
+              "y": 0.72,
+              "scale": 1,
+              "rotation": 0
+            },
+            {
+              "at": 1,
+              "x": 0.79,
+              "y": 0.72,
+              "scale": 1.03,
+              "rotation": 0
+            }
+          ],
+          "status": "needs_sprite_and_motion_review"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Plantilla editable; no se han generado imágenes.",
+    "Los fondos deben ser PNG/JPG y los sprites de personajes PNG transparentes.",
+    "Revisa las posiciones, escalas y keyframes antes del render.",
+    "La animación actual mueve capas 2D; no incluye rigging, expresiones ni lip-sync."
+  ]
+}

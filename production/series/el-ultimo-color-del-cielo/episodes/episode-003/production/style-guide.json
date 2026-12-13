@@ -1,0 +1,23 @@
+{
+  "medium": "original 2D anime-inspired illustration",
+  "rendering": "expressive linework, cinematic framing, controlled cel shading",
+  "camera": "dynamic compositions, readable silhouettes, intentional close-ups",
+  "avoid": "existing anime franchises, recognizable copyrighted characters, logos",
+  "series": "El último color del cielo",
+  "genre_mix": [
+    "mystery",
+    "science-fiction",
+    "drama",
+    "thriller"
+  ],
+  "language": "es",
+  "audience": "general",
+  "world_setting": "Ciudad costera contemporánea con infraestructuras subterráneas olvidadas.",
+  "canon_constraints": [
+    "Mara nunca abandona su radio.",
+    "Teo conserva la fotografía familiar.",
+    "Inés no revela toda la verdad antes del cuarto episodio.",
+    "Los episodios son exclusivamente cortos y verticales 9:16."
+  ],
+  "character_consistency": "Preserve each character's face, hair, body proportions, clothing motifs and age across every shot."
+}
