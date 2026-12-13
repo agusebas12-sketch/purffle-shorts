@@ -154,3 +154,32 @@ def test_expression_state_must_reference_existing_variant(tmp_path: Path):
     }
     with pytest.raises(MotionRenderError, match="variante existente"):
         validate_manifest(data, tmp_path)
+
+def test_landscape_sprite_scale_uses_landscape_reference_canvas(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 1280,
+        "height": 720,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    frame = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.5, (width, height))
+    # At native 16:9 resolution a 64x128 source sprite must remain 64x128,
+    # rather than being incorrectly reduced to approximately 36x72.
+    assert frame.getpixel((640, 360)) == (255, 0, 0)
+    assert frame.getpixel((608, 296)) == (255, 0, 0)
+    assert frame.getpixel((607, 296)) == (0, 0, 128)
+
