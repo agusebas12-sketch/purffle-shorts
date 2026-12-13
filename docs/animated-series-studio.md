@@ -234,3 +234,12 @@ Example layer:
   ]
 }
 ```
+
+
+## Persistent character voice identities
+
+Each series can keep a `voice-registry.json` at its series root (the same directory that contains `episodes/`). The registry is independent of episode audio plans, so a character's casting and prosody can be reused across every episode and season. The episode audio builder discovers this file automatically and applies matching stable character IDs; characters not listed keep their episode-level assignment.
+
+Start from `docs/voice-registry.example.json`, copy it to the series root as `voice-registry.json`, then edit each character's `voice_id`, `locale`, `style` and `prosody`. The example contains the previous Edge TTS assignments only as compatibility placeholders, not as approved final casting. Existing MP3s are never regenerated or overwritten by editing the registry.
+
+The registry also records an engine name, model and optional relative reference-audio path so a future voice provider can be mapped without changing character IDs or story canon. At present, the production renderer only executes `edge_tts`; other engines (including Chatterbox) are explicitly rejected rather than silently sent to Edge TTS. Chatterbox synthesis, reference-voice management and emotional controls still require a dedicated adapter and runtime dependencies. No reference recording is uploaded by this registry.
