@@ -135,8 +135,8 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     monkeypatch.setattr(production.subprocess, "run", fake_mux)
     import purffle_shorts.ffmpeg as media_ffmpeg
     monkeypatch.setattr(media_ffmpeg, "probe", lambda _: {
-        "duration": 8.5, "width": 720, "height": 1280,
-        "has_audio": True, "has_video": True,
+        "duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+        "width": 720, "height": 1280, "has_audio": True, "has_video": True,
     })
 
     result = produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4", format="short")
@@ -291,14 +291,24 @@ def test_build_audio_manifest_rejects_boolean_scene_numbers(tmp_path: Path):
 @pytest.mark.parametrize(
     ("info", "expected", "message"),
     [
-        ({"duration": 8.5, "width": 720, "height": 1280, "has_audio": True, "has_video": False},
+        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+          "width": 720, "height": 1280, "has_audio": True, "has_video": False},
          8.5, "pistas de vídeo y audio"),
-        ({"duration": 8.5, "width": 1920, "height": 1080, "has_audio": True, "has_video": True},
+        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+          "width": 1920, "height": 1080, "has_audio": True, "has_video": True},
          8.5, "resolución vertical"),
-        ({"duration": 0, "width": 720, "height": 1280, "has_audio": True, "has_video": True},
+        ({"duration": 0, "video_duration": 0, "audio_duration": 0,
+          "width": 720, "height": 1280, "has_audio": True, "has_video": True},
          8.5, "mayor que cero"),
-        ({"duration": 12.0, "width": 720, "height": 1280, "has_audio": True, "has_video": True},
+        ({"duration": 12.0, "video_duration": 12.0, "audio_duration": 12.0,
+          "width": 720, "height": 1280, "has_audio": True, "has_video": True},
          8.5, "no coincide con el calendario"),
+        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 2.0,
+          "width": 720, "height": 1280, "has_audio": True, "has_video": True},
+         8.5, "pista de audio"),
+        ({"duration": 8.5, "video_duration": 2.0, "audio_duration": 8.5,
+          "width": 720, "height": 1280, "has_audio": True, "has_video": True},
+         8.5, "pista de vídeo"),
     ],
 )
 def test_final_mp4_validation_rejects_incomplete_or_misaligned_video(info, expected, message):
