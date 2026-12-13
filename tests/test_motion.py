@@ -30,10 +30,17 @@ def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeyp
     cache = {}
     resize_calls = []
     original_resize = Image.Image.resize
+    resize_depth = 0
 
     def counted_resize(image, size, *args, **kwargs):
-        resize_calls.append((image.size, size))
-        return original_resize(image, size, *args, **kwargs)
+        nonlocal resize_depth
+        if resize_depth == 0:
+            resize_calls.append((image.size, size))
+        resize_depth += 1
+        try:
+            return original_resize(image, size, *args, **kwargs)
+        finally:
+            resize_depth -= 1
 
     monkeypatch.setattr(Image.Image, "resize", counted_resize)
     compose_frame(background, [layer], 0.0, (64, 64), cache)
@@ -41,7 +48,8 @@ def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeyp
 
     # One resize for the background and one for the character sprite total.
     assert len(resize_calls) == 2
-    assert sum(1 for key in cache if key[0] == "sprite-transform") == 1
+    assert len(cache["sprite-transforms"]) == 1
+    assert next(iter(cache["sprite-transforms"].values())).size == (1, 1)
 
 def test_keyframes_interpolate_with_smoothstep():
     frames = [
