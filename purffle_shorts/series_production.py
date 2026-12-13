@@ -169,12 +169,11 @@ def produce_episode(
     motion_data["width"], motion_data["height"] = 720, 1280
     motion_data.setdefault("fps", 24)
     render_manifest = root / f".motion-render-{format}.json"
-    render_manifest.write_text(json.dumps(motion_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
     audio_manifest = build_audio_manifest(
         required["audio"], required["motion"], root / f".audio-render-{format}.json",
         default_voice=default_voice, alternate_voice=alternate_voice,
     )
+    timing_manifest = root / f".audio-timing-{format}.json"
     from .audio import render_dialogue_audio
     from .motion import render_motion_manifest
 
@@ -183,8 +182,25 @@ def produce_episode(
     silent_video = work / f".{output_path.stem}-{format}-silent.mp4"
     soundtrack = work / f".{output_path.stem}-{format}-audio.mp3"
     try:
+        # Synthesize and measure dialogue first; the resulting shared timeline
+        # becomes authoritative for both animation and soundtrack rendering.
+        render_dialogue_audio(
+            audio_manifest, soundtrack, timing_output=timing_manifest, max_duration=60.0,
+        )
+        timing = _read_json(timing_manifest, "audio timing manifest")
+        timed_scenes = timing.get("scenes")
+        if not isinstance(timed_scenes, list) or len(timed_scenes) != len(motion_data.get("scenes", [])):
+            raise SeriesProductionError("El calendario de audio no coincide con las escenas animadas.")
+        for scene, timing_row in zip(motion_data["scenes"], timed_scenes):
+            original_duration = float(scene["duration"])
+            scene["animation_duration"] = original_duration
+            scene["duration"] = float(timing_row["duration"])
+        if float(timing["duration"]) > 60.0:
+            raise SeriesProductionError("La sincronización supera el límite de 60 segundos del episodio.")
+        render_manifest.write_text(
+            json.dumps(motion_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
         render_motion_manifest(render_manifest, silent_video)
-        render_dialogue_audio(audio_manifest, soundtrack)
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
             raise SeriesProductionError("FFmpeg no está instalado; no se puede combinar vídeo y audio.")
@@ -198,6 +214,6 @@ def produce_episode(
         if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
             raise SeriesProductionError("FFmpeg no pudo combinar el episodio: " + result.stderr[-1200:])
     finally:
-        for temporary in (silent_video, soundtrack, render_manifest, audio_manifest):
+        for temporary in (silent_video, soundtrack, render_manifest, audio_manifest, timing_manifest):
             temporary.unlink(missing_ok=True)
     return output_path
