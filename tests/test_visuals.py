@@ -226,3 +226,35 @@ def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(
     assert [row["asset_id"] for row in result] == ["mara-sprite", "scene-1"]
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
     assert not (manifest_path.parent / "assets").exists()
+
+
+def test_cloudflare_invalid_output_path_does_not_reserve_quota_or_call_api(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest = tmp_path / "production" / "asset-manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [],
+        "scenes": [{
+            "asset_id": "unsafe-scene", "kind": "scene_keyframe",
+            "prompt": "workshop", "suggested_path": "../outside.png",
+        }],
+    }), encoding="utf-8")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare con una ruta inválida.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="escapa"):
+        generate_cloudflare_visual_assets(
+            manifest, account_id="account", api_token="token", session=session
+        )
+
+    assert session.called is False
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
