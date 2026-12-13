@@ -79,6 +79,21 @@ def test_build_audio_manifest_rejects_unknown_speaker(tmp_path: Path):
 
 def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_format(tmp_path: Path, monkeypatch):
     _package(tmp_path)
+    motion_path = tmp_path / "motion-manifest.json"
+    motion_data = json.loads(motion_path.read_text(encoding="utf-8"))
+    character_dir = tmp_path / "assets" / "characters"
+    character_dir.mkdir(parents=True)
+    for name in ("lira.png", "lira-neutral.png", "lira-talk.png"):
+        Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(character_dir / name)
+    motion_data["scenes"][0]["layers"] = [{
+        "character_id": "lira",
+        "sprite": "assets/characters/lira.png",
+        "variants": {
+            "neutral": "assets/characters/lira-neutral.png",
+            "talk": "assets/characters/lira-talk.png",
+        },
+    }]
+    motion_path.write_text(json.dumps(motion_data), encoding="utf-8")
     import purffle_shorts.audio as audio
     import purffle_shorts.motion as motion
     import purffle_shorts.series_production as production
@@ -103,6 +118,10 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
                 "scene_index": 0.0, "original_duration": 8.0,
                 "duration": 8.5, "start": 0.0,
             }],
+            "dialogue": [{
+                "scene_index": 0, "character_id": "lira",
+                "start": 1.0, "end": 3.0,
+            }],
         }), encoding="utf-8")
         return Path(output)
 
@@ -124,6 +143,12 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     assert result.read_bytes() == b"final-mp4"
     assert rendered_motion["scene"]["duration"] == 8.5
     assert rendered_motion["scene"]["animation_duration"] == 8.0
+    assert rendered_motion["scene"]["layers"][0]["state_keyframes"] == [
+        {"at": 0.0, "state": "neutral"},
+        {"at": pytest.approx(1.0 / 8.5), "state": "talk"},
+        {"at": pytest.approx(3.0 / 8.5), "state": "neutral"},
+        {"at": 1.0, "state": "neutral"},
+    ]
     assert rendered_audio["characters"] == {
         "lira": "es-MX-DaliaNeural",
         "noah": "es-MX-JorgeNeural",
