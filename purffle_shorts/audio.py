@@ -230,19 +230,17 @@ def render_dialogue_audio(
     asyncio.run(create_clips())
     prepared["duration"] = scene_cursor
     # Keep global effect cues aligned when an earlier scene grows.
-    original_cursor = 0.0
-    accumulated_extension = 0.0
-    for timing in scene_timing:
-        original_end = original_cursor + timing["original_duration"]
-        extension = timing["duration"] - timing["original_duration"]
-        for effect in prepared["effects"]:
-            if original_cursor <= effect["at"] < original_end:
-                effect["at"] += accumulated_extension
-        accumulated_extension += extension
-        original_cursor = original_end
     for effect in prepared["effects"]:
-        if effect["at"] >= original_cursor:
-            effect["at"] += accumulated_extension
+        original_at = effect["at"]
+        original_cursor = 0.0
+        accumulated_extension = 0.0
+        for timing in scene_timing:
+            original_end = original_cursor + timing["original_duration"]
+            if original_at < original_end:
+                break
+            accumulated_extension += timing["duration"] - timing["original_duration"]
+            original_cursor = original_end
+        effect["at"] = original_at + accumulated_extension
     if timing_output is not None:
         timing_path = Path(timing_output).expanduser().resolve()
         timing_path.parent.mkdir(parents=True, exist_ok=True)
