@@ -228,8 +228,12 @@ def _apply_dialogue_facial_states(motion_data: dict[str, Any], timing: dict[str,
             for row in by_scene.get(scene_index, []):
                 if row["character_id"] != character_id:
                     continue
-                start = max(float(scene_start), float(row["start"]))
-                end = min(scene_end, float(row["end"]))
+                row_start = float(row["start"])
+                row_end = float(row["end"])
+                if row_start < float(scene_start) or row_end > scene_end:
+                    raise SeriesProductionError("El diálogo queda fuera de los límites de su escena.")
+                start = row_start
+                end = row_end
                 if end <= start:
                     continue
                 start_at = min(1.0, max(0.0, (start - float(scene_start)) / float(scene_duration)))
