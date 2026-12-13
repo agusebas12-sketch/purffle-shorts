@@ -79,14 +79,25 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     import purffle_shorts.motion as motion
     import purffle_shorts.series_production as production
 
+    rendered_motion = {}
+
     def fake_motion(manifest, output):
         Path(output).write_bytes(b"silent-video")
         data = json.loads(Path(manifest).read_text(encoding="utf-8"))
         assert (data["width"], data["height"]) == (720, 1280)
+        rendered_motion["scene"] = data["scenes"][0]
         return Path(output)
 
-    def fake_audio(manifest, output):
+    def fake_audio(manifest, output, *, timing_output=None, max_duration=None):
         Path(output).write_bytes(b"audio")
+        assert max_duration == 60.0
+        Path(timing_output).write_text(json.dumps({
+            "duration": 8.5,
+            "scenes": [{
+                "scene_index": 0.0, "original_duration": 8.0,
+                "duration": 8.5, "start": 0.0,
+            }],
+        }), encoding="utf-8")
         return Path(output)
 
     def fake_mux(command, **kwargs):
@@ -100,6 +111,8 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
 
     result = produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4", format="short")
     assert result.read_bytes() == b"final-mp4"
+    assert rendered_motion["scene"]["duration"] == 8.5
+    assert rendered_motion["scene"]["animation_duration"] == 8.0
     assert not list(tmp_path.glob(".motion-render-*.json"))
     assert not list(tmp_path.glob(".audio-render-*.json"))
 
