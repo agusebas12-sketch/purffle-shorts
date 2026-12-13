@@ -80,6 +80,18 @@ def test_load_rejects_invalid_project(tmp_path: Path):
         load_project(path)
 
 
+def test_season_rejects_fewer_than_five_planned_episodes():
+    with pytest.raises(SeriesValidationError, match="al menos 5"):
+        SeasonPlan(number=1, title="Temporada corta", episode_numbers=[1, 2, 3, 4]).validate()
+
+
+def test_project_rejects_long_form_deliverables():
+    item = project()
+    item.formats = ["long"]
+    with pytest.raises(SeriesValidationError, match="solo admite episodios cortos"):
+        item.validate()
+
+
 def test_season_can_plan_episodes_before_they_are_written():
     item = project()
     add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3, 4, 5]))
