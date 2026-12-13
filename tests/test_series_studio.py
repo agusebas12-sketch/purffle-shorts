@@ -56,6 +56,7 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     output = build_production_pack(item, episode, tmp_path / "pack")
     assert (output / "storyboard.md").is_file()
     assets = json.loads((output / "asset-manifest.json").read_text(encoding="utf-8"))
+    assert assets["schema_version"] == 1
     assert assets["scenes"][0]["provenance"] == "prompt_only_no_image_generated"
     assert assets["scenes"][0]["suggested_path"].endswith("scene-001-estacion-abandonada.png")
     sprite = next(item for item in assets["characters"] if item["kind"] == "transparent_character_sprite")
