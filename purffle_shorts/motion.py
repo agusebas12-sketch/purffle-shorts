@@ -144,6 +144,7 @@ def _pose(frames: list[dict], progress: float) -> dict:
 
 def compose_frame(background_path: Path, layers: list[dict], progress: float, size: tuple[int, int]) -> Image.Image:
     width, height = size
+    scale_factor = min(width / 720, height / 1280)
     canvas = Image.open(background_path).convert("RGB").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
     for layer in layers:
         sprite_path = layer["sprite"]
@@ -156,8 +157,8 @@ def compose_frame(background_path: Path, layers: list[dict], progress: float, si
             sprite_path = layer["variants"][active_state]
         sprite = Image.open(sprite_path).convert("RGBA")
         pose = _pose(layer["keyframes"], progress)
-        target_width = max(1, round(sprite.width * pose["scale"] * width / 720))
-        target_height = max(1, round(sprite.height * pose["scale"] * width / 720))
+        target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
+        target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
         sprite = sprite.resize((target_width, target_height), Image.Resampling.LANCZOS)
         if pose["rotation"]:
             sprite = sprite.rotate(pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True)
