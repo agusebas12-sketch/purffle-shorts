@@ -154,8 +154,10 @@ def test_cloudflare_generation_saves_png_and_keys_sprite_background(tmp_path: Pa
     with Image.open(result[0]) as sprite:
         assert sprite.mode == "RGBA"
         assert sprite.getpixel((0, 0))[3] == 0
-        assert sprite.getpixel((7, 7))[3] == 255
+        assert sprite.getpixel((8, 8))[3] == 255
     saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    with Image.open(result[1]) as background:
+        assert background.size == (720, 1280)
     assert saved["characters"][0]["status"] == "generated"
     assert saved["scenes"][0]["provenance"] == "generated_with_cloudflare_workers_ai"
     assert "pure magenta chroma-key background" in session.prompts[0]
