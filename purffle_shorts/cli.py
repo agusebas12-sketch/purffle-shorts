@@ -396,9 +396,9 @@ def cmd_series_visuals(args, settings: Settings) -> int:
 
 def cmd_series_produce(args, settings: Settings) -> int:
     """Produce an episode, register it in the shared history and optionally publish it."""
+    from . import ffmpeg
     from .history import History
     from .pipeline import Studio
-    from . import ffmpeg
     from .series_production import produce_episode
 
     production_dir = Path(args.production_dir).expanduser().resolve()
