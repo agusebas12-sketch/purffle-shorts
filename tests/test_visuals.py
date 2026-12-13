@@ -9,6 +9,7 @@ from purffle_shorts.visuals import (
     _local_server,
     _safe_output,
     generate_visual_assets,
+    preview_cloudflare_visual_assets,
 )
 
 
@@ -191,3 +192,37 @@ def test_cloudflare_generation_is_idempotent_when_no_artwork_is_pending(tmp_path
         "scenes": [],
     }), encoding="utf-8")
     assert generate_cloudflare_visual_assets(manifest, account_id="account", api_token="token") == []
+
+
+
+def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(tmp_path: Path):
+    manifest = {
+        "schema_version": 1,
+        "characters": [
+            {"asset_id": "mara-reference", "kind": "character_reference",
+             "prompt": "model sheet", "suggested_path": "assets/mara-reference.png"},
+            {"asset_id": "mara-sprite", "kind": "transparent_character_sprite",
+             "prompt": "full body", "suggested_path": "assets/mara.png"},
+            {"asset_id": "unused-sprite", "kind": "transparent_character_sprite",
+             "prompt": "unused", "suggested_path": "assets/unused.png"},
+        ],
+        "scenes": [
+            {"asset_id": "scene-1", "kind": "scene_keyframe",
+             "prompt": "workshop", "suggested_path": "assets/scene.png"},
+        ],
+    }
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/scene.png",
+            "layers": [{"sprite": "assets/mara.png"}],
+        }],
+    }), encoding="utf-8")
+
+    result = preview_cloudflare_visual_assets(manifest_path)
+
+    assert [row["asset_id"] for row in result] == ["mara-sprite", "scene-1"]
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+    assert not (manifest_path.parent / "assets").exists()

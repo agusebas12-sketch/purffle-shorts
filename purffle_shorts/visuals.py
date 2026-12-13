@@ -77,6 +77,48 @@ def _assets(data: dict, *, allow_empty: bool = False) -> list[dict]:
     return result
 
 
+
+def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str, str]]:
+    """List exactly the pending Cloudflare assets selected for production, without network or quota use."""
+    manifest_path_obj = Path(manifest_path).expanduser().resolve()
+    root = manifest_path_obj.parent
+    try:
+        manifest = json.loads(manifest_path_obj.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
+    assets = _assets(manifest, allow_empty=True)
+    motion_path = root / "motion-manifest.json"
+    if motion_path.is_file():
+        try:
+            motion = json.loads(motion_path.read_text(encoding="utf-8"))
+            if not isinstance(motion, dict) or not isinstance(motion.get("scenes", []), list):
+                raise VisualGenerationError("motion-manifest.json debe contener una lista de escenas.")
+            required_paths = {
+                scene.get("background")
+                for scene in motion.get("scenes", [])
+                if isinstance(scene, dict) and isinstance(scene.get("background"), str)
+            }
+            for scene in motion.get("scenes", []):
+                if isinstance(scene, dict):
+                    for layer in scene.get("layers", []):
+                        if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
+                            required_paths.add(layer["sprite"])
+            assets = [asset for asset in assets if asset["path"] in required_paths]
+        except (OSError, json.JSONDecodeError, AttributeError) as exc:
+            raise VisualGenerationError(f"No se pudo leer motion-manifest.json: {exc}") from exc
+    else:
+        assets = [asset for asset in assets if asset["kind"] != "character_reference"]
+    preview = []
+    for asset in assets:
+        _safe_output(root, asset["path"])
+        preview.append({
+            "asset_id": asset["asset_id"],
+            "kind": asset["kind"],
+            "path": asset["path"],
+        })
+    return preview
+
+
 def _inject_prompt(workflow: dict, positive_node: str, negative_node: str, prompt: str,
                    negative_prompt: str) -> dict:
     if not isinstance(workflow, dict) or not workflow:

@@ -380,6 +380,14 @@ def cmd_series_audio(args, settings: Settings) -> int:
 
 def cmd_series_visuals(args, settings: Settings) -> int:
     """Generate pending production artwork without publishing."""
+    if args.dry_run:
+        from .visuals import preview_cloudflare_visual_assets
+        assets = preview_cloudflare_visual_assets(args.manifest)
+        print(f"Preflight sin coste: {len(assets)} recursos visuales pendientes.")
+        for asset in assets:
+            print(f"  [{asset['kind']}] {asset['asset_id']}: {asset['path']}")
+        print("No se ha contactado con Cloudflare/ComfyUI ni se ha consumido cuota.")
+        return 0
     if args.provider == "cloudflare" or (args.provider is None and not args.workflow):
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(args.manifest)
@@ -1156,6 +1164,7 @@ def build_parser() -> argparse.ArgumentParser:
     vis = series_sub.add_parser("visuals", help="generate pending artwork with Cloudflare free tier or local ComfyUI")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
     vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="default: cloudflare without --workflow, otherwise comfyui")
+    vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
     vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
     vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
