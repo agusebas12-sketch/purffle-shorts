@@ -471,6 +471,67 @@ def cmd_series_produce(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_produce_season(args, settings: Settings) -> int:
+    """Run the prepared season in episode order; local writing and publishing opt-in."""
+    from .series import load_project
+    from .series_studio import build_production_pack, continuity_report, quality_report
+
+    root = _series_root(args, settings)
+    project_path = _find_series(root, args.series)
+    project = load_project(project_path)
+    season = next((item for item in project.seasons if item.number == args.season), None)
+    if season is None:
+        raise ValueError(f"No existe la temporada {args.season}.")
+
+    for number in season.episode_numbers:
+        project = load_project(project_path)
+        episode = next((item for item in project.episodes if item.number == number), None)
+        if episode is None:
+            raise ValueError(f"La temporada {args.season} referencia el episodio {number}, pero no existe.")
+
+        if not episode.scenes:
+            print(f"\n===== E{number:03d}: escritura local =====")
+            write_args = argparse.Namespace(
+                series=args.series, number=number, format="short", model=args.model,
+                allow_remote=False, output=None, directory=args.directory,
+            )
+            cmd_series_write(write_args, settings)
+            project = load_project(project_path)
+            episode = next(item for item in project.episodes if item.number == number)
+
+        quality = quality_report(project, episode)
+        continuity = continuity_report(project, episode)
+        blockers = [item.message for item in quality.blockers]
+        blockers.extend(item["message"] for item in continuity["checks"] if item["level"] == "blocker")
+        if blockers:
+            raise ValueError(f"Episodio {number}: producción detenida por calidad/continuidad: " + " ".join(blockers))
+
+        production_dir = (
+            project_path.parent / "episodes" / f"episode-{number:03d}" / "production"
+        ).resolve()
+        if not (production_dir / "production.json").is_file():
+            build_production_pack(project, episode, production_dir)
+
+        print(f"\n===== PRODUCCIÓN E{number:03d} — {episode.title} =====")
+        produce_args = argparse.Namespace(
+            production_dir=str(production_dir), output=None, format="short",
+            workflow=args.workflow, server=args.server, positive_node=args.positive_node,
+            negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
+            voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
+        )
+        status = cmd_series_produce(produce_args, settings)
+        if status != 0:
+            print(f"Temporada detenida en el episodio {number}; los episodios anteriores se conservan.")
+            return status
+
+    print(f"\n✔ Temporada {args.season} procesada: {len(season.episode_numbers)} episodio(s).")
+    if args.upload:
+        print("La publicación se solicitó explícitamente y se procesó mediante el publicador configurado.")
+    else:
+        print("Los vídeos quedan registrados y preparados; no se ha iniciado ninguna publicación.")
+    return 0
+
+
 def cmd_series_animate(args, settings: Settings) -> int:
     """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
     from .motion import render_motion_manifest
@@ -1106,6 +1167,27 @@ def build_parser() -> argparse.ArgumentParser:
                       help="register the completed episode and publish it through the configured destinations")
     prod.add_argument("--env-file")
     prod.set_defaults(func=cmd_series_produce)
+
+    season_prod = series_sub.add_parser(
+        "produce-season", help="write missing scripts locally and produce every episode in a season"
+    )
+    season_prod.add_argument("--series", required=True, help="series title/slug")
+    season_prod.add_argument("--season", type=int, required=True)
+    season_prod.add_argument("--model", default="llama3.1", help="local Ollama model for missing screenplays")
+    season_prod.add_argument("--workflow", help="optional ComfyUI API workflow for missing artwork")
+    season_prod.add_argument("--server", default="http://127.0.0.1:8188")
+    season_prod.add_argument("--positive-node", default="6")
+    season_prod.add_argument("--negative-node", default="7")
+    season_prod.add_argument("--timeout", type=int, default=900)
+    season_prod.add_argument("--allow-remote", action="store_true",
+                             help="explicitly allow a remote ComfyUI server")
+    season_prod.add_argument("--voice", default="es-ES-ElviraNeural")
+    season_prod.add_argument("--alternate-voice", default="es-ES-AlvaroNeural")
+    season_prod.add_argument("--upload", action="store_true",
+                             help="publish each completed episode (explicit opt-in)")
+    season_prod.add_argument("--directory")
+    season_prod.add_argument("--env-file")
+    season_prod.set_defaults(func=cmd_series_produce_season)
 
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
