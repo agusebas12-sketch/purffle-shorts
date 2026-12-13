@@ -50,6 +50,23 @@ def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeyp
     assert len(cache["sprite-transforms"]) == 1
     assert next(iter(cache["sprite-transforms"].values())).size == (1, 1)
 
+
+def test_compose_frame_center_crops_background_without_stretching(tmp_path: Path):
+    background = tmp_path / "wide-background.png"
+    # The source has a wide 2:1 aspect ratio. Fitting it into a square
+    # should crop the left and right edges, not squeeze them.
+    image = Image.new("RGB", (200, 100), "green")
+    ImageDraw.Draw(image).rectangle((0, 0, 49, 99), fill="red")
+    ImageDraw.Draw(image).rectangle((150, 0, 199, 99), fill="blue")
+    image.save(background)
+
+    frame = compose_frame(background, [], 0.0, (100, 100))
+
+    assert frame.size == (100, 100)
+    assert frame.getpixel((0, 50)) == (0, 128, 0)
+    assert frame.getpixel((99, 50)) == (0, 128, 0)
+    assert frame.getpixel((50, 50)) == (0, 128, 0)
+
 def test_keyframes_interpolate_with_smoothstep():
     frames = [
         {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0},
