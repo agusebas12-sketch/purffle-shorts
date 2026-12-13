@@ -223,7 +223,17 @@ def _apply_dialogue_facial_states(motion_data: dict[str, Any], timing: dict[str,
             resting_state = "neutral" if "neutral" in variants else "idle" if "idle" in variants else None
             if resting_state is None:
                 continue
-            events: dict[float, tuple[int, str]] = {0.0: (0, resting_state), 1.0: (3, resting_state)}
+            animation_duration = scene.get("animation_duration", scene_duration)
+            if (isinstance(animation_duration, bool)
+                    or not isinstance(animation_duration, (int, float))
+                    or animation_duration <= 0):
+                raise SeriesProductionError("Duración de animación no válida en escena.")
+            events: dict[float, tuple[int, str]] = {0.0: (0, resting_state)}
+            # Add a trailing hold only when the animation itself reaches the
+            # measured audio scene end. If audio padding extends the scene,
+            # retain the real dialogue-end transition instead of stretching it.
+            if abs(float(animation_duration) - float(scene_duration)) <= 1e-6:
+                events[1.0] = (3, resting_state)
             scene_end = float(scene_start) + float(scene_duration)
             for row in by_scene.get(scene_index, []):
                 if row["character_id"] != character_id:
@@ -240,19 +250,10 @@ def _apply_dialogue_facial_states(motion_data: dict[str, Any], timing: dict[str,
                 end_at = min(1.0, max(0.0, (end - float(scene_start)) / float(scene_duration)))
                 events[start_at] = (2, "talk")
                 events[end_at] = (1, resting_state)
-            ordered = []
-            for at in sorted(events):
-                state = events[at][1]
-                if ordered and ordered[-1]["state"] == state:
-                    continue
-                ordered.append({"at": at, "state": state})
-            if ordered[0]["at"] != 0.0:
-                ordered.insert(0, {"at": 0.0, "state": resting_state})
-            if ordered[-1]["at"] != 1.0:
-                if ordered[-1]["state"] == resting_state:
-                    ordered[-1]["at"] = 1.0
-                else:
-                    ordered.append({"at": 1.0, "state": resting_state})
+            ordered = [
+                {"at": at, "state": events[at][1]}
+                for at in sorted(events)
+            ]
             layer["state_keyframes"] = ordered
 
 
