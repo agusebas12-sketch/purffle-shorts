@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from purffle_shorts.motion import (
     MotionRenderError,
@@ -13,9 +13,6 @@ from purffle_shorts.motion import (
 
 
 def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeypatch):
-    from PIL import Image, ImageDraw
-    from purffle_shorts.motion import compose_frame
-
     background = tmp_path / "background.png"
     sprite_path = tmp_path / "sprite.png"
     Image.new("RGB", (64, 64), "navy").save(background)
