@@ -274,6 +274,11 @@ def generate_cloudflare_visual_assets(
     )
     generated: list[Path] = []
     for asset in assets:
+        # Reserve usage before the network call so failed/retried requests cannot bypass the cap.
+        usage["date"] = today
+        usage["generated"] = usage.get("generated", 0) + 1
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        ledger.write_text(json.dumps(usage, indent=2) + "\n", encoding="utf-8")
         output = _safe_output(root, asset["path"])
         output.parent.mkdir(parents=True, exist_ok=True)
         prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])
@@ -325,10 +330,6 @@ def generate_cloudflare_visual_assets(
                     entry["provenance"] = "generated_with_cloudflare_workers_ai"
                     break
         temporary = manifest_path_obj.with_name(manifest_path_obj.name + ".tmp")
-        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(manifest_path_obj)
-        ledger.parent.mkdir(parents=True, exist_ok=True)
-        usage["date"] = today
-        usage["generated"] = usage.get("generated", 0) + 1
-        ledger.write_text(json.dumps(usage, indent=2) + "\\n", encoding="utf-8")
     return generated
