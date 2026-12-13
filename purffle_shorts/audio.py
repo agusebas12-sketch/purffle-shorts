@@ -42,6 +42,21 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
             raise AudioProductionError("ID de personaje no válido.")
         if not isinstance(voice, str) or not voice.strip() or len(voice) > 100:
             raise AudioProductionError(f"Voz no válida para {character_id}.")
+    voice_profiles = data.get("voice_profiles", {})
+    if not isinstance(voice_profiles, dict):
+        raise AudioProductionError("voice_profiles debe ser un mapa de perfiles por personaje.")
+    clean_profiles = {}
+    for character_id, profile in voice_profiles.items():
+        if character_id not in characters or not isinstance(profile, dict):
+            raise AudioProductionError(f"Perfil de voz no válido: {character_id}.")
+        rate = profile.get("rate", "+0%")
+        pitch = profile.get("pitch", "+0Hz")
+        volume = profile.get("volume", "+0%")
+        if (not isinstance(rate, str) or len(rate) > 12 or rate[-1:] != "%"
+                or not isinstance(pitch, str) or len(pitch) > 12 or not pitch.endswith("Hz")
+                or not isinstance(volume, str) or len(volume) > 12 or volume[-1:] != "%"):
+            raise AudioProductionError(f"Prosodia no válida para {character_id}.")
+        clean_profiles[character_id] = {"rate": rate, "pitch": pitch, "volume": volume}
     prepared = []
     total = 0.0
     for index, scene in enumerate(scenes, 1):
@@ -80,15 +95,15 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
         if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0 <= volume <= 2:
             raise AudioProductionError("Volumen de efecto fuera de rango.")
         effects.append({"file": path, "at": float(at), "volume": float(volume)})
-    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects}]
+    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects,\n              "voice_profiles": clean_profiles}]
 
 
-async def _synthesize_edge(text: str, voice: str, destination: Path) -> None:
+async def _synthesize_edge(\n    text: str, voice: str, destination: Path, *, rate: str = "+0%",\n    pitch: str = "+0Hz", volume: str = "+0%",\n) -> None:
     try:
         import edge_tts
     except ImportError as exc:
         raise AudioProductionError("Instala edge-tts para generar voces gratuitas.") from exc
-    await edge_tts.Communicate(text, voice).save(str(destination))
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume).save(str(destination))
 
 
 def render_dialogue_audio(
@@ -122,7 +137,19 @@ def render_dialogue_audio(
             for line_index, line in enumerate(lines):
                 clip_index += 1
                 target = work / f"dialogue-{clip_index:04d}.mp3"
-                await synthesize(line["text"], data["characters"][line["character_id"]], target)
+                character_id = line["character_id"]
+                voice = data["characters"][character_id]
+                profile = prepared["voice_profiles"].get(character_id, {})
+                if synthesize is _synthesize_edge:
+                    await synthesize(
+                        line["text"], voice, target,
+                        rate=profile.get("rate", "+0%"),
+                        pitch=profile.get("pitch", "+0Hz"),
+                        volume=profile.get("volume", "+0%"),
+                    )
+                else:
+                    # Keep custom/test synthesizers compatible with the original 3-argument API.
+                    await synthesize(line["text"], voice, target)
                 if not target.is_file() or target.stat().st_size == 0:
                     raise AudioProductionError(f"No se generó el diálogo {clip_index}.")
                 clips.append((target, cursor + line_index * spacing))
