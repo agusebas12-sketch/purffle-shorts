@@ -11,7 +11,6 @@ from purffle_shorts.motion import (
 )
 
 
-
 def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeypatch):
     background = tmp_path / "background.png"
     sprite_path = tmp_path / "sprite.png"
