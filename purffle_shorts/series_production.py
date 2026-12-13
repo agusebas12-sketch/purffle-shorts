@@ -173,8 +173,6 @@ def produce_episode(
     if cloudflare:
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(required["assets"])
-        if not generated:
-            raise SeriesProductionError("Cloudflare Workers AI no generó ningún recurso visual.")
     elif workflow:
         from .visuals import generate_visual_assets
         generated = generate_visual_assets(
