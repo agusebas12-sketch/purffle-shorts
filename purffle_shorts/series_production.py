@@ -179,6 +179,42 @@ def produce_episode(
             raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
 
     motion_data = _read_json(required["motion"], "motion-manifest.json")
+    # Fail early with an actionable message instead of reaching the renderer with a
+    # production-pack template that contains prompts but no actual artwork.
+    references: list[str] = []
+    scenes = motion_data.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise SeriesProductionError("motion-manifest.json no contiene escenas para renderizar.")
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise SeriesProductionError(f"Escena de movimiento {index} no válida.")
+        background = scene.get("background")
+        if isinstance(background, str) and background.strip():
+            references.append(background)
+        layers = scene.get("layers", [])
+        if not isinstance(layers, list):
+            raise SeriesProductionError(f"Capas no válidas en escena {index}.")
+        for layer in layers:
+            if not isinstance(layer, dict):
+                raise SeriesProductionError(f"Capa no válida en escena {index}.")
+            sprite = layer.get("sprite")
+            if isinstance(sprite, str) and sprite.strip():
+                references.append(sprite)
+    missing_art: list[str] = []
+    for relative in dict.fromkeys(references):
+        asset_path = (root / relative).resolve()
+        if root not in asset_path.parents or not asset_path.is_file():
+            missing_art.append(relative)
+    if missing_art:
+        sample = ", ".join(missing_art[:5])
+        extra = f" y {len(missing_art) - 5} más" if len(missing_art) > 5 else ""
+        if workflow:
+            hint = "ComfyUI no generó todos los archivos referenciados; revisa el workflow y los nodos de salida."
+        else:
+            hint = "Genera los recursos con 'series visuals --manifest asset-manifest.json --workflow workflow-api.json' o pásale --workflow a 'series produce'."
+        raise SeriesProductionError(
+            f"Faltan {len(missing_art)} imágenes necesarias para animar el episodio: {sample}{extra}. {hint}"
+        )
     motion_data["width"], motion_data["height"] = 720, 1280
     motion_data.setdefault("fps", 24)
     render_manifest = root / f".motion-render-{format}.json"
