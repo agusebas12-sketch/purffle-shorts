@@ -135,6 +135,14 @@ def test_build_audio_manifest_preserves_local_music_and_effects(tmp_path: Path):
     assert data["effects"] == [{"file": "audio/impact.wav", "at": 2.5, "volume": 0.4}]
 
 
+def test_required_scene_duration_extends_only_when_dialogue_needs_more_time():
+    from purffle_shorts.audio import _required_scene_duration
+
+    assert _required_scene_duration(15.0, [3.29, 6.86, 3.53]) == pytest.approx(15.0)
+    assert _required_scene_duration(15.0, [4.32, 6.43, 3.84]) == pytest.approx(15.64)
+    assert _required_scene_duration(15.0, []) == pytest.approx(15.0)
+
+
 def test_dialogue_scheduler_uses_measured_clip_durations_and_natural_pauses():
     from purffle_shorts.audio import _schedule_scene_offsets
 
