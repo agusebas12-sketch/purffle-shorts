@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from purffle_shorts.series import Character, Episode, Scene, SeasonPlan, SeriesProject
 from purffle_shorts.series_studio import build_production_pack, continuity_report, quality_report, style_guide
 
