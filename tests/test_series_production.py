@@ -2,9 +2,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from PIL import Image
-
 import pytest
+from PIL import Image
 
 from purffle_shorts.series_production import (
     SeriesProductionError,
