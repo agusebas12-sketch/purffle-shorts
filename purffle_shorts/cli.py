@@ -522,7 +522,7 @@ def cmd_series_produce_season(args, settings: Settings) -> int:
         print(f"\n===== PRODUCCIÓN E{number:03d} — {episode.title} =====")
         produce_args = argparse.Namespace(
             production_dir=str(production_dir), output=None, format="short",
-            workflow=args.workflow, cloudflare=args.cloudflare, server=args.server, positive_node=args.positive_node,
+            workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server, positive_node=args.positive_node,
             negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
             voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
         )
