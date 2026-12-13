@@ -144,6 +144,8 @@ def render_dialogue_audio(
     synthesize=_synthesize_edge,
     ffmpeg: str | None = None,
     ffprobe: str | None = None,
+    timing_output: str | Path | None = None,
+    max_duration: float | None = None,
 ) -> Path:
     """Synthesize each character line and mix a timed episode soundtrack to MP3."""
     manifest_path = Path(manifest_path).expanduser().resolve()
@@ -163,10 +165,11 @@ def render_dialogue_audio(
     work.mkdir(parents=True, exist_ok=True)
     clips: list[tuple[Path, float]] = []
     scene_cursor = 0.0
+    scene_timing: list[dict[str, float]] = []
     async def create_clips():
         nonlocal scene_cursor
         clip_index = 0
-        for scene in prepared["scenes"]:
+        for scene_index, scene in enumerate(prepared["scenes"]):
             scene_clips: list[tuple[Path, float]] = []
             for line in scene["dialogue"]:
                 clip_index += 1
@@ -200,15 +203,40 @@ def render_dialogue_audio(
                         f"No se pudo medir la duración del diálogo {clip_index}."
                     )
                 scene_clips.append((target, clip_duration))
-            offsets = _schedule_scene_offsets(
-                scene["duration"], [duration for _, duration in scene_clips]
+            clip_durations = [duration for _, duration in scene_clips]
+            required_duration = (
+                sum(clip_durations)
+                + 0.35 * max(0, len(clip_durations) - 1)
+                + (0.35 if clip_durations else 0.0)
             )
+            actual_duration = max(scene["duration"], required_duration)
+            if max_duration is not None and scene_cursor + actual_duration > max_duration:
+                raise AudioProductionError(
+                    f"La sincronización necesita {scene_cursor + actual_duration:.2f} s; "
+                    f"el límite del episodio es {max_duration:.2f} s."
+                )
+            offsets = _schedule_scene_offsets(actual_duration, clip_durations)
             clips.extend(
                 (path, scene_cursor + offset)
                 for (path, _), offset in zip(scene_clips, offsets)
             )
-            scene_cursor += scene["duration"]
+            scene_timing.append({
+                "scene_index": float(scene_index),
+                "original_duration": float(scene["duration"]),
+                "duration": float(actual_duration),
+                "start": float(scene_cursor),
+            })
+            scene_cursor += actual_duration
     asyncio.run(create_clips())
+    prepared["duration"] = scene_cursor
+    if timing_output is not None:
+        timing_path = Path(timing_output).expanduser().resolve()
+        timing_path.parent.mkdir(parents=True, exist_ok=True)
+        timing_path.write_text(
+            json.dumps({"duration": scene_cursor, "scenes": scene_timing},
+                       ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
     if not clips and prepared["music"] is None and not prepared["effects"]:
         raise AudioProductionError("No hay diálogos, música ni efectos para mezclar.")
     inputs: list[str] = []
