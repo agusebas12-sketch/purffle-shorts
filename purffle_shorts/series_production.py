@@ -131,8 +131,8 @@ def produce_episode(
     alternate_voice: str = "es-ES-AlvaroNeural",
 ) -> Path:
     """Generate (optionally), animate, voice and mux one episode without publishing."""
-    if format not in {"short", "long"}:
-        raise SeriesProductionError("El formato debe ser short o long.")
+    if format != "short":
+        raise SeriesProductionError("Purffle solo produce capítulos cortos verticales (9:16).")
     root = Path(production_dir).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
     required = {
@@ -154,10 +154,7 @@ def produce_episode(
             raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
 
     motion_data = _read_json(required["motion"], "motion-manifest.json")
-    if format == "short":
-        motion_data["width"], motion_data["height"] = 720, 1280
-    else:
-        motion_data["width"], motion_data["height"] = 1280, 720
+    motion_data["width"], motion_data["height"] = 720, 1280
     motion_data.setdefault("fps", 24)
     render_manifest = root / f".motion-render-{format}.json"
     render_manifest.write_text(json.dumps(motion_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
