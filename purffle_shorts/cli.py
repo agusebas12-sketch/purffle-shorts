@@ -366,8 +366,15 @@ def cmd_series_audio(args, settings: Settings) -> int:
     from .audio import render_dialogue_audio
 
     output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp3")
-    result = render_dialogue_audio(args.manifest, output)
+    result = render_dialogue_audio(
+        args.manifest,
+        output,
+        timing_output=args.timing_output,
+        max_duration=args.max_duration,
+    )
     print(f"✔ Banda sonora generada: {result}")
+    if args.timing_output:
+        print(f"✔ Calendario audiovisual generado: {args.timing_output}")
     print("Voces Edge TTS gratuitas; música y efectos proceden de archivos locales. Sin publicación.")
     return 0
 
@@ -1006,6 +1013,8 @@ def build_parser() -> argparse.ArgumentParser:
     aud = series_sub.add_parser("audio", help="synthesize character dialogue and mix local music/SFX")
     aud.add_argument("--manifest", required=True, help="audio JSON manifest with character voices and scene dialogue")
     aud.add_argument("--output", help="output MP3 path (default: manifest path with .mp3)")
+    aud.add_argument("--timing-output", help="optional JSON path for measured scene timing")
+    aud.add_argument("--max-duration", type=float, help="optional maximum total soundtrack duration in seconds")
     aud.add_argument("--env-file")
     aud.set_defaults(func=cmd_series_audio)
 
