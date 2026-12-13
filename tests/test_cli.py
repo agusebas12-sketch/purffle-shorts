@@ -1,5 +1,7 @@
 from purffle_shorts.cli import build_parser, build_settings, main
 
+import pytest
+
 
 def test_providers_command(capsys, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
