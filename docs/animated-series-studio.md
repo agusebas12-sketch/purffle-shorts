@@ -196,19 +196,38 @@ purffle-shorts series audio --manifest audio-manifest.json --output renders/epis
 The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs; choose them from the existing `purffle-shorts voices --lang es` command. The first implementation uses evenly spaced dialogue starts within each scene; precise word-level acting, emotional performance, lip-sync and locally hosted neural voices remain future improvements. It never publishes or touches platform credentials.
 
 
-## Local visual generation (ComfyUI)
+## Visual generation: Cloudflare free allowance or local ComfyUI
 
-The production pack now has an executable, provider-neutral image-generation handoff through a locally hosted ComfyUI server. This keeps the default path free of hosted inference/API charges: install and run ComfyUI with a model already available on the same device/computer, then export its workflow using **Save (API Format)**. The workflow must include two text-encode nodes whose IDs are supplied as positive and negative prompt nodes (defaults: `6` and `7`).
+For Android-first production, Purffle supports Cloudflare Workers AI with **FLUX.1 Schnell** as an optional hosted image generator. Cloudflare documents an included allowance of 10,000 Neurons per day; usage from all projects in the same Cloudflare account shares that allowance. The adapter restricts itself to FLUX.1 Schnell, four steps, and a local safety ledger of at most 10 generated images per UTC day. The ledger is a conservative guard, not an account-wide meter: check the Cloudflare AI usage dashboard before generating, especially if other Workers AI projects use the same account. No credits are purchased automatically and no paid provider is enabled.
 
-Run:
+Set these variables in the local `.env` file (never commit real values):
 
-```bash
-purffle-shorts series visuals --manifest path/to/asset-manifest.json --workflow path/to/workflow_api.json
+```dotenv
+CLOUDFLARE_ACCOUNT_ID=your-account-id
+CLOUDFLARE_API_TOKEN=your-workers-ai-run-token
 ```
 
-The command submits each pending character reference, transparent sprite and scene keyframe prompt, waits for ComfyUI, validates the returned image, and saves it to the manifest's suggested path. The default server is `http://127.0.0.1:8188`; remote hosts are rejected unless the operator explicitly passes `--allow-remote`. Override node IDs with `--positive-node` and `--negative-node`. Use a ComfyUI workflow/model capable of producing transparent PNGs for character cut-outs; ordinary image workflows may return opaque backgrounds and those need manual cleanup before animation. Generation is local and model-dependent: it is not guaranteed to run on a phone or low-memory device, and no model weights are bundled.
+Create a Cloudflare API token with Workers AI `Run` permission. Generate artwork for an episode:
 
-This produces original artwork, not finished animation. Feed approved transparent character sprites into the existing 2D layer/keyframe renderer; separate body-part layers can be animated independently. Facial rigging, automatic lip-sync and automatic motion planning remain future work. Nothing in this command uploads or publishes.
+```bash
+purffle-shorts series visuals --provider cloudflare --manifest path/to/asset-manifest.json
+```
+
+Or generate missing artwork as part of the full episode workflow:
+
+```bash
+purffle-shorts series produce --production-dir path/to/episode/production --cloudflare
+```
+
+The adapter reads only the image paths referenced by `motion-manifest.json`, converts scene images to 720×1280 portrait PNGs, and asks for magenta chroma-key character backgrounds before converting sprites to transparent PNGs. Review the generated art and sprite edges before treating the episode as release-ready; model output and chroma-key cleanup are not guaranteed to be perfect. Usage is tracked locally in `~/.purffle/cloudflare-ai-usage.json`.
+
+Local ComfyUI remains available as an alternative when a compatible computer/server is available. Export its workflow using **Save (API Format)**; it must include positive and negative text nodes (defaults `6` and `7`). Run:
+
+```bash
+purffle-shorts series visuals --provider comfyui --manifest path/to/asset-manifest.json --workflow path/to/workflow_api.json
+```
+
+The default server is `http://127.0.0.1:8188`; remote hosts are rejected unless the operator explicitly passes `--allow-remote`. Override node IDs with `--positive-node` and `--negative-node`. Neither provider uploads or publishes. The 2D renderer still uses cut-out/keyframe animation; facial rigging, phoneme-accurate lip-sync and automatic motion planning remain future work.
 
 
 ### Expression and mouth-state animation
