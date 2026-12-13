@@ -334,3 +334,84 @@ def test_cloudflare_invalid_output_path_does_not_reserve_quota_or_call_api(tmp_p
 
     assert session.called is False
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
+def test_cloudflare_preflight_includes_facial_sprite_variants_without_quota(tmp_path: Path):
+    from purffle_shorts.visuals import preview_cloudflare_visual_assets
+
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [
+            {"asset_id": "hero-base", "kind": "transparent_character_sprite",
+             "prompt": "hero neutral", "suggested_path": "assets/hero.png"},
+            {"asset_id": "hero-smile", "kind": "transparent_character_sprite",
+             "prompt": "hero smiling", "suggested_path": "assets/hero-smile.png"},
+        ],
+        "scenes": [
+            {"asset_id": "scene", "kind": "scene_keyframe",
+             "prompt": "scene", "suggested_path": "assets/scene.png"},
+        ],
+    }), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/scene.png",
+            "layers": [{
+                "sprite": "assets/hero.png",
+                "variants": {"happy": "assets/hero-smile.png"},
+                "state_keyframes": [{"at": 0, "state": "happy"}, {"at": 1, "state": "happy"}],
+            }],
+        }],
+    }), encoding="utf-8")
+
+    result = preview_cloudflare_visual_assets(manifest_path)
+
+    assert {row["path"] for row in result} == {
+        "assets/hero.png", "assets/hero-smile.png", "assets/scene.png",
+    }
+    assert not (Path.home() / ".purffle/cloudflare-ai-usage.json").exists()
+
+
+def test_cloudflare_rejects_undeclared_facial_variant_before_quota_or_api(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import VisualGenerationError, generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "hero", "kind": "transparent_character_sprite",
+            "prompt": "hero", "suggested_path": "assets/hero.png",
+        }],
+        "scenes": [{
+            "asset_id": "scene", "kind": "scene_keyframe",
+            "prompt": "scene", "suggested_path": "assets/scene.png",
+        }],
+    }), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/scene.png",
+            "layers": [{
+                "sprite": "assets/hero.png",
+                "variants": {"happy": "assets/hero-smile.png"},
+            }],
+        }],
+    }), encoding="utf-8")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare con una variante sin declarar.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="recursos ausentes"):
+        generate_cloudflare_visual_assets(
+            manifest_path, account_id="account", api_token="token", session=session,
+        )
+
+    assert not session.called
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
