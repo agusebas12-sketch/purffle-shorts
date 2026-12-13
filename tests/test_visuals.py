@@ -175,3 +175,17 @@ def test_cloudflare_generation_requires_credentials(tmp_path: Path, monkeypatch)
     ]}), encoding="utf-8")
     with pytest.raises(VisualGenerationError, match="CLOUDFLARE_ACCOUNT_ID"):
         generate_cloudflare_visual_assets(manifest)
+
+
+def test_cloudflare_generation_is_idempotent_when_no_artwork_is_pending(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest = tmp_path / "asset-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [{"asset_id": "hero", "kind": "transparent_character_sprite",
+                        "status": "generated", "prompt": "hero", "suggested_path": "hero.png"}],
+        "scenes": [],
+    }), encoding="utf-8")
+    assert generate_cloudflare_visual_assets(manifest, account_id="account", api_token="token") == []
