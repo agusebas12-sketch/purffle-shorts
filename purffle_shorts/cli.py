@@ -1207,8 +1207,8 @@ def build_parser() -> argparse.ArgumentParser:
     season_prod.add_argument("--timeout", type=int, default=900)
     season_prod.add_argument("--allow-remote", action="store_true",
                              help="explicitly allow a remote ComfyUI server")
-    season_prod.add_argument("--voice", default="es-ES-ElviraNeural")
-    season_prod.add_argument("--alternate-voice", default="es-ES-AlvaroNeural")
+    season_prod.add_argument("--voice", default="es-MX-DaliaNeural", help="default free Mexican Spanish voice")
+    season_prod.add_argument("--alternate-voice", default="es-MX-JorgeNeural", help="second free Mexican Spanish voice")
     season_prod.add_argument("--upload", action="store_true",
                              help="publish each completed episode (explicit opt-in)")
     season_prod.add_argument("--directory")
