@@ -194,13 +194,27 @@ def compose_frame(
         pose = _pose(layer["keyframes"], progress)
         target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
         target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
-        transformed = sprite.resize(
-            (target_width, target_height), Image.Resampling.LANCZOS
+        transform_key = (
+            "sprite-transform", sprite_path.resolve(), target_width,
+            target_height, pose["rotation"],
         )
-        if pose["rotation"]:
-            transformed = transformed.rotate(
-                pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True
+        if transform_key not in cache:
+            # Scale/rotation often stay constant for many frames. Reuse the
+            # transformed cut-out instead of resampling it on every frame.
+            transformed = sprite.resize(
+                (target_width, target_height), Image.Resampling.LANCZOS
             )
+            if pose["rotation"]:
+                transformed = transformed.rotate(
+                    pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True
+                )
+            # Bound memory when a continuously changing scale creates new
+            # transform keys throughout a long render.
+            transform_keys = [key for key in cache if key[0] == "sprite-transform"]
+            if len(transform_keys) >= 32:
+                cache.pop(transform_keys[0], None)
+            cache[transform_key] = transformed
+        transformed = cache[transform_key]
         center_x = round(pose["x"] * width)
         center_y = round(pose["y"] * height)
         canvas.alpha_composite(
