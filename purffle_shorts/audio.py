@@ -110,12 +110,40 @@ async def _synthesize_edge(
     await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume).save(str(destination))
 
 
+def _schedule_scene_offsets(
+    scene_duration: float, clip_durations: list[float], *, minimum_pause: float = 0.35,
+) -> list[float]:
+    """Place complete speech clips sequentially with balanced natural pauses."""
+    if not clip_durations:
+        return []
+    if any(duration <= 0 for duration in clip_durations):
+        raise AudioProductionError("Duración de diálogo no válida.")
+    pause_slots = len(clip_durations) + 1
+    fixed_pauses = minimum_pause * max(0, len(clip_durations) - 1)
+    remaining = scene_duration - sum(clip_durations) - fixed_pauses
+    if remaining < 0:
+        raise AudioProductionError(
+            "Los diálogos hablados superan la duración de la escena; "
+            "reduce el texto o amplía la escena."
+        )
+    flexible_pause = remaining / pause_slots
+    starts = []
+    cursor = flexible_pause
+    for index, duration in enumerate(clip_durations):
+        starts.append(cursor)
+        cursor += duration
+        if index < len(clip_durations) - 1:
+            cursor += minimum_pause + flexible_pause
+    return starts
+
+
 def render_dialogue_audio(
     manifest_path: str | Path,
     output_path: str | Path,
     *,
     synthesize=_synthesize_edge,
     ffmpeg: str | None = None,
+    ffprobe: str | None = None,
 ) -> Path:
     """Synthesize each character line and mix a timed episode soundtrack to MP3."""
     manifest_path = Path(manifest_path).expanduser().resolve()
@@ -128,17 +156,19 @@ def render_dialogue_audio(
     binary = ffmpeg or shutil.which("ffmpeg")
     if not binary:
         raise AudioProductionError("FFmpeg no está instalado.")
+    probe_binary = ffprobe or shutil.which("ffprobe")
+    if any(scene["dialogue"] for scene in prepared["scenes"]) and not probe_binary:
+        raise AudioProductionError("FFprobe es necesario para medir la duración real de cada diálogo.")
     work = output_path.parent / (output_path.stem + "-audio-work")
     work.mkdir(parents=True, exist_ok=True)
     clips: list[tuple[Path, float]] = []
-    cursor = 0.0
+    scene_cursor = 0.0
     async def create_clips():
-        nonlocal cursor
+        nonlocal scene_cursor
         clip_index = 0
         for scene in prepared["scenes"]:
-            lines = scene["dialogue"]
-            spacing = scene["duration"] / max(1, len(lines))
-            for line_index, line in enumerate(lines):
+            scene_clips: list[tuple[Path, float]] = []
+            for line in scene["dialogue"]:
                 clip_index += 1
                 target = work / f"dialogue-{clip_index:04d}.mp3"
                 character_id = line["character_id"]
@@ -156,8 +186,28 @@ def render_dialogue_audio(
                     await synthesize(line["text"], voice, target)
                 if not target.is_file() or target.stat().st_size == 0:
                     raise AudioProductionError(f"No se generó el diálogo {clip_index}.")
-                clips.append((target, cursor + line_index * spacing))
-            cursor += scene["duration"]
+                probe = subprocess.run(
+                    [probe_binary, "-v", "error", "-show_entries", "format=duration",
+                     "-of", "default=noprint_wrappers=1:nokey=1", str(target)],
+                    capture_output=True, text=True, check=False,
+                )
+                try:
+                    clip_duration = float(probe.stdout.strip())
+                except (TypeError, ValueError):
+                    clip_duration = 0.0
+                if probe.returncode or clip_duration <= 0:
+                    raise AudioProductionError(
+                        f"No se pudo medir la duración del diálogo {clip_index}."
+                    )
+                scene_clips.append((target, clip_duration))
+            offsets = _schedule_scene_offsets(
+                scene["duration"], [duration for _, duration in scene_clips]
+            )
+            clips.extend(
+                (path, scene_cursor + offset)
+                for (path, _), offset in zip(scene_clips, offsets)
+            )
+            scene_cursor += scene["duration"]
     asyncio.run(create_clips())
     if not clips and prepared["music"] is None and not prepared["effects"]:
         raise AudioProductionError("No hay diálogos, música ni efectos para mezclar.")
