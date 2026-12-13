@@ -110,6 +110,26 @@ async def _synthesize_edge(
     await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume).save(str(destination))
 
 
+def _required_scene_duration(
+    scene_duration: float,
+    clip_durations: list[float],
+    *,
+    minimum_pause: float = 0.35,
+    boundary_pause: float = 0.35,
+) -> float:
+    """Return the authored duration or the minimum safe duration for full dialogue."""
+    if scene_duration <= 0 or minimum_pause < 0 or boundary_pause < 0:
+        raise AudioProductionError("Parámetros de duración de escena no válidos.")
+    if any(duration <= 0 for duration in clip_durations):
+        raise AudioProductionError("Duración de diálogo no válida.")
+    required = (
+        sum(clip_durations)
+        + minimum_pause * max(0, len(clip_durations) - 1)
+        + (boundary_pause if clip_durations else 0.0)
+    )
+    return max(float(scene_duration), required)
+
+
 def _schedule_scene_offsets(
     scene_duration: float, clip_durations: list[float], *, minimum_pause: float = 0.35,
 ) -> list[float]:
@@ -204,12 +224,9 @@ def render_dialogue_audio(
                     )
                 scene_clips.append((target, clip_duration))
             clip_durations = [duration for _, duration in scene_clips]
-            required_duration = (
-                sum(clip_durations)
-                + 0.35 * max(0, len(clip_durations) - 1)
-                + (0.35 if clip_durations else 0.0)
+            actual_duration = _required_scene_duration(
+                scene["duration"], clip_durations,
             )
-            actual_duration = max(scene["duration"], required_duration)
             if max_duration is not None and scene_cursor + actual_duration > max_duration:
                 raise AudioProductionError(
                     f"La sincronización necesita {scene_cursor + actual_duration:.2f} s; "
