@@ -124,8 +124,17 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
             raise AudioProductionError(f"Motor de voz no compatible para {character_id}: {engine}.")
         clean = dict(config)
         if engine == "chatterbox":
-            reference = _safe_asset(root, str(config.get("reference_audio", "")),
+            reference_root = root.resolve()
+            declared_root = data.get("voice_reference_root")
+            if declared_root:
+                reference_root = Path(str(declared_root)).expanduser().resolve()
+                if reference_root not in (root.resolve(), *root.resolve().parents):
+                    raise AudioProductionError("voice_reference_root debe ser la raíz de la serie o una carpeta superior autorizada.")
+            reference = _safe_asset(reference_root, str(config.get("reference_audio", "")),
                                      f"audio de referencia de {character_id}")
+            model_name = config.get("model", "multilingual-v3")
+            if model_name != "multilingual-v3":
+                raise AudioProductionError(f"Modelo Chatterbox no compatible: {model_name}.")
             clean["reference_audio"] = reference
             for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
                 value = config.get(key, default)
