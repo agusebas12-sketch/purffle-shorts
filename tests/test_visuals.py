@@ -57,17 +57,21 @@ def test_generate_assets_uses_comfyui_api_and_saves_png(tmp_path: Path):
     class Response:
         def __init__(self, data=None, content=b""):
             self.data, self.content = data or {}, content
+
         def raise_for_status(self):
             return None
+
         def json(self):
             return self.data
 
     class Session:
         def __init__(self):
             self.workflow = None
+
         def post(self, url, json, timeout):
             self.workflow = json["prompt"]
             return Response({"prompt_id": "job-1"})
+
         def get(self, url, params=None, timeout=None):
             if "/history/" in url:
                 return Response({"job-1": {"outputs": {"9": {"images": [
