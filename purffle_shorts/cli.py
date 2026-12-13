@@ -387,6 +387,23 @@ def cmd_series_visuals(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_produce(args, settings: Settings) -> int:
+    """Run the complete local episode pipeline; never uploads or publishes."""
+    from .series_production import produce_episode
+
+    output = Path(args.output) if args.output else (
+        Path(args.production_dir).expanduser() / "renders" / f"episode-{args.format}.mp4"
+    )
+    result = produce_episode(
+        args.production_dir, output, format=args.format, workflow=args.workflow, server=args.server,
+        positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
+        allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
+    )
+    print(f"✔ Episodio completo renderizado: {result}")
+    print("Incluye animación 2D por capas y voces por personaje. No se ha subido ni publicado.")
+    return 0
+
+
 def cmd_series_animate(args, settings: Settings) -> int:
     """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
     from .motion import render_motion_manifest
@@ -1003,6 +1020,21 @@ def build_parser() -> argparse.ArgumentParser:
     vis.add_argument("--allow-remote", action="store_true", help="allow a non-local ComfyUI host explicitly")
     vis.add_argument("--env-file")
     vis.set_defaults(func=cmd_series_visuals)
+
+    prod = series_sub.add_parser("produce", help="generate artwork (optional), animate characters, add voices and mux an episode")
+    prod.add_argument("--production-dir", required=True, help="folder exported by series production-pack")
+    prod.add_argument("--format", choices=["short", "long"], default="short")
+    prod.add_argument("--output", help="final MP4 path")
+    prod.add_argument("--workflow", help="optional local ComfyUI API workflow JSON; omit to use existing artwork")
+    prod.add_argument("--server", default="http://127.0.0.1:8188")
+    prod.add_argument("--positive-node", default="6")
+    prod.add_argument("--negative-node", default="7")
+    prod.add_argument("--timeout", type=int, default=900)
+    prod.add_argument("--allow-remote", action="store_true", help="explicitly allow a remote ComfyUI server")
+    prod.add_argument("--voice", default="es-ES-ElviraNeural", help="default free Spanish voice")
+    prod.add_argument("--alternate-voice", default="es-ES-AlvaroNeural", help="alternating free Spanish voice")
+    prod.add_argument("--env-file")
+    prod.set_defaults(func=cmd_series_produce)
 
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
