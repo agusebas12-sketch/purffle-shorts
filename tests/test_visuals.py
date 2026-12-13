@@ -161,6 +161,8 @@ def test_cloudflare_generation_saves_png_and_keys_sprite_background(tmp_path: Pa
     assert saved["characters"][0]["status"] == "generated"
     assert saved["scenes"][0]["provenance"] == "generated_with_cloudflare_workers_ai"
     assert "pure magenta chroma-key background" in session.prompts[0]
+    assert "no people, no characters" in session.prompts[1]
+    assert "Characters:" not in session.prompts[1]
     assert json.loads((tmp_path / "home/.purffle/cloudflare-ai-usage.json").read_text())["generated"] == 2
 
 
