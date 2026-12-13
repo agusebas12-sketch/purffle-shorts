@@ -44,8 +44,8 @@ def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_p
                                   tmp_path / "audio-manifest.json")
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["characters"] == {
-        "lira": "es-ES-ElviraNeural",
-        "noah": "es-ES-AlvaroNeural",
+        "lira": "es-MX-DaliaNeural",
+        "noah": "es-MX-JorgeNeural",
     }
     assert data["scenes"] == [{
         "duration": 8.0,
