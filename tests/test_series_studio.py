@@ -10,7 +10,7 @@ def project():
         title="Los herederos del vacío",
         genre=["fantasy", "action", "mystery"],
         visual_style="anime",
-        formats=["short", "long"],
+        formats=["short"],
         premise="Una joven descubre un poder perdido.",
         characters=[Character(id="lira", name="Lira", role="protagonist")],
         episodes=[Episode(number=1, title="La señal")],
