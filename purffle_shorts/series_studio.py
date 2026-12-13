@@ -246,7 +246,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
         "schema_version": 1,
         "series": project.title,
         "episode_number": episode.number,
-        "deliverables": manifest["deliverables"],
+        "deliverables": {"short": manifest["deliverable"]},
         "production_status": "planning",
         "human_approval_required": True,
         "publishing_enabled": False,
