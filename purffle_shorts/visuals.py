@@ -154,6 +154,20 @@ def generate_visual_assets(
                 output.unlink(missing_ok=True)
                 raise VisualGenerationError("ComfyUI devolvió un archivo que no es una imagen válida.") from exc
             generated.append(output)
+            # Persist completion so a later run does not regenerate the same asset.
+            for group in ("characters", "scenes"):
+                for entry in manifest.get(group, []):
+                    if isinstance(entry, dict) and entry.get("suggested_path") == asset["path"]:
+                        entry["status"] = "generated"
+                        entry["generated_path"] = asset["path"]
+                        entry["provenance"] = "generated_with_comfyui"
+                        break
+            manifest_path_obj = Path(manifest_path).expanduser().resolve()
+            temporary_manifest = manifest_path_obj.with_name(manifest_path_obj.name + ".tmp")
+            temporary_manifest.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+            )
+            temporary_manifest.replace(manifest_path_obj)
         except requests.RequestException as exc:
             raise VisualGenerationError(
                 f"No se pudo completar la generación local de {asset['asset_id']}: {exc}"
