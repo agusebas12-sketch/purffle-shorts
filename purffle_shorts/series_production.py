@@ -6,6 +6,7 @@ character dialogue voices and FFmpeg muxing. It never uploads or publishes.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -168,11 +169,20 @@ def _validate_rendered_episode(info: dict[str, Any], expected_duration: float) -
         raise SeriesProductionError("El MP4 final no tiene la resolución vertical esperada de 720x1280.")
     try:
         duration = float(info.get("duration", 0))
+        video_duration = float(info.get("video_duration", 0))
+        audio_duration = float(info.get("audio_duration", 0))
         expected = float(expected_duration)
     except (TypeError, ValueError):
-        raise SeriesProductionError("No se pudo verificar la duración del MP4 final.") from None
-    if not 0 < duration <= 60 or not 0 < expected <= 60:
+        raise SeriesProductionError("No se pudo verificar la duración de las pistas del MP4 final.") from None
+    if (not all(math.isfinite(value) for value in (duration, video_duration, audio_duration, expected))
+            or not 0 < duration <= 60 or not 0 < expected <= 60):
         raise SeriesProductionError("La duración del episodio debe ser mayor que cero y no superar 60 segundos.")
+    for label, stream_duration in (("vídeo", video_duration), ("audio", audio_duration)):
+        if not 0 < stream_duration <= 60 or abs(stream_duration - expected) > 1.5:
+            raise SeriesProductionError(
+                f"La pista de {label} ({stream_duration:.2f}s) no coincide con el calendario "
+                f"del episodio ({expected:.2f}s)."
+            )
     if abs(duration - expected) > 1.5:
         raise SeriesProductionError(
             f"El MP4 final ({duration:.2f}s) no coincide con el calendario de audio ({expected:.2f}s)."
