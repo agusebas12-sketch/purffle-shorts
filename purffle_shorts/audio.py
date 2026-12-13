@@ -95,10 +95,14 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
         if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0 <= volume <= 2:
             raise AudioProductionError("Volumen de efecto fuera de rango.")
         effects.append({"file": path, "at": float(at), "volume": float(volume)})
-    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects,\n              "voice_profiles": clean_profiles}]
+    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects,
+              "voice_profiles": clean_profiles}]
 
 
-async def _synthesize_edge(\n    text: str, voice: str, destination: Path, *, rate: str = "+0%",\n    pitch: str = "+0Hz", volume: str = "+0%",\n) -> None:
+async def _synthesize_edge(
+    text: str, voice: str, destination: Path, *, rate: str = "+0%",
+    pitch: str = "+0Hz", volume: str = "+0%",
+) -> None:
     try:
         import edge_tts
     except ImportError as exc:
