@@ -395,19 +395,79 @@ def cmd_series_visuals(args, settings: Settings) -> int:
 
 
 def cmd_series_produce(args, settings: Settings) -> int:
-    """Run the complete local episode pipeline; never uploads or publishes."""
+    """Produce an episode, register it in the shared history and optionally publish it."""
+    from .history import History
+    from .pipeline import Studio
+    from . import ffmpeg
     from .series_production import produce_episode
 
-    output = Path(args.output) if args.output else (
-        Path(args.production_dir).expanduser() / "renders" / f"episode-{args.format}.mp4"
+    production_dir = Path(args.production_dir).expanduser().resolve()
+    output = Path(args.output).expanduser().resolve() if args.output else (
+        production_dir / "renders" / f"episode-{args.format}.mp4"
     )
     result = produce_episode(
-        args.production_dir, output, format=args.format, workflow=args.workflow, server=args.server,
+        production_dir, output, format=args.format, workflow=args.workflow, server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
         allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
     )
+
+    screenplay_path = production_dir / "screenplay.json"
+    if not screenplay_path.is_file():
+        raise FileNotFoundError(f"Falta screenplay.json en {production_dir}; no se puede registrar el episodio.")
+    screenplay = json.loads(screenplay_path.read_text(encoding="utf-8"))
+    series_title = str(screenplay.get("series") or "Serie anime").strip()
+    episode_title = str(screenplay.get("episode_title") or f"Episodio {screenplay.get('episode_number', '')}").strip()
+    episode_number = screenplay.get("episode_number")
+    title = f"{series_title} — {episode_title} #shorts"[:100]
+    synopsis = str(screenplay.get("synopsis") or "").strip()
+    genre = screenplay.get("genre") if isinstance(screenplay.get("genre"), list) else []
+    tags = list(dict.fromkeys([str(x) for x in genre] + ["anime", "animación", "serie original"]))
+    description = "\n\n".join(x for x in [synopsis, "#anime #shorts #serieoriginal"] if x)
+    info = ffmpeg.probe(result)
+    metadata_path = output.parent / "metadata.json"
+    metadata = {}
+    if metadata_path.is_file():
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            metadata = {}
+    metadata.update({
+        "title": title, "description": description, "tags": tags, "category_id": "24",
+        "language": str(screenplay.get("language") or settings.language),
+        "topic": series_title, "source": "series", "style": "anime",
+        "duration": round(float(info["duration"]), 2),
+        "resolution": f"{info['width']}x{info['height']}",
+        "llm": "local-series-production", "voice": "character-dialogue",
+        "episode_number": episode_number, "series": series_title,
+    })
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    video_path = str(result.resolve())
+    history = History(settings.data_path / "history.db")
+    existing = history.find_by_video_path(video_path)
+    fields = {
+        "subject": series_title, "source": "series", "topic": series_title, "style": "anime",
+        "language": metadata["language"], "title": title, "description": description,
+        "tags": json.dumps(tags, ensure_ascii=False), "folder": str(result.parent.resolve()),
+        "video_path": video_path, "duration": float(info["duration"]),
+        "llm": metadata["llm"], "voice": metadata["voice"],
+    }
+    if existing:
+        history.update_video(existing["id"], **fields)
+        record_id = existing["id"]
+        print(f"✔ Episodio actualizado en el historial: #{record_id}")
+    else:
+        record_id = history.add_video(**fields, status="rendered")
+        print(f"✔ Episodio registrado en el historial: #{record_id}")
+
     print(f"✔ Episodio completo renderizado: {result}")
-    print("Incluye animación 2D por capas y voces por personaje. No se ha subido ni publicado.")
+    if args.upload:
+        status = Studio(settings).upload_record(record_id)
+        print(f"Estado de publicación: {status}")
+        return 0 if status in ("uploaded", "scheduled", "queued") else 1
+    print("Listo para publicar con 'purffle-shorts upload --id " + str(record_id) + "'.")
+    print("La publicación solo se inicia si se añade --upload a este comando o se ejecuta upload.")
     return 0
 
 
@@ -1042,6 +1102,8 @@ def build_parser() -> argparse.ArgumentParser:
     prod.add_argument("--allow-remote", action="store_true", help="explicitly allow a remote ComfyUI server")
     prod.add_argument("--voice", default="es-ES-ElviraNeural", help="default free Spanish voice")
     prod.add_argument("--alternate-voice", default="es-ES-AlvaroNeural", help="alternating free Spanish voice")
+    prod.add_argument("--upload", action="store_true",
+                      help="register the completed episode and publish it through the configured destinations")
     prod.add_argument("--env-file")
     prod.set_defaults(func=cmd_series_produce)
 
