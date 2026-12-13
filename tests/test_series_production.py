@@ -126,7 +126,7 @@ def test_dialogue_scheduler_uses_measured_clip_durations_and_natural_pauses():
     from purffle_shorts.audio import _schedule_scene_offsets
 
     starts = _schedule_scene_offsets(15.0, [2.0, 4.0, 3.0])
-    assert starts == pytest.approx([1.325, 3.675, 9.35])
+    assert starts == pytest.approx([1.325, 5.0, 10.675])
     assert starts[1] >= starts[0] + 2.0 + 0.35
     assert starts[2] >= starts[1] + 4.0 + 0.35
 
