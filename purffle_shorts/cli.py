@@ -928,7 +928,7 @@ def build_parser() -> argparse.ArgumentParser:
     ss.add_argument("--title", required=True)
     ss.add_argument("--objective", default="")
     ss.add_argument("--synopsis", default="")
-    ss.add_argument("--episodes", default="", help="comma-separated episode numbers already created")
+    ss.add_argument("--episodes", default="", help="comma-separated planned episode numbers; minimum 5 per season")
     ss.add_argument("--reveals", default="", help="planned reveals separated by |")
     ss.add_argument("--finale", default="")
     ss.add_argument("--directory")
