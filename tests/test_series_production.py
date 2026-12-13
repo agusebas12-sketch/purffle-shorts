@@ -96,3 +96,16 @@ def test_produce_episode_connects_animation_audio_and_final_mux(tmp_path: Path, 
 def test_produce_episode_requires_production_pack_files(tmp_path: Path):
     with pytest.raises(SeriesProductionError, match="Faltan archivos"):
         produce_episode(tmp_path, tmp_path / "episode.mp4")
+
+
+def test_build_audio_manifest_preserves_local_music_and_effects(tmp_path: Path):
+    _package(tmp_path)
+    plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
+    plan["music"] = "audio/theme.mp3"
+    plan["effects"] = [{"file": "audio/impact.wav", "at": 2.5, "volume": 0.4}]
+    (tmp_path / "audio-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    output = build_audio_manifest(tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+                                  tmp_path / "audio-manifest.json")
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["music"] == "audio/theme.mp3"
+    assert data["effects"] == [{"file": "audio/impact.wav", "at": 2.5, "volume": 0.4}]
