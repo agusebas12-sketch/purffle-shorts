@@ -12,7 +12,7 @@ def project():
         title="Los herederos del vacío",
         genre=["fantasy", "mystery", "drama"],
         visual_style="anime",
-        formats=["short", "long"],
+        formats=["short"],
         premise="Una joven descubre que su ciudad olvida a quienes desaparecen.",
         characters=[
             Character(id="lira", name="Lira", role="protagonist"),
@@ -34,13 +34,10 @@ def test_short_blueprint_has_timed_genre_aware_beats():
     assert result["cast"][0]["id"] == "lira"
 
 
-def test_long_blueprint_uses_chapter_structure_and_wide_format():
+def test_long_blueprint_is_rejected_for_short_only_series():
     item = project()
-    result = build_episode_blueprint(item, item.episodes[0], "long", 600)
-    assert result["target_aspect_ratio"] == "16:9"
-    assert len(result["beats"]) == 12
-    assert sum(beat["target_seconds"] for beat in result["beats"]) == 600
-    assert result["beats"][6]["beat"] == "midpoint"
+    with pytest.raises(SeriesValidationError, match="capítulos cortos"):
+        build_episode_blueprint(item, item.episodes[0], "long", 600)
 
 
 def test_blueprint_includes_prior_canon_context():
@@ -55,7 +52,7 @@ def test_blueprint_includes_prior_canon_context():
 def test_blueprint_rejects_disabled_format_and_bad_duration():
     item = project()
     item.formats = ["short"]
-    with pytest.raises(SeriesValidationError, match="no está habilitado"):
+    with pytest.raises(SeriesValidationError, match="capítulos cortos"):
         build_episode_blueprint(item, item.episodes[0], "long")
     with pytest.raises(SeriesValidationError, match="Duración fuera de rango"):
         build_episode_blueprint(item, item.episodes[0], "short", 120)
