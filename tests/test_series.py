@@ -95,9 +95,9 @@ def test_project_rejects_long_form_deliverables():
 def test_season_can_plan_episodes_before_they_are_written():
     item = project()
     add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3, 4, 5]))
-    assert item.seasons[0].episode_numbers == [1, 2, 3]
+    assert item.seasons[0].episode_numbers == [1, 2, 3, 4, 5]
     add_episode(item, Episode(number=2, title="La puerta"), season_number=1)
-    assert item.seasons[0].episode_numbers == [1, 2, 3]
+    assert item.seasons[0].episode_numbers == [1, 2, 3, 4, 5]
 
 
 def test_add_episode_and_build_screenplay_manifest():
