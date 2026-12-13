@@ -57,3 +57,14 @@ def test_series_outline_command_is_registered():
     assert args.series_command == "outline"
     assert args.format == "short"
     assert args.seconds == 45
+
+def test_series_audio_accepts_shared_timing_options():
+    args = build_parser().parse_args([
+        "series", "audio", "--manifest", "audio-manifest.json",
+        "--output", "preview-v2.mp3", "--timing-output", "timing-v2.json",
+        "--max-duration", "60",
+    ])
+    assert args.series_command == "audio"
+    assert args.output == "preview-v2.mp3"
+    assert args.timing_output == "timing-v2.json"
+    assert args.max_duration == 60.0
