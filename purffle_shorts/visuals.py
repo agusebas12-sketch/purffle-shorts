@@ -12,6 +12,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -189,6 +190,9 @@ def _cloudflare_sprite_prompt(prompt: str, kind: str) -> str:
             "(RGB 255, 0, 255), no shadows, no gradients, no scenery, no props "
             "outside the character. Do not use magenta in the character design."
         )
+    if kind == "scene_keyframe":
+        prompt = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", prompt)
+        return prompt.rstrip() + " Empty environment background plate only; no people, no characters, no figures. Vertical portrait 9:16 composition for a mobile anime short."
     return prompt.rstrip() + " Vertical portrait 9:16 composition for a mobile anime short."
 
 
