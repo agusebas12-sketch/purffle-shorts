@@ -336,7 +336,7 @@ def test_cloudflare_invalid_output_path_does_not_reserve_quota_or_call_api(tmp_p
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
 
 
-def test_cloudflare_preflight_includes_facial_sprite_variants_without_quota(tmp_path: Path):
+def test_cloudflare_preflight_includes_facial_sprite_variants_without_quota(tmp_path: Path, monkeypatch):
     from purffle_shorts.visuals import preview_cloudflare_visual_assets
 
     manifest_path = tmp_path / "production" / "asset-manifest.json"
