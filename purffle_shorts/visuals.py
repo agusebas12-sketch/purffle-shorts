@@ -6,10 +6,14 @@ and saves generated PNGs into the production pack. It never uploads or publishes
 """
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import ipaddress
 import json
+import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -66,7 +70,7 @@ def _assets(data: dict) -> list[dict]:
             prompt, path = item.get("prompt"), item.get("suggested_path")
             if not isinstance(prompt, str) or not prompt.strip() or not isinstance(path, str):
                 raise VisualGenerationError("Cada recurso necesita prompt y suggested_path.")
-            result.append({"asset_id": str(item.get("asset_id", path)), "prompt": prompt, "path": path})
+            result.append({"asset_id": str(item.get("asset_id", path)), "kind": str(item.get("kind", "")), "prompt": prompt, "path": path})
     if not result:
         raise VisualGenerationError("No hay recursos pendientes en el manifiesto.")
     return result
@@ -172,4 +176,138 @@ def generate_visual_assets(
             raise VisualGenerationError(
                 f"No se pudo completar la generación local de {asset['asset_id']}: {exc}"
             ) from exc
+    return generated
+
+
+
+def _cloudflare_sprite_prompt(prompt: str, kind: str) -> str:
+    if kind == "transparent_character_sprite":
+        return (
+            prompt.rstrip() +
+            " Isolated full-body character, centered, complete silhouette. "
+            "Use a perfectly flat, uniform pure magenta chroma-key background "
+            "(RGB 255, 0, 255), no shadows, no gradients, no scenery, no props "
+            "outside the character. Do not use magenta in the character design."
+        )
+    return prompt
+
+
+def _remove_magenta_key(image: Image.Image) -> Image.Image:
+    """Convert a generated magenta screen into transparency for character cut-outs."""
+    rgba = image.convert("RGBA")
+    pixels = rgba.load()
+    for y in range(rgba.height):
+        for x in range(rgba.width):
+            red, green, blue, alpha = pixels[x, y]
+            # Key only highly saturated magenta pixels; preserve skin, hair and clothing.
+            if red > 145 and blue > 145 and green < 115 and abs(red - blue) < 100:
+                pixels[x, y] = (red, green, blue, 0)
+    return rgba
+
+
+def generate_cloudflare_visual_assets(
+    manifest_path: str | Path,
+    *,
+    account_id: str | None = None,
+    api_token: str | None = None,
+    model: str = "@cf/black-forest-labs/flux-1-schnell",
+    max_assets: int = 10,
+    session=requests,
+) -> list[Path]:
+    """Generate artwork through Cloudflare Workers AI, with a conservative local daily cap."""
+    account_id = account_id or os.getenv("CLOUDFLARE_ACCOUNT_ID")
+    api_token = api_token or os.getenv("CLOUDFLARE_API_TOKEN")
+    if not account_id or not api_token:
+        raise VisualGenerationError(
+            "Faltan CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN. "
+            "Usa un token de Cloudflare con permiso Workers AI:Run."
+        )
+    if not isinstance(max_assets, int) or not 1 <= max_assets <= 10:
+        raise VisualGenerationError("El límite gratuito por día debe estar entre 1 y 10 imágenes.")
+    if model != "@cf/black-forest-labs/flux-1-schnell":
+        raise VisualGenerationError("Para mantener el consumo gratuito, solo se permite FLUX.1 Schnell.")
+    manifest_path_obj = Path(manifest_path).expanduser().resolve()
+    root = manifest_path_obj.parent
+    try:
+        manifest = json.loads(manifest_path_obj.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
+    assets = _assets(manifest)
+    ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
+    today = datetime.now(timezone.utc).date().isoformat()
+    usage = {"date": today, "generated": 0}
+    try:
+        saved = json.loads(ledger.read_text(encoding="utf-8"))
+        if saved.get("date") == today:
+            usage = saved
+    except (OSError, json.JSONDecodeError, AttributeError):
+        pass
+    if usage.get("generated", 0) + len(assets) > max_assets:
+        raise VisualGenerationError(
+            f"Límite de seguridad diario: quedan {max(0, max_assets - usage.get('generated', 0))} "
+            f"imágenes de {max_assets}. No se envió ninguna solicitud."
+        )
+    endpoint = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{account_id}/ai/run/{model}"
+    )
+    generated: list[Path] = []
+    for asset in assets:
+        output = _safe_output(root, asset["path"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])
+        seed = int.from_bytes(hashlib.sha256(asset["asset_id"].encode("utf-8")).digest()[:4], "big")
+        try:
+            response = session.post(
+                endpoint,
+                headers={"Authorization": f"Bearer {api_token}"},
+                json={"prompt": prompt[:2048], "steps": 4, "seed": seed},
+                timeout=180,
+            )
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "") if hasattr(response, "headers") else ""
+            if content_type.startswith("image/"):
+                image_bytes = response.content
+            else:
+                payload = response.json()
+                image_b64 = payload.get("result", {}).get("image") or payload.get("image")
+                if not isinstance(image_b64, str):
+                    raise VisualGenerationError("Cloudflare no devolvió el campo result.image.")
+                image_bytes = base64.b64decode(image_b64, validate=True)
+            with Image.open(__import__("io").BytesIO(image_bytes)) as source:
+                source.verify()
+            with Image.open(__import__("io").BytesIO(image_bytes)) as source:
+                image = source.convert("RGBA")
+            if asset["kind"] == "transparent_character_sprite":
+                image = _remove_magenta_key(image)
+                if image.getchannel("A").getextrema()[0] == 255:
+                    raise VisualGenerationError(
+                        f"No se detectó el fondo magenta del sprite {asset['asset_id']}; "
+                        "se conserva el manifiesto sin marcarlo como generado."
+                    )
+            image.save(output, format="PNG")
+        except requests.RequestException as exc:
+            raise VisualGenerationError(
+                f"Cloudflare no pudo generar {asset['asset_id']}: {exc}"
+            ) from exc
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            output.unlink(missing_ok=True)
+            if isinstance(exc, VisualGenerationError):
+                raise
+            raise VisualGenerationError(f"Respuesta de imagen no válida para {asset['asset_id']}: {exc}") from exc
+        generated.append(output)
+        for group in ("characters", "scenes"):
+            for entry in manifest.get(group, []):
+                if isinstance(entry, dict) and entry.get("suggested_path") == asset["path"]:
+                    entry["status"] = "generated"
+                    entry["generated_path"] = asset["path"]
+                    entry["provenance"] = "generated_with_cloudflare_workers_ai"
+                    break
+        temporary = manifest_path_obj.with_name(manifest_path_obj.name + ".tmp")
+        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.replace(manifest_path_obj)
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        usage["date"] = today
+        usage["generated"] = usage.get("generated", 0) + 1
+        ledger.write_text(json.dumps(usage, indent=2) + "\\n", encoding="utf-8")
     return generated
