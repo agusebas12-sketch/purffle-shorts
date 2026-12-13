@@ -142,8 +142,24 @@ def _pose(frames: list[dict], progress: float) -> dict:
     return frames[-1]
 
 
-def compose_frame(background_path: Path, layers: list[dict], progress: float, size: tuple[int, int]) -> Image.Image:
+def _cached_image(cache: dict, key: tuple, path: Path, mode: str) -> Image.Image:
+    """Load and decode an image once per render, retaining only converted pixels."""
+    if key not in cache:
+        with Image.open(path) as source:
+            cache[key] = source.convert(mode)
+    return cache[key]
+
+
+def compose_frame(
+    background_path: Path,
+    layers: list[dict],
+    progress: float,
+    size: tuple[int, int],
+    asset_cache: dict | None = None,
+) -> Image.Image:
+    """Compose one frame, optionally reusing decoded and resized source assets."""
     width, height = size
+    cache = asset_cache if asset_cache is not None else {}
     # Sprite assets are authored against an orientation-matched 720x1280
     # portrait or 1280x720 landscape canvas. Using portrait dimensions for
     # landscape output incorrectly shrinks every character to 56.25% at 16:9.
@@ -151,7 +167,17 @@ def compose_frame(background_path: Path, layers: list[dict], progress: float, si
         scale_factor = min(width / 1280, height / 720)
     else:
         scale_factor = min(width / 720, height / 1280)
-    canvas = Image.open(background_path).convert("RGB").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
+
+    background_key = ("background", background_path.resolve(), size)
+    if background_key not in cache:
+        background = _cached_image(
+            cache, ("background-source", background_path.resolve()), background_path, "RGB"
+        )
+        cache[background_key] = background.resize(
+            size, Image.Resampling.LANCZOS
+        ).convert("RGBA")
+    canvas = cache[background_key].copy()
+
     for layer in layers:
         sprite_path = layer["sprite"]
         if layer.get("state_keyframes"):
@@ -161,18 +187,26 @@ def compose_frame(background_path: Path, layers: list[dict], progress: float, si
                     break
                 active_state = state_frame["state"]
             sprite_path = layer["variants"][active_state]
-        sprite = Image.open(sprite_path).convert("RGBA")
+
+        sprite = _cached_image(
+            cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
+        )
         pose = _pose(layer["keyframes"], progress)
         target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
         target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
-        sprite = sprite.resize((target_width, target_height), Image.Resampling.LANCZOS)
+        transformed = sprite.resize(
+            (target_width, target_height), Image.Resampling.LANCZOS
+        )
         if pose["rotation"]:
-            sprite = sprite.rotate(pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True)
+            transformed = transformed.rotate(
+                pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True
+            )
         center_x = round(pose["x"] * width)
         center_y = round(pose["y"] * height)
-        canvas.alpha_composite(sprite, (center_x - sprite.width // 2, center_y - sprite.height // 2))
+        canvas.alpha_composite(
+            transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
+        )
     return canvas.convert("RGB")
-
 
 def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -> Path:
     """Render a motion manifest to MP4 with the local FFmpeg binary."""
@@ -195,10 +229,12 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         assert process.stdin is not None
+        # Keep decoded source images and size-specific backgrounds for the full render.
+        asset_cache: dict = {}
         for scene in scenes:
             count = max(1, round(scene["duration"] * fps))
             for index in range(count):
-                frame = compose_frame(scene["background"], scene["layers"], index / max(1, count - 1), (width, height))
+                frame = compose_frame(scene["background"], scene["layers"], index / max(1, count - 1), (width, height), asset_cache)
                 process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
