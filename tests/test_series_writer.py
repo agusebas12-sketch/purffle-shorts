@@ -20,7 +20,7 @@ def make_project():
         title="Los herederos del vacío",
         genre=["fantasy", "mystery", "drama"],
         visual_style="anime",
-        formats=["short", "long"],
+        formats=["short"],
         premise="Una joven descubre que su ciudad olvida a quienes desaparecen.",
         characters=[
             Character(id="lira", name="Lira", role="protagonist", voice_description="Joven, cálida y decidida"),
