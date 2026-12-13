@@ -313,3 +313,49 @@ def test_produce_episode_rejects_missing_facial_variant_before_audio(tmp_path: P
     with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes"):
         produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4")
 
+def test_dialogue_timing_drives_only_the_speaking_characters_facial_variants():
+    from purffle_shorts.series_production import _apply_dialogue_facial_states
+
+    motion = {"scenes": [{
+        "layers": [
+            {"character_id": "mara", "variants": {"neutral": "mara.png", "talk": "mara-talk.png"}},
+            {"character_id": "teo", "variants": {"neutral": "teo.png", "talk": "teo-talk.png"}},
+            {"character_id": "ines", "variants": {"neutral": "ines.png", "talk": "ines-talk.png"},
+             "state_keyframes": [{"at": 0, "state": "neutral"}, {"at": 1, "state": "neutral"}]},
+        ]
+    }]}
+    timing = {
+        "scenes": [{"start": 0.0, "duration": 10.0}],
+        "dialogue": [{"scene_index": 0, "character_id": "mara", "start": 2.0, "end": 4.0}],
+    }
+
+    _apply_dialogue_facial_states(motion, timing)
+
+    layers = {layer["character_id"]: layer for layer in motion["scenes"][0]["layers"]}
+    assert layers["mara"]["state_keyframes"] == [
+        {"at": 0.0, "state": "neutral"},
+        {"at": 0.2, "state": "talk"},
+        {"at": 0.4, "state": "neutral"},
+        {"at": 1.0, "state": "neutral"},
+    ]
+    assert layers["teo"]["state_keyframes"] == [
+        {"at": 0.0, "state": "neutral"}, {"at": 1.0, "state": "neutral"},
+    ]
+    assert len(layers["ines"]["state_keyframes"]) == 2
+
+
+def test_dialogue_facial_states_handle_speech_at_scene_boundaries():
+    from purffle_shorts.series_production import _apply_dialogue_facial_states
+
+    motion = {"scenes": [{"layers": [{
+        "character_id": "mara", "variants": {"neutral": "mara.png", "talk": "mara-talk.png"},
+    }]}]}
+    timing = {
+        "scenes": [{"start": 5.0, "duration": 4.0}],
+        "dialogue": [{"scene_index": 0, "character_id": "mara", "start": 5.0, "end": 9.0}],
+    }
+    _apply_dialogue_facial_states(motion, timing)
+    assert motion["scenes"][0]["layers"][0]["state_keyframes"] == [
+        {"at": 0.0, "state": "talk"}, {"at": 1.0, "state": "neutral"},
+    ]
+
