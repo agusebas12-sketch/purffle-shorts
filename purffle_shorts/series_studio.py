@@ -122,6 +122,9 @@ def quality_report(project: SeriesProject, episode: Episode) -> QualityReport:
     checks: list[QualityCheck] = []
     def add(code: str, level: str, message: str) -> None:
         checks.append(QualityCheck(code, level, message))
+    season = next((item for item in project.seasons if episode.number in item.episode_numbers), None)
+    if season is None or len(season.episode_numbers) < 5:
+        add("season-under-five-episodes", "blocker", "Cada temporada debe incluir al menos 5 capítulos cortos antes de aprobar la producción.")
     if not episode.scenes:
         add("no-scenes", "blocker", "El episodio no tiene escenas.")
     if not episode.synopsis.strip():
