@@ -298,6 +298,10 @@ def generate_cloudflare_visual_assets(
             raise VisualGenerationError(f"No se pudo leer motion-manifest.json para elegir recursos: {exc}") from exc
     else:
         assets = [asset for asset in assets if asset["kind"] != "character_reference"]
+    # Validate every destination before reading or reserving the daily usage ledger.
+    # A malformed manifest must never consume the generation allowance.
+    for asset in assets:
+        _safe_output(root, asset["path"])
     if not assets:
         return []
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
