@@ -77,6 +77,39 @@ def _assets(data: dict, *, allow_empty: bool = False) -> list[dict]:
     return result
 
 
+def _motion_required_paths(motion: dict) -> set[str]:
+    """Collect every image path consumed by the motion renderer, including facial variants."""
+    scenes = motion.get("scenes") if isinstance(motion, dict) else None
+    if not isinstance(scenes, list) or not scenes:
+        raise VisualGenerationError("motion-manifest.json debe contener una lista de escenas no vacía.")
+    required: set[str] = set()
+    for scene_index, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise VisualGenerationError(f"Escena {scene_index} no válida en motion-manifest.json.")
+        background = scene.get("background")
+        if not isinstance(background, str) or not background.strip():
+            raise VisualGenerationError(f"Falta el fondo de la escena {scene_index}.")
+        required.add(background)
+        layers = scene.get("layers", [])
+        if not isinstance(layers, list):
+            raise VisualGenerationError(f"Capas no válidas en escena {scene_index}.")
+        for layer_index, layer in enumerate(layers, 1):
+            if not isinstance(layer, dict):
+                raise VisualGenerationError(f"Capa {layer_index} no válida en escena {scene_index}.")
+            sprite = layer.get("sprite")
+            if not isinstance(sprite, str) or not sprite.strip():
+                raise VisualGenerationError(f"Falta el sprite de la capa {layer_index} en escena {scene_index}.")
+            required.add(sprite)
+            variants = layer.get("variants", {})
+            if not isinstance(variants, dict):
+                raise VisualGenerationError(f"Variantes no válidas en capa {layer_index} de escena {scene_index}.")
+            for state, relative in variants.items():
+                if not isinstance(state, str) or not state.strip() or not isinstance(relative, str) or not relative.strip():
+                    raise VisualGenerationError(f"Ruta de variante no válida en capa {layer_index} de escena {scene_index}.")
+                required.add(relative)
+    return required
+
+
 
 def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str, str]]:
     """List exactly the pending Cloudflare assets selected for production, without network or quota use."""
@@ -91,18 +124,7 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
     if motion_path.is_file():
         try:
             motion = json.loads(motion_path.read_text(encoding="utf-8"))
-            if not isinstance(motion, dict) or not isinstance(motion.get("scenes", []), list):
-                raise VisualGenerationError("motion-manifest.json debe contener una lista de escenas.")
-            required_paths = {
-                scene.get("background")
-                for scene in motion.get("scenes", [])
-                if isinstance(scene, dict) and isinstance(scene.get("background"), str)
-            }
-            for scene in motion.get("scenes", []):
-                if isinstance(scene, dict):
-                    for layer in scene.get("layers", []):
-                        if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
-                            required_paths.add(layer["sprite"])
+            required_paths = _motion_required_paths(motion)
             pending_paths = {asset["path"] for asset in assets}
             # Validate every motion reference before quota reservation or network calls.
             # A path marked generated but missing on disk must not silently skip generation.
@@ -297,16 +319,7 @@ def generate_cloudflare_visual_assets(
     if motion_path.is_file():
         try:
             motion = json.loads(motion_path.read_text(encoding="utf-8"))
-            required_paths = {
-                scene.get("background")
-                for scene in motion.get("scenes", [])
-                if isinstance(scene, dict) and isinstance(scene.get("background"), str)
-            }
-            for scene in motion.get("scenes", []):
-                if isinstance(scene, dict):
-                    for layer in scene.get("layers", []):
-                        if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
-                            required_paths.add(layer["sprite"])
+            required_paths = _motion_required_paths(motion)
             declared = {
                 item.get("suggested_path"): item
                 for group in ("characters", "scenes")
