@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 class MotionRenderError(ValueError):
@@ -180,8 +180,11 @@ def compose_frame(
         background = _cached_image(
             cache, ("background-source", background_path.resolve()), background_path, "RGB"
         )
-        cache[background_key] = background.resize(
-            size, Image.Resampling.LANCZOS
+        # Fill the output canvas without distorting the source artwork.
+        # Center-crop excess edges when the source and output aspect ratios differ.
+        cache[background_key] = ImageOps.fit(
+            background, size, method=Image.Resampling.LANCZOS,
+            centering=(0.5, 0.5),
         ).convert("RGBA")
     canvas = cache[background_key].copy()
 
