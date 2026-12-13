@@ -68,3 +68,22 @@ def test_series_audio_accepts_shared_timing_options():
     assert args.output == "preview-v2.mp3"
     assert args.timing_output == "timing-v2.json"
     assert args.max_duration == 60.0
+
+
+def test_series_produce_season_command_is_registered_and_safe_by_default():
+    args = build_parser().parse_args([
+        "series", "produce-season", "--series", "el-ultimo-color-del-cielo", "--season", "1",
+    ])
+    assert args.series_command == "produce-season"
+    assert args.season == 1
+    assert args.model == "llama3.1"
+    assert args.upload is False
+    assert args.allow_remote is False
+
+
+def test_series_produce_season_requires_explicit_upload_opt_in():
+    args = build_parser().parse_args([
+        "series", "produce-season", "--series", "el-ultimo-color-del-cielo",
+        "--season", "1", "--upload",
+    ])
+    assert args.upload is True
