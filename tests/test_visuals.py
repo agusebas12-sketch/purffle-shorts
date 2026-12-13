@@ -87,3 +87,10 @@ def test_generate_assets_uses_comfyui_api_and_saves_png(tmp_path: Path):
     assert paths == [tmp_path / "assets/hero.png"]
     assert paths[0].is_file()
     assert session.workflow["6"]["inputs"]["text"] == "original anime hero"
+    saved_manifest = json.loads((tmp_path / "assets.json").read_text(encoding="utf-8"))
+    assert saved_manifest["characters"][0]["status"] == "generated"
+    assert saved_manifest["characters"][0]["generated_path"] == "assets/hero.png"
+    with pytest.raises(VisualGenerationError, match="No hay recursos pendientes"):
+        generate_visual_assets(
+            tmp_path / "assets.json", tmp_path / "workflow.json", session=session, sleep=lambda _: None
+        )
