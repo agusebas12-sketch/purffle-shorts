@@ -39,8 +39,9 @@ def test_workflow_prompt_injection_does_not_mutate_template():
 
 
 def test_generate_assets_uses_comfyui_api_and_saves_png(tmp_path: Path):
-    from PIL import Image
     import io
+
+    from PIL import Image
 
     manifest = {
         "schema_version": 1,
