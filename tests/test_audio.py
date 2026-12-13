@@ -1,6 +1,8 @@
 """The soundtrack pass: two-pass loudness normalisation, exact length, music ducking, silence."""
 
+import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -213,3 +215,47 @@ def test_chatterbox_manifest_rejects_reference_root_outside_series(tmp_path):
     }
     with pytest.raises(AudioProductionError, match="raíz de la serie"):
         validate_audio_manifest(data, tmp_path)
+
+
+def test_render_dialogue_audio_writes_measured_per_character_timeline(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from purffle_shorts.audio import render_dialogue_audio
+
+    manifest = tmp_path / "audio-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {"mara": "voice-a", "teo": "voice-b"},
+        "scenes": [{
+            "duration": 8,
+            "dialogue": [
+                {"character_id": "mara", "text": "Primera frase."},
+                {"character_id": "teo", "text": "Segunda frase."},
+            ],
+        }],
+    }), encoding="utf-8")
+
+    async def fake_synthesize(text, voice, destination):
+        Path(destination).write_bytes(b"speech-clip")
+
+    def fake_run(command, **kwargs):
+        if "-show_entries" in command:
+            return SimpleNamespace(returncode=0, stdout="1.5", stderr="")
+        Path(command[-1]).write_bytes(b"mixed-audio")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("purffle_shorts.audio.subprocess.run", fake_run)
+    timing_path = tmp_path / "audio-timing.json"
+    render_dialogue_audio(
+        manifest, tmp_path / "episode.mp3", synthesize=fake_synthesize,
+        ffmpeg="ffmpeg", ffprobe="ffprobe", timing_output=timing_path,
+    )
+
+    timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    assert [row["character_id"] for row in timing["dialogue"]] == ["mara", "teo"]
+    assert [row["scene_index"] for row in timing["dialogue"]] == [0, 0]
+    assert timing["dialogue"][0]["start"] == pytest.approx(1.55)
+    assert timing["dialogue"][0]["end"] == pytest.approx(3.05)
+    assert timing["dialogue"][1]["start"] == pytest.approx(4.95)
+    assert timing["dialogue"][1]["end"] == pytest.approx(6.45)
+

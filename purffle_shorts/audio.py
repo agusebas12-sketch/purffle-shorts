@@ -285,6 +285,7 @@ def render_dialogue_audio(
     clips: list[tuple[Path, float]] = []
     scene_cursor = 0.0
     scene_timing: list[dict[str, float]] = []
+    dialogue_timing: list[dict[str, Any]] = []
     async def create_clips():
         nonlocal scene_cursor
         clip_index = 0
@@ -345,6 +346,14 @@ def render_dialogue_audio(
                 (path, scene_cursor + offset)
                 for (path, _), offset in zip(scene_clips, offsets)
             )
+            for line, (_, clip_duration), offset in zip(scene["dialogue"], scene_clips, offsets):
+                dialogue_start = scene_cursor + offset
+                dialogue_timing.append({
+                    "scene_index": scene_index,
+                    "character_id": line["character_id"],
+                    "start": dialogue_start,
+                    "end": dialogue_start + clip_duration,
+                })
             scene_timing.append({
                 "scene_index": float(scene_index),
                 "original_duration": float(scene["duration"]),
@@ -370,8 +379,11 @@ def render_dialogue_audio(
         timing_path = Path(timing_output).expanduser().resolve()
         timing_path.parent.mkdir(parents=True, exist_ok=True)
         timing_path.write_text(
-            json.dumps({"duration": scene_cursor, "scenes": scene_timing},
-                       ensure_ascii=False, indent=2) + "\n",
+            json.dumps({
+                "duration": scene_cursor,
+                "scenes": scene_timing,
+                "dialogue": dialogue_timing,
+            }, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     if not clips and prepared["music"] is None and not prepared["effects"]:
