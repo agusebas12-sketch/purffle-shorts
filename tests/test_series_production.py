@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from PIL import Image
+
 import pytest
 
 from purffle_shorts.series_production import (
@@ -32,6 +34,9 @@ def _package(root: Path):
         "fps": 24,
         "scenes": [{"scene_number": 1, "duration": 8, "background": "assets/scenes/scene.png", "layers": []}],
     }), encoding="utf-8")
+    background = root / "assets" / "scenes" / "scene.png"
+    background.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (8, 8), "navy").save(background)
 
 
 def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_path: Path):
@@ -189,3 +194,10 @@ def test_build_audio_manifest_uses_series_wide_chatterbox_cast(tmp_path: Path):
     assert data["voice_configs"]["lira"]["engine"] == "chatterbox"
     assert data["voice_configs"]["lira"]["reference_audio"] == "voice-references/lira.wav"
     assert data["voice_reference_root"] == str(tmp_path.resolve())
+
+
+def test_produce_episode_fails_early_when_scene_artwork_is_missing(tmp_path: Path):
+    _package(tmp_path)
+    (tmp_path / "assets" / "scenes" / "scene.png").unlink()
+    with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes.*--workflow"):
+        produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4")
