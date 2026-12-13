@@ -127,7 +127,14 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                 "sprite": sprite, "keyframes": _keyframes(layer),
                 "variants": variants, "state_keyframes": clean_states,
             })
-        prepared.append({"duration": duration, "background": background, "layers": clean_layers})
+        animation_duration = _number(
+            scene.get("animation_duration", duration),
+            f"scene[{index}].animation_duration", 0.5, duration,
+        )
+        prepared.append({
+            "duration": duration, "animation_duration": animation_duration,
+            "background": background, "layers": clean_layers,
+        })
     return width, height, fps, prepared
 
 
@@ -249,8 +256,13 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
         asset_cache: dict = {}
         for scene in scenes:
             count = max(1, round(scene["duration"] * fps))
+            animation_frames = max(1, round(scene["animation_duration"] * fps))
             for index in range(count):
-                frame = compose_frame(scene["background"], scene["layers"], index / max(1, count - 1), (width, height), asset_cache)
+                progress = min(index / max(1, animation_frames - 1), 1.0)
+                frame = compose_frame(
+                    scene["background"], scene["layers"], progress,
+                    (width, height), asset_cache,
+                )
                 process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
