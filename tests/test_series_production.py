@@ -322,8 +322,8 @@ def test_final_mp4_validation_accepts_vertical_video_with_synced_audio():
     from purffle_shorts.series_production import _validate_rendered_episode
 
     _validate_rendered_episode({
-        "duration": 8.5, "width": 720, "height": 1280,
-        "has_audio": True, "has_video": True,
+        "duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+        "width": 720, "height": 1280, "has_audio": True, "has_video": True,
     }, 8.5)
 
 def test_produce_episode_rejects_missing_facial_variant_before_audio(tmp_path: Path, monkeypatch):
