@@ -39,6 +39,14 @@ def validate_voice_registry(data: Any) -> dict[str, Any]:
             or Path(reference_audio).is_absolute() or ".." in Path(reference_audio).parts
         ):
             raise VoiceRegistryError(f"reference_audio debe ser una ruta relativa segura para {character_id}.")
+        if engine == "chatterbox":
+            model = row.get("model", "multilingual-v3")
+            if model != "multilingual-v3":
+                raise VoiceRegistryError(f"Modelo Chatterbox no compatible para {character_id}: {model}.")
+            for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
+                value = row.get(key, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                    raise VoiceRegistryError(f"{key} debe estar entre 0 y 1 para {character_id}.")
         prosody = row.get("prosody", {})
         if not isinstance(prosody, dict):
             raise VoiceRegistryError(f"prosody debe ser un objeto para {character_id}.")
