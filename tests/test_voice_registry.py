@@ -1,0 +1,57 @@
+import pytest
+
+from purffle_shorts.voice_registry import (
+    VoiceRegistryError,
+    apply_voice_registry,
+    find_voice_registry,
+    validate_voice_registry,
+)
+
+
+def test_registry_applies_stable_voice_and_prosody_by_character():
+    plan = {"voices": [
+        {"character_id": "mara", "voice": "old-voice"},
+        {"character_id": "teo", "voice": "old-voice"},
+        {"character_id": "extra", "voice": "keep-me"},
+    ]}
+    registry = {"schema_version": 1, "characters": {
+        "mara": {"voice_id": "es-MX-DaliaNeural", "engine": "edge_tts",
+                 "locale": "es-MX", "style": "juvenile", "prosody": {"rate": "-4%"}},
+        "teo": {"voice_id": "es-MX-JorgeNeural", "engine": "edge_tts",
+                "locale": "es-MX", "prosody": {"pitch": "+2Hz"}},
+    }}
+
+    result = apply_voice_registry(plan, registry)
+
+    assert result["voices"][0]["voice"] == "es-MX-DaliaNeural"
+    assert result["voices"][0]["prosody"] == {"rate": "-4%"}
+    assert result["voices"][0]["voice_identity"]["locale"] == "es-MX"
+    assert result["voices"][1]["voice"] == "es-MX-JorgeNeural"
+    assert result["voices"][2]["voice"] == "keep-me"
+    assert plan["voices"][0]["voice"] == "old-voice"
+
+
+def test_registry_rejects_unsafe_reference_audio_path():
+    with pytest.raises(VoiceRegistryError, match="ruta relativa segura"):
+        validate_voice_registry({"schema_version": 1, "characters": {
+            "mara": {"voice_id": "voice-1", "reference_audio": "../outside.wav"},
+        }})
+
+
+def test_registry_does_not_silently_render_unconnected_engine():
+    registry = {"schema_version": 1, "characters": {
+        "mara": {"voice_id": "custom-voice", "engine": "chatterbox"},
+    }}
+    with pytest.raises(VoiceRegistryError, match="todavía no está conectado"):
+        apply_voice_registry({"voices": [{"character_id": "mara"}]}, registry)
+
+
+def test_registry_is_found_at_series_root(tmp_path):
+    series = tmp_path / "series" / "sample"
+    episode = series / "episodes" / "episode-001" / "production"
+    episode.mkdir(parents=True)
+    (series / "voice-registry.json").write_text(
+        '{"schema_version":1,"characters":{"mara":{"voice_id":"voice"}}}',
+        encoding="utf-8",
+    )
+    assert find_voice_registry(episode / "audio-plan.json") == series / "voice-registry.json"
