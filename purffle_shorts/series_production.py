@@ -104,7 +104,19 @@ def build_audio_manifest(
 
     if not scenes or not dialogue_count:
         raise SeriesProductionError("No hay diálogos. Añade diálogo al episodio antes de generar sus voces.")
+    voice_profiles: dict[str, dict[str, str]] = {}
+    for row in voice_rows:
+        character_id = row["character_id"]
+        profile = row.get("prosody")
+        if profile is not None:
+            if not isinstance(profile, dict):
+                raise SeriesProductionError(f"Prosodia no válida para {character_id}.")
+            voice_profiles[character_id] = {
+                key: str(profile[key]) for key in ("rate", "pitch", "volume") if key in profile
+            }
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
+    if voice_profiles:
+        manifest["voice_profiles"] = voice_profiles
     # Optional local soundtrack assets pass through to audio.py, which validates
     # their paths, timing and volumes before any rendering starts.
     if "music" in plan:
