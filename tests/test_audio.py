@@ -171,3 +171,45 @@ def test_series_audio_manifest_accepts_timed_effects(tmp_path):
             "scenes": [{"duration": 5, "dialogue": []}],
             "effects": [{"file": "impact.wav", "at": 2, "volume": 0.5}]}
     assert validate_audio_manifest(data, tmp_path)[0]["effects"][0]["at"] == 2
+
+
+
+def test_chatterbox_manifest_accepts_series_root_reference_audio(tmp_path):
+    series = tmp_path / "series"
+    episode = series / "episodes" / "episode-001" / "production"
+    references = series / "voice-references"
+    episode.mkdir(parents=True)
+    references.mkdir()
+    (references / "mara.wav").write_bytes(b"reference")
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-v1"},
+        "voice_reference_root": str(series),
+        "voice_configs": {
+            "mara": {
+                "engine": "chatterbox",
+                "model": "multilingual-v3",
+                "reference_audio": "voice-references/mara.wav",
+                "exaggeration": 0.7,
+                "cfg_weight": 0.45,
+            }
+        },
+        "scenes": [{"duration": 5, "dialogue": [{"character_id": "mara", "text": "¡Vamos!"}]}],
+    }
+    prepared = validate_audio_manifest(data, episode)[0]
+    assert prepared["voice_configs"]["mara"]["reference_audio"] == references / "mara.wav"
+    assert prepared["voice_configs"]["mara"]["exaggeration"] == 0.7
+
+
+def test_chatterbox_manifest_rejects_reference_root_outside_series(tmp_path):
+    outside = tmp_path.parent / "outside"
+    outside.mkdir(exist_ok=True)
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-v1"},
+        "voice_reference_root": str(outside),
+        "voice_configs": {"mara": {"engine": "chatterbox", "reference_audio": "mara.wav"}},
+        "scenes": [{"duration": 5, "dialogue": [{"character_id": "mara", "text": "¡Vamos!"}]}],
+    }
+    with pytest.raises(AudioProductionError, match="raíz de la serie"):
+        validate_audio_manifest(data, tmp_path)
