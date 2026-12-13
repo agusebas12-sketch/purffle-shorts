@@ -30,6 +30,7 @@ def test_quality_report_blocks_empty_episode_scenes():
     report = quality_report(item, item.episodes[0])
     assert not report.passed
     assert "no-scenes" in {check.code for check in report.blockers}
+    assert "season-under-five-episodes" in {check.code for check in report.blockers}
 
 
 def test_continuity_report_flags_repeated_canon_fact():
