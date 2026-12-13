@@ -23,7 +23,7 @@ def project():
         title="Los herederos del vacío",
         genre=["fantasy", "action", "mystery"],
         visual_style="anime",
-        formats=["short", "long"],
+        formats=["short"],
         premise="Una joven descubre un poder perdido.",
         characters=[Character(id="lira", name="Lira", role="protagonist")],
         episodes=[Episode(number=1, title="La señal")],
@@ -38,7 +38,7 @@ def test_project_round_trip(tmp_path: Path):
     assert restored.slug == "los-herederos-del-vacio"
     assert restored.characters[0].name == "Lira"
     assert restored.episodes[0].number == 1
-    assert restored.formats == ["short", "long"]
+    assert restored.formats == ["short"]
 
 
 def test_rejects_unknown_genre():
@@ -82,7 +82,7 @@ def test_load_rejects_invalid_project(tmp_path: Path):
 
 def test_season_can_plan_episodes_before_they_are_written():
     item = project()
-    add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3]))
+    add_season(item, SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3, 4, 5]))
     assert item.seasons[0].episode_numbers == [1, 2, 3]
     add_episode(item, Episode(number=2, title="La puerta"), season_number=1)
     assert item.seasons[0].episode_numbers == [1, 2, 3]
@@ -105,8 +105,8 @@ def test_add_episode_and_build_screenplay_manifest():
     manifest = episode_manifest(item, episode)
     assert manifest["scenes"][0]["location"] == "Estación abandonada"
     assert manifest["characters"][0]["id"] == "lira"
-    assert manifest["deliverables"]["short"]["aspect_ratio"] == "9:16"
-    assert manifest["deliverables"]["long"]["aspect_ratio"] == "16:9"
+    assert manifest["deliverable"]["aspect_ratio"] == "9:16"
+    assert manifest["deliverable"]["format"] == "short"
 
 
 def test_scene_rejects_unknown_character():
