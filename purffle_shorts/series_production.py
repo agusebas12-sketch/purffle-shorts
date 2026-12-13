@@ -191,8 +191,8 @@ def produce_episode(
     negative_node: str = "7",
     timeout: int = 900,
     allow_remote: bool = False,
-    default_voice: str = "es-ES-ElviraNeural",
-    alternate_voice: str = "es-ES-AlvaroNeural",
+    default_voice: str = "es-MX-DaliaNeural",
+    alternate_voice: str = "es-MX-JorgeNeural",
 ) -> Path:
     """Generate (optionally), animate, voice and mux one episode without publishing."""
     if format != "short":
