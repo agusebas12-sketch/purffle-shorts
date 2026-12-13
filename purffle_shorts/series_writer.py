@@ -75,7 +75,7 @@ def screenplay_prompt(project: SeriesProject, episode: Episode, format: str) -> 
         {"number": item.number, "title": item.title, "canon_facts": item.canon_facts}
         for item in project.episodes if item.number < episode.number
     ]
-    seconds = (45 if format == "short" else 600)
+    seconds = 45
     system = (
         "Eres showrunner, guionista y director de animación. Escribe ficción original de calidad "
         "profesional en español. Devuelve exclusivamente el objeto JSON solicitado. Mantén continuidad "
@@ -125,8 +125,8 @@ def generate_screenplay(
     project.validate()
     if episode not in project.episodes:
         raise SeriesValidationError("El episodio debe pertenecer al proyecto.")
-    if format not in project.formats:
-        raise SeriesValidationError(f"El formato {format} no está habilitado para esta serie.")
+    if format != "short" or format not in project.formats:
+        raise SeriesValidationError("Purffle solo admite guiones de capítulos cortos verticales (9:16).")
     if not project.characters:
         raise SeriesValidationError("Añade al menos un personaje a la biblia antes de escribir el guion.")
     system, user = screenplay_prompt(project, episode, format)
@@ -150,7 +150,7 @@ def generate_screenplay(
     )
     candidate.validate({character.id for character in project.characters})
     total = sum(scene.estimated_seconds for scene in scenes)
-    target = 45 if format == "short" else 600
+    target = 45
     if not target * 0.8 <= total <= target * 1.2:
         raise SeriesValidationError(
             f"Duración del guion ({total}s) fuera del margen permitido para {format} ({target}s ±20%)."
