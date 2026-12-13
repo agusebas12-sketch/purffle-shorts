@@ -157,3 +157,35 @@ def test_dialogue_scheduler_rejects_speech_that_exceeds_scene_duration():
 
     with pytest.raises(AudioProductionError, match="superan la duración"):
         _schedule_scene_offsets(5.0, [3.0, 3.0])
+
+
+
+def test_build_audio_manifest_uses_series_wide_chatterbox_cast(tmp_path: Path):
+    episode = tmp_path / "episodes" / "episode-001" / "production"
+    episode.mkdir(parents=True)
+    _package(episode)
+    (tmp_path / "voice-registry.json").write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {
+            "lira": {
+                "engine": "chatterbox", "voice_id": "lira-v1",
+                "model": "multilingual-v3", "locale": "es-MX",
+                "reference_audio": "voice-references/lira.wav",
+                "exaggeration": 0.7, "cfg_weight": 0.4,
+            },
+            "noah": {
+                "engine": "chatterbox", "voice_id": "noah-v1",
+                "model": "multilingual-v3", "locale": "es-MX",
+                "reference_audio": "voice-references/noah.wav",
+            },
+        },
+    }), encoding="utf-8")
+    output = build_audio_manifest(
+        episode / "audio-plan.json", episode / "motion-manifest.json",
+        episode / "audio-manifest.json",
+    )
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["characters"]["lira"] == "lira-v1"
+    assert data["voice_configs"]["lira"]["engine"] == "chatterbox"
+    assert data["voice_configs"]["lira"]["reference_audio"] == "voice-references/lira.wav"
+    assert data["voice_reference_root"] == str(tmp_path.resolve())
