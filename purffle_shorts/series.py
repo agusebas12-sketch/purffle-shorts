@@ -14,7 +14,7 @@ GENRES = (
     "horror", "mystery", "romance", "science-fiction", "slice-of-life", "sports", "thriller",
 )
 VISUAL_STYLES = ("anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed")
-VIDEO_FORMATS = ("short", "long")
+VIDEO_FORMATS = ("short",)
 
 
 class SeriesValidationError(ValueError):
@@ -136,6 +136,8 @@ class SeasonPlan:
             raise SeriesValidationError("La temporada contiene episodios duplicados.")
         if any(n < 1 for n in self.episode_numbers):
             raise SeriesValidationError("Los números de episodio deben ser positivos.")
+        if len(self.episode_numbers) < 5:
+            raise SeriesValidationError("Cada temporada debe planificar al menos 5 capítulos cortos.")
 
 
 @dataclass
@@ -143,7 +145,7 @@ class SeriesProject:
     title: str
     genre: list[str]
     visual_style: str
-    formats: list[str] = field(default_factory=lambda: ["short", "long"])
+    formats: list[str] = field(default_factory=lambda: ["short"])
     language: str = "es"
     audience: str = "general"
     premise: str = ""
@@ -166,7 +168,7 @@ class SeriesProject:
         if self.visual_style not in VISUAL_STYLES:
             raise SeriesValidationError("Estilo visual no válido.")
         if not self.formats or any(f not in VIDEO_FORMATS for f in self.formats):
-            raise SeriesValidationError("Los formatos válidos son short y long.")
+            raise SeriesValidationError("Purffle solo admite episodios cortos verticales (9:16).")
         if len(set(self.formats)) != len(self.formats):
             raise SeriesValidationError("No repitas formatos.")
         if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", self.language):
@@ -282,8 +284,5 @@ def episode_manifest(project: SeriesProject, episode: Episode) -> dict:
         "scenes": [asdict(scene) for scene in episode.scenes],
         "cliffhanger": episode.cliffhanger,
         "canon_facts": episode.canon_facts,
-        "deliverables": {
-            "short": {"enabled": "short" in project.formats, "aspect_ratio": "9:16", "target_seconds": [30, 60]},
-            "long": {"enabled": "long" in project.formats, "aspect_ratio": "16:9", "target_minutes": [5, 15]},
-        },
+        "deliverable": {"format": "short", "aspect_ratio": "9:16", "target_seconds": [30, 60]},
     }
