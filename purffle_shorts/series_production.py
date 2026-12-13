@@ -249,7 +249,10 @@ def _apply_dialogue_facial_states(motion_data: dict[str, Any], timing: dict[str,
             if ordered[0]["at"] != 0.0:
                 ordered.insert(0, {"at": 0.0, "state": resting_state})
             if ordered[-1]["at"] != 1.0:
-                ordered.append({"at": 1.0, "state": resting_state})
+                if ordered[-1]["state"] == resting_state:
+                    ordered[-1]["at"] = 1.0
+                else:
+                    ordered.append({"at": 1.0, "state": resting_state})
             layer["state_keyframes"] = ordered
 
 
