@@ -1,0 +1,98 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from purffle_shorts.series_production import (
+    SeriesProductionError,
+    build_audio_manifest,
+    produce_episode,
+)
+
+
+def _package(root: Path):
+    (root / "asset-manifest.json").write_text(json.dumps({"characters": [], "scenes": []}), encoding="utf-8")
+    (root / "audio-plan.json").write_text(json.dumps({
+        "voices": [
+            {"character_id": "lira", "character_name": "Lira", "status": "unassigned"},
+            {"character_id": "noah", "character_name": "Noah", "status": "unassigned"},
+        ],
+        "scene_cues": [
+            {"scene_number": 1, "dialogue": [
+                {"character_id": "lira", "text": "No te vayas."},
+                {"character_id": "noah", "text": "Volveré."},
+            ]},
+        ],
+    }), encoding="utf-8")
+    (root / "motion-manifest.json").write_text(json.dumps({
+        "schema_version": 1,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "scenes": [{"scene_number": 1, "duration": 8, "background": "assets/scenes/scene.png", "layers": []}],
+    }), encoding="utf-8")
+
+
+def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_path: Path):
+    _package(tmp_path)
+    output = build_audio_manifest(tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+                                  tmp_path / "audio-manifest.json")
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["characters"] == {
+        "lira": "es-ES-ElviraNeural",
+        "noah": "es-ES-AlvaroNeural",
+    }
+    assert data["scenes"] == [{
+        "duration": 8.0,
+        "dialogue": [
+            {"character_id": "lira", "text": "No te vayas."},
+            {"character_id": "noah", "text": "Volveré."},
+        ],
+    }]
+
+
+def test_build_audio_manifest_rejects_unknown_speaker(tmp_path: Path):
+    _package(tmp_path)
+    plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
+    plan["scene_cues"][0]["dialogue"][0]["character_id"] = "missing"
+    (tmp_path / "audio-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(SeriesProductionError, match="sin voz"):
+        build_audio_manifest(tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+                             tmp_path / "audio-manifest.json")
+
+
+def test_produce_episode_connects_animation_audio_and_final_mux(tmp_path: Path, monkeypatch):
+    _package(tmp_path)
+    import purffle_shorts.audio as audio
+    import purffle_shorts.motion as motion
+    import purffle_shorts.series_production as production
+
+    def fake_motion(manifest, output):
+        Path(output).write_bytes(b"silent-video")
+        data = json.loads(Path(manifest).read_text(encoding="utf-8"))
+        assert (data["width"], data["height"]) == (1280, 720)
+        return Path(output)
+
+    def fake_audio(manifest, output):
+        Path(output).write_bytes(b"audio")
+        return Path(output)
+
+    def fake_mux(command, **kwargs):
+        Path(command[-1]).write_bytes(b"final-mp4")
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(motion, "render_motion_manifest", fake_motion)
+    monkeypatch.setattr(audio, "render_dialogue_audio", fake_audio)
+    monkeypatch.setattr(production.shutil, "which", lambda _: "ffmpeg")
+    monkeypatch.setattr(production.subprocess, "run", fake_mux)
+
+    result = produce_episode(tmp_path, tmp_path / "renders" / "episode-long.mp4", format="long")
+    assert result.read_bytes() == b"final-mp4"
+    assert not list(tmp_path.glob(".motion-render-*.json"))
+    assert not list(tmp_path.glob(".audio-render-*.json"))
+
+
+def test_produce_episode_requires_production_pack_files(tmp_path: Path):
+    with pytest.raises(SeriesProductionError, match="Faltan archivos"):
+        produce_episode(tmp_path, tmp_path / "episode.mp4")
