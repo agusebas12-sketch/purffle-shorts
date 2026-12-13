@@ -154,7 +154,7 @@ The renderer rejects asset paths that escape the production directory. It is con
 
 ## Character dialogue soundtrack (new)
 
-The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Voice IDs are explicit per character so the same character keeps the same voice across scenes and episodes. This stage requires network access to the free Edge TTS service when synthesizing speech; it does not use a paid API or upload anything. Music and effects must be files the creator is entitled to use.
+The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS or optional Chatterbox voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Stable character IDs map to persistent voice identities in the series-level registry. Edge TTS requires network access to its free service; Chatterbox runs locally and requires its optional model dependencies and a per-character reference recording. Neither backend uploads audio. Music and effects must be files the creator is entitled to use.
 
 Create an `audio-manifest.json` beside the episode assets:
 
