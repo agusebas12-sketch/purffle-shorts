@@ -183,3 +183,46 @@ def test_landscape_sprite_scale_uses_landscape_reference_canvas(tmp_path: Path):
     assert frame.getpixel((608, 296)) == (255, 0, 0)
     assert frame.getpixel((607, 296)) == (0, 0, 128)
 
+
+
+def test_compose_frame_reuses_decoded_assets_across_frames(tmp_path: Path, monkeypatch):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 320,
+        "height": 320,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.4, "y": 0.5},
+                    {"at": 1, "x": 0.6, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    original_open = Image.open
+    opened = []
+
+    def counting_open(path, *args, **kwargs):
+        opened.append(Path(path))
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("purffle_shorts.motion.Image.open", counting_open)
+    cache = {}
+    first = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.0, (320, 320), cache
+    )
+    second = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 1.0, (320, 320), cache
+    )
+
+    assert first.size == second.size == (320, 320)
+    assert first.getpixel((128, 160)) == (255, 0, 0)
+    assert second.getpixel((192, 160)) == (255, 0, 0)
+    assert len(opened) == 2
