@@ -105,6 +105,12 @@ def build_audio_manifest(
     if not scenes or not dialogue_count:
         raise SeriesProductionError("No hay diálogos. Añade diálogo al episodio antes de generar sus voces.")
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
+    # Optional local soundtrack assets pass through to audio.py, which validates
+    # their paths, timing and volumes before any rendering starts.
+    if "music" in plan:
+        manifest["music"] = plan["music"]
+    if "effects" in plan:
+        manifest["effects"] = plan["effects"]
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return output_path
