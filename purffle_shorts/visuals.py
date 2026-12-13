@@ -54,7 +54,7 @@ def _safe_output(root: Path, relative: str) -> Path:
     return target
 
 
-def _assets(data: dict) -> list[dict]:
+def _assets(data: dict, *, allow_empty: bool = False) -> list[dict]:
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise VisualGenerationError("Se requiere asset-manifest schema_version=1.")
     result = []
@@ -71,7 +71,7 @@ def _assets(data: dict) -> list[dict]:
             if not isinstance(prompt, str) or not prompt.strip() or not isinstance(path, str):
                 raise VisualGenerationError("Cada recurso necesita prompt y suggested_path.")
             result.append({"asset_id": str(item.get("asset_id", path)), "kind": str(item.get("kind", "")), "prompt": prompt, "path": path})
-    if not result:
+    if not result and not allow_empty:
         raise VisualGenerationError("No hay recursos pendientes en el manifiesto.")
     return result
 
@@ -232,7 +232,7 @@ def generate_cloudflare_visual_assets(
         manifest = json.loads(manifest_path_obj.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
-    assets = _assets(manifest)
+    assets = _assets(manifest, allow_empty=True)
     motion_path = root / "motion-manifest.json"
     if motion_path.is_file():
         try:
