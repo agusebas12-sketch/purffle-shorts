@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "description": "Ejemplo opcional Chatterbox. Guarda referencias propias o autorizadas en voice-references/ bajo la raíz de la serie.",
+  "characters": {
+    "mara": {
+      "engine": "chatterbox",
+      "voice_id": "mara-latam-v1",
+      "model": "multilingual-v3",
+      "locale": "es-MX",
+      "style": "doblaje anime latino: juvenil, cálida y energética",
+      "reference_audio": "voice-references/mara.wav",
+      "exaggeration": 0.68,
+      "cfg_weight": 0.45
+    },
+    "teo": {
+      "engine": "chatterbox",
+      "voice_id": "teo-latam-v1",
+      "model": "multilingual-v3",
+      "locale": "es-MX",
+      "style": "doblaje anime latino: juvenil, decidido y natural",
+      "reference_audio": "voice-references/teo.wav",
+      "exaggeration": 0.62,
+      "cfg_weight": 0.45
+    },
+    "ines": {
+      "engine": "chatterbox",
+      "voice_id": "ines-latam-v1",
+      "model": "multilingual-v3",
+      "locale": "es-MX",
+      "style": "dulce, sensible y expresiva",
+      "reference_audio": "voice-references/ines.wav",
+      "exaggeration": 0.58,
+      "cfg_weight": 0.45
+    },
+    "madre": {
+      "engine": "chatterbox",
+      "voice_id": "madre-latam-v1",
+      "model": "multilingual-v3",
+      "locale": "es-MX",
+      "style": "adulta, cálida y protectora",
+      "reference_audio": "voice-references/madre.wav",
+      "exaggeration": 0.48,
+      "cfg_weight": 0.45
+    }
+  }
+}
