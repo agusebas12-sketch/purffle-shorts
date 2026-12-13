@@ -289,3 +289,27 @@ def test_final_mp4_validation_accepts_vertical_video_with_synced_audio():
         "duration": 8.5, "width": 720, "height": 1280,
         "has_audio": True, "has_video": True,
     }, 8.5)
+
+def test_produce_episode_rejects_missing_facial_variant_before_audio(tmp_path: Path, monkeypatch):
+    _package(tmp_path)
+    import purffle_shorts.audio as audio
+
+    characters = tmp_path / "assets" / "characters"
+    characters.mkdir(parents=True)
+    sprite = characters / "lira.png"
+    Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(sprite)
+    motion_path = tmp_path / "motion-manifest.json"
+    motion = json.loads(motion_path.read_text(encoding="utf-8"))
+    motion["scenes"][0]["layers"] = [{
+        "sprite": "assets/characters/lira.png",
+        "variants": {"talk": "assets/characters/lira-talk.png"},
+    }]
+    motion_path.write_text(json.dumps(motion), encoding="utf-8")
+
+    def unexpected_audio(*args, **kwargs):
+        raise AssertionError("El doblaje no debe comenzar si falta una variante facial.")
+
+    monkeypatch.setattr(audio, "render_dialogue_audio", unexpected_audio)
+    with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes"):
+        produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4")
+

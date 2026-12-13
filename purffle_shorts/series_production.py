@@ -242,6 +242,13 @@ def produce_episode(
             sprite = layer.get("sprite")
             if isinstance(sprite, str) and sprite.strip():
                 references.append(sprite)
+            variants = layer.get("variants", {})
+            if not isinstance(variants, dict):
+                raise SeriesProductionError(f"Variantes no válidas en escena {index}.")
+            for state, relative in variants.items():
+                if not isinstance(state, str) or not state.strip() or not isinstance(relative, str) or not relative.strip():
+                    raise SeriesProductionError(f"Variante facial no válida en escena {index}.")
+                references.append(relative)
     missing_art: list[str] = []
     for relative in dict.fromkeys(references):
         asset_path = (root / relative).resolve()
