@@ -44,8 +44,8 @@ def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_p
                                   tmp_path / "audio-manifest.json")
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["characters"] == {
-        "lira": "es-ES-ElviraNeural",
-        "noah": "es-ES-AlvaroNeural",
+        "lira": "es-MX-DaliaNeural",
+        "noah": "es-MX-JorgeNeural",
     }
     assert data["scenes"] == [{
         "duration": 8.0,
@@ -167,6 +167,26 @@ def test_dialogue_scheduler_rejects_speech_that_exceeds_scene_duration():
     with pytest.raises(AudioProductionError, match="superan la duración"):
         _schedule_scene_offsets(5.0, [3.0, 3.0])
 
+
+
+
+
+def test_build_audio_manifest_defaults_to_mexican_spanish_when_voice_is_unassigned(tmp_path: Path):
+    _package(tmp_path)
+    plan_path = tmp_path / "audio-plan.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    for row in plan["voices"]:
+        row.pop("voice", None)
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+
+    output = build_audio_manifest(
+        plan_path, tmp_path / "motion-manifest.json", tmp_path / "audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+    assert manifest["characters"] == {
+        "lira": "es-MX-DaliaNeural",
+        "noah": "es-MX-JorgeNeural",
+    }
 
 
 def test_build_audio_manifest_uses_series_wide_chatterbox_cast(tmp_path: Path):

@@ -33,8 +33,8 @@ def build_audio_manifest(
     motion_manifest_path: str | Path,
     output_path: str | Path,
     *,
-    default_voice: str = "es-ES-ElviraNeural",
-    alternate_voice: str = "es-ES-AlvaroNeural",
+    default_voice: str = "es-MX-DaliaNeural",
+    alternate_voice: str = "es-MX-JorgeNeural",
 ) -> Path:
     """Convert the production-pack audio plan into the executable audio schema."""
     audio_plan_path = Path(audio_plan_path).expanduser().resolve()
