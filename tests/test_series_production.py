@@ -200,3 +200,32 @@ def test_produce_episode_fails_early_when_scene_artwork_is_missing(tmp_path: Pat
     (tmp_path / "assets" / "scenes" / "scene.png").unlink()
     with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes.*--workflow"):
         produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4")
+
+
+def test_build_audio_manifest_rejects_audio_cues_for_missing_motion_scenes(tmp_path: Path):
+    _package(tmp_path)
+    plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
+    plan["scene_cues"].append({
+        "scene_number": 2,
+        "dialogue": [{"character_id": "lira", "text": "¿Dónde estás?"}],
+    })
+    (tmp_path / "audio-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(SeriesProductionError, match="no existen en motion-manifest"):
+        build_audio_manifest(
+            tmp_path / "audio-plan.json",
+            tmp_path / "motion-manifest.json",
+            tmp_path / "audio-manifest.json",
+        )
+
+
+def test_build_audio_manifest_rejects_boolean_scene_numbers(tmp_path: Path):
+    _package(tmp_path)
+    plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
+    plan["scene_cues"][0]["scene_number"] = True
+    (tmp_path / "audio-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(SeriesProductionError, match="Referencia de escena no válida"):
+        build_audio_manifest(
+            tmp_path / "audio-plan.json",
+            tmp_path / "motion-manifest.json",
+            tmp_path / "audio-manifest.json",
+        )

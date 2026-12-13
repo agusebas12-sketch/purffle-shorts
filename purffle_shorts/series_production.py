@@ -74,7 +74,12 @@ def build_audio_manifest(
 
     cues_by_number: dict[int, dict[str, Any]] = {}
     for cue in scene_rows:
-        if not isinstance(cue, dict) or not isinstance(cue.get("scene_number"), int):
+        if (
+            not isinstance(cue, dict)
+            or isinstance(cue.get("scene_number"), bool)
+            or not isinstance(cue.get("scene_number"), int)
+            or cue["scene_number"] < 1
+        ):
             raise SeriesProductionError("Referencia de escena no válida en el plan de audio.")
         number = cue["scene_number"]
         if number in cues_by_number:
@@ -85,7 +90,12 @@ def build_audio_manifest(
     seen_numbers = set()
     dialogue_count = 0
     for scene in motion_scenes:
-        if not isinstance(scene, dict) or not isinstance(scene.get("scene_number"), int):
+        if (
+            not isinstance(scene, dict)
+            or isinstance(scene.get("scene_number"), bool)
+            or not isinstance(scene.get("scene_number"), int)
+            or scene["scene_number"] < 1
+        ):
             raise SeriesProductionError("Cada escena del manifiesto de movimiento necesita scene_number.")
         number = scene["scene_number"]
         if number in seen_numbers:
@@ -110,6 +120,13 @@ def build_audio_manifest(
             clean_dialogue.append({"character_id": character_id, "text": text.strip()})
             dialogue_count += 1
         scenes.append({"duration": float(duration), "dialogue": clean_dialogue})
+
+    orphaned_cues = sorted(set(cues_by_number) - seen_numbers)
+    if orphaned_cues:
+        numbers = ", ".join(str(number) for number in orphaned_cues)
+        raise SeriesProductionError(
+            f"El plan de audio contiene escenas que no existen en motion-manifest.json: {numbers}."
+        )
 
     if not scenes or not dialogue_count:
         raise SeriesProductionError("No hay diálogos. Añade diálogo al episodio antes de generar sus voces.")
