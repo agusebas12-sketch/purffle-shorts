@@ -143,12 +143,13 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     assert result.read_bytes() == b"final-mp4"
     assert rendered_motion["scene"]["duration"] == 8.5
     assert rendered_motion["scene"]["animation_duration"] == 8.0
-    assert rendered_motion["scene"]["layers"][0]["state_keyframes"] == [
-        {"at": 0.0, "state": "neutral"},
-        {"at": pytest.approx(1.0 / 8.5), "state": "talk"},
-        {"at": pytest.approx(3.0 / 8.5), "state": "neutral"},
-        {"at": 1.0, "state": "neutral"},
+    facial_states = rendered_motion["scene"]["layers"][0]["state_keyframes"]
+    assert [row["state"] for row in facial_states] == [
+        "neutral", "talk", "neutral",
     ]
+    assert [row["at"] for row in facial_states] == pytest.approx([
+        0.0, 1.0 / 8.5, 3.0 / 8.5,
+    ])
     assert rendered_audio["characters"] == {
         "lira": "es-MX-DaliaNeural",
         "noah": "es-MX-JorgeNeural",
