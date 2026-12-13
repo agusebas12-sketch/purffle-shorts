@@ -191,7 +191,7 @@ def _cloudflare_sprite_prompt(prompt: str, kind: str) -> str:
             "outside the character. Do not use magenta in the character design."
         )
     if kind == "scene_keyframe":
-        prompt = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", prompt)
+        prompt = re.sub(r"\s+Characters:\s*[^.]*?\s+Location:\s*", " Location: ", prompt)
         return prompt.rstrip() + " Empty environment background plate only; no people, no characters, no figures. Vertical portrait 9:16 composition for a mobile anime short."
     return prompt.rstrip() + " Vertical portrait 9:16 composition for a mobile anime short."
 
