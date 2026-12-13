@@ -144,7 +144,13 @@ def _pose(frames: list[dict], progress: float) -> dict:
 
 def compose_frame(background_path: Path, layers: list[dict], progress: float, size: tuple[int, int]) -> Image.Image:
     width, height = size
-    scale_factor = min(width / 720, height / 1280)
+    # Sprite assets are authored against an orientation-matched 720x1280
+    # portrait or 1280x720 landscape canvas. Using portrait dimensions for
+    # landscape output incorrectly shrinks every character to 56.25% at 16:9.
+    if width >= height:
+        scale_factor = min(width / 1280, height / 720)
+    else:
+        scale_factor = min(width / 720, height / 1280)
     canvas = Image.open(background_path).convert("RGB").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
     for layer in layers:
         sprite_path = layer["sprite"]
