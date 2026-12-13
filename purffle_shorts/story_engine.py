@@ -38,22 +38,6 @@ SHORT_BEATS = (
     ("hook", "Gancho final", 0.04, "Cerrar con una pregunta, amenaza o revelación que impulse el siguiente episodio."),
 )
 
-LONG_BEATS = (
-    ("opening_image", "Imagen inicial", 0.04, "Establecer tono, mundo y una promesa visual."),
-    ("setup", "Planteamiento", 0.10, "Presentar protagonista, deseo, relaciones y normalidad."),
-    ("inciting", "Incidente detonante", 0.08, "Romper el equilibrio con un hecho irreversible."),
-    ("debate", "Duda y preparación", 0.08, "Mostrar riesgos, objeciones y la decisión de entrar en conflicto."),
-    ("first_turn", "Primer punto de giro", 0.12, "Cruzar un umbral que haga imposible volver al estado inicial."),
-    ("pressure", "Presión creciente", 0.14, "Encadenar obstáculos y decisiones con consecuencias."),
-    ("midpoint", "Punto medio", 0.12, "Revelar una verdad o victoria aparente que cambie el objetivo."),
-    ("fallout", "Consecuencias", 0.10, "Hacer que el giro afecte relaciones, recursos y estrategia."),
-    ("crisis", "Crisis", 0.10, "Forzar una elección difícil; evitar soluciones gratuitas."),
-    ("climax", "Clímax", 0.08, "Resolver la pregunta dramática principal del capítulo."),
-    ("resolution", "Resolución", 0.02, "Mostrar el nuevo equilibrio y sus costes."),
-    ("serial_hook", "Gancho serial", 0.02, "Abrir una nueva pregunta coherente con el arco de temporada."),
-)
-
-
 def build_episode_blueprint(
     project: SeriesProject,
     episode: Episode,
@@ -64,17 +48,17 @@ def build_episode_blueprint(
     project.validate()
     if episode not in project.episodes:
         raise SeriesValidationError("El episodio debe pertenecer al proyecto.")
-    if format not in {"short", "long"}:
-        raise SeriesValidationError("El formato debe ser short o long.")
+    if format != "short":
+        raise SeriesValidationError("Purffle solo produce capítulos cortos verticales (9:16).")
     if format not in project.formats:
         raise SeriesValidationError(f"El formato {format} no está habilitado para esta serie.")
 
-    total = target_seconds or (45 if format == "short" else 600)
-    lower, upper = ((30, 60) if format == "short" else (300, 900))
+    total = target_seconds or 45
+    lower, upper = 30, 60
     if not lower <= total <= upper:
-        raise SeriesValidationError(f"Duración fuera de rango para {format}: {lower}-{upper} segundos.")
+        raise SeriesValidationError(f"Duración fuera de rango para short: {lower}-{upper} segundos.")
 
-    beats = SHORT_BEATS if format == "short" else LONG_BEATS
+    beats = SHORT_BEATS
     directions = [GENRE_DIRECTIONS[g] for g in project.genre]
     focus = " / ".join(dict.fromkeys(item[0] for item in directions))
     pressure = " / ".join(dict.fromkeys(item[1] for item in directions))
@@ -121,7 +105,7 @@ def build_episode_blueprint(
         "episode_title": episode.title,
         "format": format,
         "target_seconds": total,
-        "target_aspect_ratio": "9:16" if format == "short" else "16:9",
+        "target_aspect_ratio": "9:16",
         "genre_mix": project.genre,
         "visual_style": project.visual_style,
         "premise": project.premise,
