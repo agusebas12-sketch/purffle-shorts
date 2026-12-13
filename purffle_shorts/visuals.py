@@ -103,6 +103,20 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                     for layer in scene.get("layers", []):
                         if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
                             required_paths.add(layer["sprite"])
+            pending_paths = {asset["path"] for asset in assets}
+            # Validate every motion reference before quota reservation or network calls.
+            # A path marked generated but missing on disk must not silently skip generation.
+            missing_paths = []
+            for relative in required_paths:
+                output = _safe_output(root, relative)
+                if not output.is_file() and relative not in pending_paths:
+                    missing_paths.append(relative)
+            if missing_paths:
+                sample = ", ".join(sorted(missing_paths)[:5])
+                raise VisualGenerationError(
+                    "El motion-manifest referencia recursos ausentes del asset-manifest "
+                    "o marcados como generados pero inexistentes: " + sample
+                )
             assets = [asset for asset in assets if asset["path"] in required_paths]
         except (OSError, json.JSONDecodeError, AttributeError) as exc:
             raise VisualGenerationError(f"No se pudo leer motion-manifest.json: {exc}") from exc
@@ -293,6 +307,26 @@ def generate_cloudflare_visual_assets(
                     for layer in scene.get("layers", []):
                         if isinstance(layer, dict) and isinstance(layer.get("sprite"), str):
                             required_paths.add(layer["sprite"])
+            declared = {
+                item.get("suggested_path"): item
+                for group in ("characters", "scenes")
+                for item in manifest.get(group, [])
+                if isinstance(item, dict) and isinstance(item.get("suggested_path"), str)
+            }
+            missing_paths = []
+            for relative in required_paths:
+                output = _safe_output(root, relative)
+                item = declared.get(relative)
+                if item is None or (
+                    item.get("status") == "generated" and not output.is_file()
+                ):
+                    missing_paths.append(relative)
+            if missing_paths:
+                sample = ", ".join(sorted(missing_paths)[:5])
+                raise VisualGenerationError(
+                    "El motion-manifest referencia recursos ausentes del asset-manifest "
+                    "o marcados como generados pero inexistentes: " + sample
+                )
             assets = [asset for asset in assets if asset["path"] in required_paths]
         except (OSError, json.JSONDecodeError, AttributeError) as exc:
             raise VisualGenerationError(f"No se pudo leer motion-manifest.json para elegir recursos: {exc}") from exc

@@ -228,6 +228,82 @@ def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(
     assert not (manifest_path.parent / "assets").exists()
 
 
+def test_cloudflare_preflight_rejects_motion_assets_missing_from_manifest_before_quota(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [],
+        "scenes": [],
+    }), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/missing-background.png",
+            "layers": [],
+        }],
+    }), encoding="utf-8")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare con recursos sin declarar.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="recursos ausentes"):
+        generate_cloudflare_visual_assets(
+            manifest_path, account_id="account", api_token="token", session=session
+        )
+
+    assert session.called is False
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
+def test_cloudflare_preflight_rejects_generated_but_missing_motion_asset(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [],
+        "scenes": [{
+            "asset_id": "scene",
+            "kind": "scene_keyframe",
+            "status": "generated",
+            "prompt": "workshop",
+            "suggested_path": "assets/workshop.png",
+        }],
+    }), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/workshop.png",
+            "layers": [],
+        }],
+    }), encoding="utf-8")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare con un asset fantasma.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="recursos ausentes"):
+        generate_cloudflare_visual_assets(
+            manifest_path, account_id="account", api_token="token", session=session
+        )
+
+    assert session.called is False
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
 def test_cloudflare_invalid_output_path_does_not_reserve_quota_or_call_api(tmp_path: Path, monkeypatch):
     from purffle_shorts.visuals import generate_cloudflare_visual_assets
 
