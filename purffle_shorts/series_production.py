@@ -1,0 +1,188 @@
+"""End-to-end, local-first production for original animated series episodes.
+
+This module connects approved artwork manifests, 2D character-layer animation,
+character dialogue voices and FFmpeg muxing. It never uploads or publishes.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+class SeriesProductionError(ValueError):
+    """Invalid or incomplete episode production package."""
+
+
+def _read_json(path: Path, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SeriesProductionError(f"No se pudo leer {label}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise SeriesProductionError(f"{label} debe contener un objeto JSON.")
+    return value
+
+
+def build_audio_manifest(
+    audio_plan_path: str | Path,
+    motion_manifest_path: str | Path,
+    output_path: str | Path,
+    *,
+    default_voice: str = "es-ES-ElviraNeural",
+    alternate_voice: str = "es-ES-AlvaroNeural",
+) -> Path:
+    """Convert the production-pack audio plan into the executable audio schema."""
+    audio_plan_path = Path(audio_plan_path).expanduser().resolve()
+    motion_manifest_path = Path(motion_manifest_path).expanduser().resolve()
+    output_path = Path(output_path).expanduser().resolve()
+    plan = _read_json(audio_plan_path, "audio-plan.json")
+    motion = _read_json(motion_manifest_path, "motion-manifest.json")
+    voice_rows = plan.get("voices")
+    scene_rows = plan.get("scene_cues")
+    motion_scenes = motion.get("scenes")
+    if not isinstance(voice_rows, list) or not voice_rows:
+        raise SeriesProductionError("audio-plan.json no contiene personajes para asignar voces.")
+    if not isinstance(scene_rows, list) or not isinstance(motion_scenes, list) or not motion_scenes:
+        raise SeriesProductionError("Faltan escenas en el plan de audio o en el manifiesto de movimiento.")
+    if not default_voice.strip() or not alternate_voice.strip():
+        raise SeriesProductionError("Los nombres de las voces no pueden estar vacíos.")
+
+    characters: dict[str, str] = {}
+    for index, row in enumerate(voice_rows):
+        if not isinstance(row, dict):
+            raise SeriesProductionError("Entrada de voz de personaje no válida.")
+        character_id = row.get("character_id")
+        if not isinstance(character_id, str) or not character_id.strip() or character_id in characters:
+            raise SeriesProductionError("ID de personaje ausente o duplicado en el plan de audio.")
+        # An explicit voice assignment wins; otherwise alternate the two free Spanish voices.
+        assigned = row.get("voice")
+        characters[character_id] = assigned.strip() if isinstance(assigned, str) and assigned.strip() else (
+            default_voice if index % 2 == 0 else alternate_voice
+        )
+
+    cues_by_number: dict[int, dict[str, Any]] = {}
+    for cue in scene_rows:
+        if not isinstance(cue, dict) or not isinstance(cue.get("scene_number"), int):
+            raise SeriesProductionError("Referencia de escena no válida en el plan de audio.")
+        number = cue["scene_number"]
+        if number in cues_by_number:
+            raise SeriesProductionError(f"Escena de audio duplicada: {number}.")
+        cues_by_number[number] = cue
+
+    scenes = []
+    seen_numbers = set()
+    dialogue_count = 0
+    for scene in motion_scenes:
+        if not isinstance(scene, dict) or not isinstance(scene.get("scene_number"), int):
+            raise SeriesProductionError("Cada escena del manifiesto de movimiento necesita scene_number.")
+        number = scene["scene_number"]
+        if number in seen_numbers:
+            raise SeriesProductionError(f"Escena de movimiento duplicada: {number}.")
+        seen_numbers.add(number)
+        duration = scene.get("duration")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration <= 0:
+            raise SeriesProductionError(f"Duración no válida en escena {number}.")
+        cue = cues_by_number.get(number, {})
+        dialogue = cue.get("dialogue", [])
+        if not isinstance(dialogue, list):
+            raise SeriesProductionError(f"Diálogo no válido en escena {number}.")
+        clean_dialogue = []
+        for line in dialogue:
+            if not isinstance(line, dict):
+                raise SeriesProductionError(f"Línea de diálogo no válida en escena {number}.")
+            character_id, text = line.get("character_id"), line.get("text")
+            if character_id not in characters:
+                raise SeriesProductionError(f"Personaje sin voz asignada: {character_id}.")
+            if not isinstance(text, str) or not text.strip():
+                raise SeriesProductionError(f"Texto vacío en el diálogo de la escena {number}.")
+            clean_dialogue.append({"character_id": character_id, "text": text.strip()})
+            dialogue_count += 1
+        scenes.append({"duration": float(duration), "dialogue": clean_dialogue})
+
+    if not scenes or not dialogue_count:
+        raise SeriesProductionError("No hay diálogos. Añade diálogo al episodio antes de generar sus voces.")
+    manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return output_path
+
+
+def produce_episode(
+    production_dir: str | Path,
+    output_path: str | Path,
+    *,
+    format: str = "short",
+    workflow: str | None = None,
+    server: str = "http://127.0.0.1:8188",
+    positive_node: str = "6",
+    negative_node: str = "7",
+    timeout: int = 900,
+    allow_remote: bool = False,
+    default_voice: str = "es-ES-ElviraNeural",
+    alternate_voice: str = "es-ES-AlvaroNeural",
+) -> Path:
+    """Generate (optionally), animate, voice and mux one episode without publishing."""
+    if format not in {"short", "long"}:
+        raise SeriesProductionError("El formato debe ser short o long.")
+    root = Path(production_dir).expanduser().resolve()
+    output_path = Path(output_path).expanduser().resolve()
+    required = {
+        "assets": root / "asset-manifest.json",
+        "motion": root / "motion-manifest.json",
+        "audio": root / "audio-plan.json",
+    }
+    missing = [str(path) for path in required.values() if not path.is_file()]
+    if missing:
+        raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
+
+    if workflow:
+        from .visuals import generate_visual_assets
+        generated = generate_visual_assets(
+            required["assets"], workflow, server=server, positive_node=positive_node,
+            negative_node=negative_node, timeout=timeout, allow_remote=allow_remote,
+        )
+        if not generated:
+            raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
+
+    motion_data = _read_json(required["motion"], "motion-manifest.json")
+    if format == "short":
+        motion_data["width"], motion_data["height"] = 720, 1280
+    else:
+        motion_data["width"], motion_data["height"] = 1280, 720
+    motion_data.setdefault("fps", 24)
+    render_manifest = root / f".motion-render-{format}.json"
+    render_manifest.write_text(json.dumps(motion_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    audio_manifest = build_audio_manifest(
+        required["audio"], required["motion"], root / f".audio-render-{format}.json",
+        default_voice=default_voice, alternate_voice=alternate_voice,
+    )
+    from .audio import render_dialogue_audio
+    from .motion import render_motion_manifest
+
+    work = root / "renders"
+    work.mkdir(parents=True, exist_ok=True)
+    silent_video = work / f".{output_path.stem}-{format}-silent.mp4"
+    soundtrack = work / f".{output_path.stem}-{format}-audio.mp3"
+    try:
+        render_motion_manifest(render_manifest, silent_video)
+        render_dialogue_audio(audio_manifest, soundtrack)
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise SeriesProductionError("FFmpeg no está instalado; no se puede combinar vídeo y audio.")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(
+            [ffmpeg, "-y", "-loglevel", "error", "-i", str(silent_video), "-i", str(soundtrack),
+             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+             "-shortest", "-movflags", "+faststart", str(output_path)],
+            capture_output=True, text=True, check=False,
+        )
+        if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
+            raise SeriesProductionError("FFmpeg no pudo combinar el episodio: " + result.stderr[-1200:])
+    finally:
+        for temporary in (silent_video, soundtrack, render_manifest, audio_manifest):
+            temporary.unlink(missing_ok=True)
+    return output_path
