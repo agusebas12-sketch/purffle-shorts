@@ -1186,8 +1186,8 @@ def build_parser() -> argparse.ArgumentParser:
     prod.add_argument("--negative-node", default="7")
     prod.add_argument("--timeout", type=int, default=900)
     prod.add_argument("--allow-remote", action="store_true", help="explicitly allow a remote ComfyUI server")
-    prod.add_argument("--voice", default="es-ES-ElviraNeural", help="default free Spanish voice")
-    prod.add_argument("--alternate-voice", default="es-ES-AlvaroNeural", help="alternating free Spanish voice")
+    prod.add_argument("--voice", default="es-MX-DaliaNeural", help="default free Mexican Spanish voice")
+    prod.add_argument("--alternate-voice", default="es-MX-JorgeNeural", help="alternating free Spanish voice")
     prod.add_argument("--upload", action="store_true",
                       help="register the completed episode and publish it through the configured destinations")
     prod.add_argument("--env-file")
