@@ -155,6 +155,9 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
     guide = style_guide(project)
     continuity = continuity_report(project, episode)
     quality = quality_report(project, episode)
+    if not quality.passed:
+        blockers = [item.message for item in quality.blockers]
+        raise ValueError("No se puede preparar la producción: " + " ".join(blockers))
     assets = []
     for scene in episode.scenes:
         assets.append({
