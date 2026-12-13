@@ -147,6 +147,7 @@ def produce_episode(
     *,
     format: str = "short",
     workflow: str | None = None,
+    cloudflare: bool = False,
     server: str = "http://127.0.0.1:8188",
     positive_node: str = "6",
     negative_node: str = "7",
@@ -169,7 +170,10 @@ def produce_episode(
     if missing:
         raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
 
-    if workflow:
+    if cloudflare:
+        from .visuals import generate_cloudflare_visual_assets
+        generated = generate_cloudflare_visual_assets(required["assets"])
+    elif workflow:
         from .visuals import generate_visual_assets
         generated = generate_visual_assets(
             required["assets"], workflow, server=server, positive_node=positive_node,

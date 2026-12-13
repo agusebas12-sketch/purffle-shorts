@@ -379,18 +379,25 @@ def cmd_series_audio(args, settings: Settings) -> int:
     return 0
 
 def cmd_series_visuals(args, settings: Settings) -> int:
-    """Generate pending production artwork with a local ComfyUI server; never publishes."""
-    from .visuals import generate_visual_assets
-
-    generated = generate_visual_assets(
-        args.manifest, args.workflow, server=args.server, positive_node=args.positive_node,
-        negative_node=args.negative_node, negative_prompt=args.negative_prompt,
-        timeout=args.timeout, allow_remote=args.allow_remote,
-    )
+    """Generate pending production artwork without publishing."""
+    if args.provider == "cloudflare" or (args.provider is None and not args.workflow):
+        from .visuals import generate_cloudflare_visual_assets
+        generated = generate_cloudflare_visual_assets(args.manifest)
+        provider_name = "Cloudflare Workers AI (FLUX.1 Schnell)"
+    else:
+        from .visuals import generate_visual_assets
+        if not args.workflow:
+            raise ValueError("ComfyUI necesita --workflow; usa --provider cloudflare para generación remota.")
+        generated = generate_visual_assets(
+            args.manifest, args.workflow, server=args.server, positive_node=args.positive_node,
+            negative_node=args.negative_node, negative_prompt=args.negative_prompt,
+            timeout=args.timeout, allow_remote=args.allow_remote,
+        )
+        provider_name = "ComfyUI local"
     print(f"✔ Recursos visuales generados: {len(generated)}")
     for path in generated:
         print(f"  {path}")
-    print("Generación mediante ComfyUI; no se ha publicado ni subido ningún contenido.")
+    print(f"Proveedor: {provider_name}. No se ha publicado ni subido ningún contenido.")
     return 0
 
 
@@ -406,7 +413,7 @@ def cmd_series_produce(args, settings: Settings) -> int:
         production_dir / "renders" / f"episode-{args.format}.mp4"
     )
     result = produce_episode(
-        production_dir, output, format=args.format, workflow=args.workflow, server=args.server,
+        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
         allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
     )
@@ -515,7 +522,7 @@ def cmd_series_produce_season(args, settings: Settings) -> int:
         print(f"\n===== PRODUCCIÓN E{number:03d} — {episode.title} =====")
         produce_args = argparse.Namespace(
             production_dir=str(production_dir), output=None, format="short",
-            workflow=args.workflow, server=args.server, positive_node=args.positive_node,
+            workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server, positive_node=args.positive_node,
             negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
             voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
         )
@@ -1146,9 +1153,10 @@ def build_parser() -> argparse.ArgumentParser:
     aud.add_argument("--env-file")
     aud.set_defaults(func=cmd_series_audio)
 
-    vis = series_sub.add_parser("visuals", help="generate pending artwork using a local ComfyUI server")
+    vis = series_sub.add_parser("visuals", help="generate pending artwork with Cloudflare free tier or local ComfyUI")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
-    vis.add_argument("--workflow", required=True, help="ComfyUI workflow exported in API format")
+    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="default: cloudflare without --workflow, otherwise comfyui")
+    vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
     vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
     vis.add_argument("--negative-node", default="7", help="workflow node ID for negative prompt")
@@ -1163,6 +1171,7 @@ def build_parser() -> argparse.ArgumentParser:
     prod.add_argument("--format", choices=["short"], default="short")
     prod.add_argument("--output", help="final MP4 path")
     prod.add_argument("--workflow", help="optional local ComfyUI API workflow JSON; omit to use existing artwork")
+    prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
     prod.add_argument("--server", default="http://127.0.0.1:8188")
     prod.add_argument("--positive-node", default="6")
     prod.add_argument("--negative-node", default="7")
@@ -1182,6 +1191,7 @@ def build_parser() -> argparse.ArgumentParser:
     season_prod.add_argument("--season", type=int, required=True)
     season_prod.add_argument("--model", default="llama3.1", help="local Ollama model for missing screenplays")
     season_prod.add_argument("--workflow", help="optional ComfyUI API workflow for missing artwork")
+    season_prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
     season_prod.add_argument("--server", default="http://127.0.0.1:8188")
     season_prod.add_argument("--positive-node", default="6")
     season_prod.add_argument("--negative-node", default="7")

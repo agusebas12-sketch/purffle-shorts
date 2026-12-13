@@ -94,3 +94,100 @@ def test_generate_assets_uses_comfyui_api_and_saves_png(tmp_path: Path):
         generate_visual_assets(
             tmp_path / "assets.json", tmp_path / "workflow.json", session=session, sleep=lambda _: None
         )
+
+
+def test_cloudflare_generation_saves_png_and_keys_sprite_background(tmp_path: Path, monkeypatch):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest = {
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "mara-sprite", "kind": "transparent_character_sprite",
+            "prompt": "anime character on isolated background", "suggested_path": "assets/mara.png",
+        }],
+        "scenes": [{
+            "asset_id": "scene-1", "kind": "scene_keyframe",
+            "prompt": "anime workshop", "suggested_path": "assets/scene.png",
+        }],
+    }
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    class Response:
+        headers = {"content-type": "application/json"}
+
+        def __init__(self, image):
+            self.payload = {"result": {"image": base64.b64encode(image).decode("ascii")}}
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class Session:
+        def __init__(self):
+            self.prompts = []
+
+        def post(self, url, headers, json, timeout):
+            self.prompts.append(json["prompt"])
+            canvas = Image.new("RGB", (16, 16), (255, 0, 255))
+            for x in range(5, 11):
+                for y in range(4, 13):
+                    canvas.putpixel((x, y), (20, 40, 90))
+            buffer = io.BytesIO()
+            canvas.save(buffer, format="PNG")
+            return Response(buffer.getvalue())
+
+    session = Session()
+    result = generate_cloudflare_visual_assets(
+        manifest_path, account_id="account", api_token="secret", session=session
+    )
+    assert [path.name for path in result] == ["mara.png", "scene.png"]
+    with Image.open(result[0]) as sprite:
+        assert sprite.mode == "RGBA"
+        assert sprite.getpixel((0, 0))[3] == 0
+        assert sprite.getpixel((8, 8))[3] == 255
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    with Image.open(result[1]) as background:
+        assert background.size == (720, 1280)
+    assert saved["characters"][0]["status"] == "generated"
+    assert saved["scenes"][0]["provenance"] == "generated_with_cloudflare_workers_ai"
+    assert "pure magenta chroma-key background" in session.prompts[0]
+    assert "no people, no characters" in session.prompts[1]
+    assert "Characters:" not in session.prompts[1]
+    assert json.loads((tmp_path / "home/.purffle/cloudflare-ai-usage.json").read_text())["generated"] == 2
+
+
+def test_cloudflare_generation_requires_credentials(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    manifest = tmp_path / "asset-manifest.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "characters": [], "scenes": [
+        {"asset_id": "scene", "prompt": "scene", "suggested_path": "scene.png"}
+    ]}), encoding="utf-8")
+    with pytest.raises(VisualGenerationError, match="CLOUDFLARE_ACCOUNT_ID"):
+        generate_cloudflare_visual_assets(manifest)
+
+
+def test_cloudflare_generation_is_idempotent_when_no_artwork_is_pending(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest = tmp_path / "asset-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [{"asset_id": "hero", "kind": "transparent_character_sprite",
+                        "status": "generated", "prompt": "hero", "suggested_path": "hero.png"}],
+        "scenes": [],
+    }), encoding="utf-8")
+    assert generate_cloudflare_visual_assets(manifest, account_id="account", api_token="token") == []
