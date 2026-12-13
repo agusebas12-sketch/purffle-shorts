@@ -52,6 +52,17 @@ def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_p
     }]
 
 
+def test_build_audio_manifest_preserves_character_prosody(tmp_path: Path):
+    _package(tmp_path)
+    plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
+    plan["voices"][0]["prosody"] = {"rate": "-4%", "pitch": "+1Hz", "volume": "+0%"}
+    (tmp_path / "audio-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    output = build_audio_manifest(tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+                                  tmp_path / "audio-manifest.json")
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["voice_profiles"]["lira"] == {"rate": "-4%", "pitch": "+1Hz", "volume": "+0%"}
+
+
 def test_build_audio_manifest_rejects_unknown_speaker(tmp_path: Path):
     _package(tmp_path)
     plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
