@@ -413,7 +413,7 @@ def cmd_series_produce(args, settings: Settings) -> int:
         production_dir / "renders" / f"episode-{args.format}.mp4"
     )
     result = produce_episode(
-        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=args.cloudflare, server=args.server,
+        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
         allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
     )
