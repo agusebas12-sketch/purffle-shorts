@@ -194,9 +194,12 @@ def compose_frame(
         pose = _pose(layer["keyframes"], progress)
         target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
         target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
+        # Normalize floating-point interpolation noise so an unchanged pose
+        # maps to the same cache entry on every frame.
+        rotation = round(float(pose["rotation"]), 6)
         transform_key = (
             "sprite-transform", sprite_path.resolve(), target_width,
-            target_height, pose["rotation"],
+            target_height, rotation,
         )
         if transform_key not in cache:
             # Scale/rotation often stay constant for many frames. Reuse the
@@ -204,9 +207,9 @@ def compose_frame(
             transformed = sprite.resize(
                 (target_width, target_height), Image.Resampling.LANCZOS
             )
-            if pose["rotation"]:
+            if rotation:
                 transformed = transformed.rotate(
-                    pose["rotation"], resample=Image.Resampling.BICUBIC, expand=True
+                    rotation, resample=Image.Resampling.BICUBIC, expand=True
                 )
             # Bound memory when a continuously changing scale creates new
             # transform keys throughout a long render.
