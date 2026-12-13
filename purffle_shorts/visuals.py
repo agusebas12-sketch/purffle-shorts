@@ -165,7 +165,7 @@ def generate_visual_assets(
             manifest_path_obj = Path(manifest_path).expanduser().resolve()
             temporary_manifest = manifest_path_obj.with_name(manifest_path_obj.name + ".tmp")
             temporary_manifest.write_text(
-                json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
             temporary_manifest.replace(manifest_path_obj)
         except requests.RequestException as exc:
