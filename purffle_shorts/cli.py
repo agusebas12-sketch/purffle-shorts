@@ -524,6 +524,13 @@ def cmd_series_produce_season(args, settings: Settings) -> int:
             print(f"Temporada detenida en el episodio {number}; los episodios anteriores se conservan.")
             return status
 
+        project = load_project(project_path)
+        completed = next(item for item in project.episodes if item.number == number)
+        completed.status = "rendered"
+        completed.short_video = str(production_dir / "renders" / "episode-short.mp4")
+        from .series import save_project
+        save_project(project, root)
+
     print(f"\n✔ Temporada {args.season} procesada: {len(season.episode_numbers)} episodio(s).")
     if args.upload:
         print("La publicación se solicitó explícitamente y se procesó mediante el publicador configurado.")
