@@ -31,7 +31,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-
 <label>Título</label><input id="title" placeholder="Ej. Los herederos del vacío">
 <label>Premisa / idea central</label><textarea id="premise" placeholder="¿De qué trata la historia?"></textarea>
 <div class="row"><div><label>Géneros (separados por coma)</label><input id="genres" value="drama,fantasy,mystery"></div><div><label>Estilo visual</label><select id="style"><option>anime</option><option>2d</option><option>3d</option><option>manhwa</option><option>comic</option><option>cinematic</option><option>storybook</option><option>mixed</option></select></div></div>
-<div class="row"><div><label>Formatos</label><select id="formats"><option value="short,long">Episodios cortos + capítulos largos</option><option value="short">Solo episodios cortos</option><option value="long">Solo capítulos largos</option></select></div><div><label>Idioma</label><input id="language" value="es"></div></div>
+<div class="row"><div><label>Formato</label><input id="formats" value="short · vertical 9:16" readonly></div><div><label>Idioma</label><input id="language" value="es"></div></div>
 <label>Universo, época y reglas</label><textarea id="world" placeholder="Lugar, época, reglas del mundo, límites de poderes..."></textarea>
 <label>Restricciones de canon</label><textarea id="canon" placeholder="Hechos que nunca deben cambiar..."></textarea>
 <div class="actions"><button class="primary" id="save">Guardar en este dispositivo</button><button id="export">Exportar biblia JSON</button><button id="import">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
@@ -50,7 +50,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-
 <button class="primary" id="addEpisode">Crear episodio</button><div id="episodes"></div></section>
 <section><h2>04 · Escaleta narrativa</h2>
 <p class="muted">Genera una estructura de historia por género, con tiempos orientativos. Funciona sin API ni coste; es una escaleta editable, no un guion dialogado.</p>
-<div class="row"><div><label>Formato</label><select id="outlineFormat"><option value="short">Episodio corto · 9:16</option><option value="long">Capítulo largo · 16:9</option></select></div><div><label>Duración objetivo (segundos)</label><input id="outlineSeconds" type="number" min="30" max="900" value="45"></div></div>
+<div class="row"><div><label>Formato</label><input id="outlineFormat" value="Corto vertical · 9:16" readonly></div><div><label>Duración objetivo (segundos)</label><input id="outlineSeconds" type="number" min="30" max="60" value="45"></div></div>
 <div class="actions"><button class="primary" id="makeOutline">Generar escaleta offline</button></div>
 <div id="outlineReport" class="status" style="margin-top:12px">Selecciona un episodio y genera su estructura.</div>
 </section>
