@@ -38,12 +38,26 @@ def test_registry_rejects_unsafe_reference_audio_path():
         }})
 
 
-def test_registry_does_not_silently_render_unconnected_engine():
+def test_registry_requires_reference_audio_for_chatterbox():
     registry = {"schema_version": 1, "characters": {
-        "mara": {"voice_id": "custom-voice", "engine": "chatterbox"},
+        "mara": {"voice_id": "mara-v1", "engine": "chatterbox"},
     }}
-    with pytest.raises(VoiceRegistryError, match="todavía no está conectado"):
+    with pytest.raises(VoiceRegistryError, match="no tiene reference_audio"):
         apply_voice_registry({"voices": [{"character_id": "mara"}]}, registry)
+
+
+def test_registry_passes_chatterbox_voice_identity_and_emotion_settings():
+    registry = {"schema_version": 1, "characters": {
+        "mara": {"voice_id": "mara-v1", "engine": "chatterbox",
+                 "reference_audio": "voice-references/mara.wav",
+                 "locale": "es-MX", "exaggeration": 0.72, "cfg_weight": 0.4},
+    }}
+    result = apply_voice_registry({"voices": [{"character_id": "mara"}]}, registry)
+    identity = result["voices"][0]["voice_identity"]
+    assert identity["engine"] == "chatterbox"
+    assert identity["reference_audio"] == "voice-references/mara.wav"
+    assert identity["exaggeration"] == 0.72
+    assert identity["cfg_weight"] == 0.4
 
 
 def test_registry_is_found_at_series_root(tmp_path):
