@@ -15,7 +15,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "mara",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body young adult woman, age 22. Short black hair with exactly one clearly visible blue streak, amber eyes, dark navy technical repair jacket, work gloves, compact tool backpack. Her mother's antique radio must remain visibly identifiable, held naturally or secured to the backpack without hiding her torso. Determined, curious, emotionally restrained expression. Neutral standing three-quarter pose, arms slightly separated, both hands and feet fully visible, clean readable silhouette. Expressive clean linework, controlled cel shading, consistent adult-young proportions. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/mara-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -33,7 +33,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "teo",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body teenage boy, age 17. Curly chestnut-brown hair, green eyes, plain burgundy hoodie, one small earpiece in a single ear, compact analog camera clearly visible. He keeps a partially burned family photograph, visible in a clear pocket or one hand without hiding the camera. Clearly adolescent appearance, observant and sensitive expression. Neutral standing three-quarter pose, arms slightly separated, both hands and feet fully visible. Expressive clean linework, controlled cel shading, consistent teenage proportions. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/teo-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -51,7 +51,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "ines",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body woman about 58 years old. Silver hair tied back, thin round glasses, understated olive-green coat over practical clothing. An old metal key is clearly visible in one hand. Mature intelligent reserved face, calm guarded expression. Neutral standing three-quarter pose, natural upright posture, arms slightly separated, both hands and feet fully visible. Expressive clean linework, controlled cel shading, consistent design. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/ines-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -69,7 +69,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "madre",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana adulta, cabello oscuro largo con un mechón plateado, mirada cálida y abrigo claro. En grabaciones aparece con textura analógica y en proyecciones con contornos de luz azul. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body adult woman. Long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat. Protective, serene expression with a hint of melancholy. Neutral standing three-quarter pose, both hands and feet fully visible, clean silhouette. Keep this exact base face, hairstyle and outfit for both archival recordings and projections; analog texture and blue holographic contours will be composited later, not baked into this base sprite. Expressive clean linework, controlled cel shading. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/madre-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     }
@@ -80,7 +80,7 @@
       "kind": "scene_keyframe",
       "scene_number": 1,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Primer plano de la radio iluminándose; ventana al fondo con cielo que pierde el azul. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. La radio de su madre se enciende sola. Una voz pronuncia su nombre mientras el cielo cambia de color. Characters: mara, teo Location: Taller de Mara Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Night interior of Mara's radio repair workshop in a contemporary coastal city. Cinematic close-up of an antique radio on a workbench; its dial and a small indicator light switch on by themselves. Neatly arranged repair tools and electronic components, with a window in the background showing a night sky losing its last blue tone. Cold dim ambient light and a restrained cyan glow from the radio. The radio is the visual focal point; leave clear lateral space for character sprites. Background/environment only, no people. Original 2D anime, expressive linework, controlled cel shading, cinematic vertical 9:16 composition. No readable lettering, captions, logos or watermark.",
       "suggested_path": "assets/scenes/scene-001-taller-de-mara.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -89,7 +89,7 @@
       "kind": "scene_keyframe",
       "scene_number": 2,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Plano vertical de los hermanos frente a una ciudad nocturna y una silueta luminosa. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Teo fotografía el horizonte. En todas las imágenes aparece una silueta que nadie ve a simple vista. Characters: mara, teo Location: Azotea del edificio Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Nighttime rooftop above a coastal city, with railing and antennas in the foreground, layered urban skyline and a sky almost devoid of blue. A distant ambiguous luminous silhouette appears among the clouds as an optical anomaly, not a clearly defined person. Subtle wind-swept atmosphere, restrained city lights and a faint cyan line at the horizon. Keep foreground near the railing open for two character sprites and a camera prop. Background/environment only, no people. Original 2D anime, cinematic vertical 9:16. No text, logos or watermark.",
       "suggested_path": "assets/scenes/scene-002-azotea-del-edificio.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -98,7 +98,7 @@
       "kind": "scene_keyframe",
       "scene_number": 3,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Pantalla de radio con coordenadas y reflejos azules residuales. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. La radio transmite tres golpes y unas coordenadas. Mara reconoce la letra de su madre en el código. Characters: mara, teo Location: Escalera de servicio Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Narrow old service stairwell inside a building at night: concrete walls, pipes, exposed cables, dim emergency light and landings receding into depth. In the foreground, an antique radio receiver displays an abstract pattern of three pulses and coordinate-like dots and strokes, not legible writing; faint blue reflections on metal. Strong vertical leading lines toward a closed door; leave one side clear for two character sprites. Background/environment only, no people. Original 2D anime, cinematic vertical 9:16. No readable text, logos or watermark.",
       "suggested_path": "assets/scenes/scene-003-escalera-de-servicio.png",
       "provenance": "prompt_only_no_image_generated"
     }
