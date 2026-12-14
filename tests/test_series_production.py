@@ -164,6 +164,22 @@ def test_produce_episode_requires_production_pack_files(tmp_path: Path):
         produce_episode(tmp_path, tmp_path / "episode.mp4")
 
 
+def test_produce_episode_rejects_out_of_range_duration_before_cloudflare(tmp_path: Path, monkeypatch):
+    _package(tmp_path)
+    motion_path = tmp_path / "motion-manifest.json"
+    motion = json.loads(motion_path.read_text(encoding="utf-8"))
+    motion["scenes"][0]["duration"] = 29
+    motion_path.write_text(json.dumps(motion), encoding="utf-8")
+    import purffle_shorts.visuals as visuals
+
+    def unexpected_generation(*args, **kwargs):
+        raise AssertionError("La generación visual no debe comenzar con duración inválida.")
+
+    monkeypatch.setattr(visuals, "generate_cloudflare_visual_assets", unexpected_generation)
+    with pytest.raises(SeriesProductionError, match="duración planificada.*30 y 60"):
+        produce_episode(tmp_path, tmp_path / "episode.mp4", cloudflare=True)
+
+
 def test_build_audio_manifest_preserves_local_music_and_effects(tmp_path: Path):
     _package(tmp_path)
     plan = json.loads((tmp_path / "audio-plan.json").read_text(encoding="utf-8"))
