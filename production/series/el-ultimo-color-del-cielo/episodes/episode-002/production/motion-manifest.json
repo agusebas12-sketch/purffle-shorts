@@ -28,7 +28,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/mara-neutral.png",
+            "talk": "assets/characters/mara-talk.png"
+          }
         },
         {
           "character_id": "teo",
@@ -49,7 +53,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/teo-neutral.png",
+            "talk": "assets/characters/teo-talk.png"
+          }
         }
       ]
     },
@@ -77,7 +85,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/mara-neutral.png",
+            "talk": "assets/characters/mara-talk.png"
+          }
         },
         {
           "character_id": "teo",
@@ -98,7 +110,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/teo-neutral.png",
+            "talk": "assets/characters/teo-talk.png"
+          }
         }
       ]
     },
@@ -126,7 +142,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/mara-neutral.png",
+            "talk": "assets/characters/mara-talk.png"
+          }
         },
         {
           "character_id": "teo",
@@ -147,7 +167,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/teo-neutral.png",
+            "talk": "assets/characters/teo-talk.png"
+          }
         },
         {
           "character_id": "ines",
@@ -168,7 +192,11 @@
               "rotation": 0
             }
           ],
-          "status": "needs_sprite_and_motion_review"
+          "status": "needs_sprite_and_motion_review",
+          "variants": {
+            "neutral": "assets/characters/ines-neutral.png",
+            "talk": "assets/characters/ines-talk.png"
+          }
         }
       ]
     }
@@ -177,6 +205,6 @@
     "Plantilla editable; no se han generado imágenes.",
     "Los fondos deben ser PNG/JPG y los sprites de personajes PNG transparentes.",
     "Revisa las posiciones, escalas y keyframes antes del render.",
-    "La animación actual mueve capas 2D; no incluye rigging, expresiones ni lip-sync."
+    "Facial states neutral/talk are switched using measured per-character dialogue timings; requires both generated PNG variants for each speaking character. This is sprite-state lip-sync, not phoneme-level mouth animation."
   ]
 }
