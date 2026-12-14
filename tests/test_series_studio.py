@@ -61,6 +61,7 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
         action="Lira encuentra una puerta luminosa.",
         dialogue=[{"character_id": "lira", "text": "¿Quién está ahí?"}],
         visual_prompt="Una estación vacía bajo lluvia azul.",
+        estimated_seconds=30,
     )]
     item.characters[0].visual_description = "Joven de cabello negro, abrigo azul y ojos grises."
     output = build_production_pack(item, episode, tmp_path / "pack")
@@ -80,3 +81,18 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     production = json.loads((output / "production.json").read_text(encoding="utf-8"))
     assert production["human_approval_required"] is True
     assert production["publishing_enabled"] is False
+
+
+
+@pytest.mark.parametrize(("duration", "passed"), [(29, False), (30, True), (60, True), (61, False)])
+def test_quality_report_enforces_short_episode_duration(duration, passed):
+    item = project()
+    item.seasons.append(SeasonPlan(number=1, title="El despertar", episode_numbers=[1, 2, 3, 4, 5]))
+    episode = item.episodes[0]
+    episode.scenes = [Scene(
+        number=1, location="Estación", characters=["lira"], action="Lira avanza.",
+        visual_prompt="Una estación bajo la lluvia.", estimated_seconds=duration,
+    )]
+    report = quality_report(item, episode)
+    assert report.passed is passed
+    assert ("episode-duration-out-of-range" in {check.code for check in report.blockers}) is (not passed)
