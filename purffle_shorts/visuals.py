@@ -383,17 +383,17 @@ def generate_cloudflare_visual_assets(
     if ledger.exists():
         try:
             saved = json.loads(ledger.read_text(encoding="utf-8"))
-            if (
-                not isinstance(saved, dict)
-                or saved.get("date") != today
-                or isinstance(saved.get("generated"), bool)
+            if not isinstance(saved, dict) or not isinstance(saved.get("date"), str):
+                raise ValueError("invalid usage ledger date")
+            datetime.strptime(saved["date"], "%Y-%m-%d")
+            if saved["date"] != today:
+                saved = {"date": today, "generated": 0}
+            elif (
+                isinstance(saved.get("generated"), bool)
                 or not isinstance(saved.get("generated"), int)
                 or saved["generated"] < 0
             ):
-                if isinstance(saved, dict) and saved.get("date") != today:
-                    saved = {"date": today, "generated": 0}
-                else:
-                    raise ValueError("invalid usage ledger fields")
+                raise ValueError("invalid usage ledger count")
             usage = saved
         except (OSError, json.JSONDecodeError, ValueError) as exc:
             raise VisualGenerationError(
