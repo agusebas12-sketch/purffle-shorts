@@ -356,37 +356,57 @@ def generate_cloudflare_visual_assets(
     # Cache identity includes the full authored prompt, asset kind and model so a
     # prompt/model change cannot silently reuse stale artwork.
     cache_dir = Path.home() / ".purffle" / "shared-visual-assets"
-    cache_paths: dict[str, Path] = {}
+    cache_paths_by_key: dict[str, Path] = {}
+    asset_cache_keys: dict[str, str] = {}
     for asset in assets:
         identity = json.dumps(
             {"kind": asset["kind"], "prompt": asset["prompt"], "model": model},
             ensure_ascii=False, sort_keys=True,
         )
         cache_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        asset_cache_keys[asset["path"]] = cache_key
         cache_path = cache_dir / f"{cache_key}.png"
         if cache_path.is_file():
             try:
                 with Image.open(cache_path) as cached:
                     cached.verify()
-                cache_paths[asset["path"]] = cache_path
+                cache_paths_by_key[cache_key] = cache_path
             except (OSError, ValueError):
                 cache_path.unlink(missing_ok=True)
 
-    pending_assets = [asset for asset in assets if asset["path"] not in cache_paths]
+    # Count unique cache misses, not manifest rows: duplicate prompts in the same
+    # episode package must never trigger duplicate model calls or consume extra quota.
+    pending_cache_keys = set(asset_cache_keys.values()) - set(cache_paths_by_key)
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
     today = datetime.now(timezone.utc).date().isoformat()
     usage = {"date": today, "generated": 0}
-    try:
-        saved = json.loads(ledger.read_text(encoding="utf-8"))
-        if saved.get("date") == today:
+    if ledger.exists():
+        try:
+            saved = json.loads(ledger.read_text(encoding="utf-8"))
+            if not isinstance(saved, dict) or not isinstance(saved.get("date"), str):
+                raise ValueError("invalid usage ledger date")
+            datetime.strptime(saved["date"], "%Y-%m-%d")
+            if saved["date"] != today:
+                saved = {"date": today, "generated": 0}
+            elif (
+                isinstance(saved.get("generated"), bool)
+                or not isinstance(saved.get("generated"), int)
+                or saved["generated"] < 0
+            ):
+                raise ValueError("invalid usage ledger count")
             usage = saved
-    except (OSError, json.JSONDecodeError, AttributeError):
-        pass
-    if usage.get("generated", 0) + len(pending_assets) > max_assets:
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            raise VisualGenerationError(
+                "El registro local de cuota de Cloudflare está dañado o no se puede leer. "
+                "Por seguridad no se enviará ninguna solicitud; revisa "
+                "~/.purffle/cloudflare-ai-usage.json antes de continuar."
+            ) from exc
+    if usage["generated"] + len(pending_cache_keys) > max_assets:
         raise VisualGenerationError(
-            f"Límite de seguridad diario: quedan {max(0, max_assets - usage.get('generated', 0))} "
-            f"imágenes de {max_assets}; se necesitan {len(pending_assets)} generaciones nuevas. "
-            "Los recursos reutilizables en caché no consumen cuota. No se envió ninguna solicitud."
+            f"Límite de seguridad diario: quedan {max(0, max_assets - usage['generated'])} "
+            f"imágenes de {max_assets}; se necesitan {len(pending_cache_keys)} generaciones nuevas. "
+            "Los recursos reutilizables en caché y los prompts duplicados no consumen cuota. "
+            "No se envió ninguna solicitud."
         )
     endpoint = (
         "https://api.cloudflare.com/client/v4/accounts/"
@@ -396,9 +416,10 @@ def generate_cloudflare_visual_assets(
     for asset in assets:
         output = _safe_output(root, asset["path"])
         output.parent.mkdir(parents=True, exist_ok=True)
-        if asset["path"] in cache_paths:
-            # Reuse a previously validated master sprite/background without API usage.
-            shutil.copyfile(cache_paths[asset["path"]], output)
+        cache_key = asset_cache_keys[asset["path"]]
+        if cache_key in cache_paths_by_key:
+            # Reuse a validated image from disk or an earlier asset in this same run.
+            shutil.copyfile(cache_paths_by_key[cache_key], output)
             generated.append(output)
             for group in ("characters", "scenes"):
                 for entry in manifest.get(group, []):
@@ -412,9 +433,9 @@ def generate_cloudflare_visual_assets(
             temporary.replace(manifest_path_obj)
             continue
 
-        # Reserve usage before the network call so failed/retried requests cannot bypass the cap.
+        # Persist the reservation before the network call. Failed attempts still count.
         usage["date"] = today
-        usage["generated"] = usage.get("generated", 0) + 1
+        usage["generated"] += 1
         ledger.parent.mkdir(parents=True, exist_ok=True)
         ledger.write_text(json.dumps(usage, indent=2) + "\n", encoding="utf-8")
         prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])
@@ -458,7 +479,9 @@ def generate_cloudflare_visual_assets(
                 ).convert("RGBA")
             image.save(output, format="PNG")
             cache_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(output, cache_dir / f"{hashlib.sha256(json.dumps({'kind': asset['kind'], 'prompt': asset['prompt'], 'model': model}, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()}.png")
+            cache_path = cache_dir / f"{cache_key}.png"
+            shutil.copyfile(output, cache_path)
+            cache_paths_by_key[cache_key] = cache_path
         except requests.RequestException as exc:
             raise VisualGenerationError(
                 f"Cloudflare no pudo generar {asset['asset_id']}: {exc}"
