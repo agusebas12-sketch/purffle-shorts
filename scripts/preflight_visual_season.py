@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from purffle_shorts.visuals import _assets, preview_cloudflare_visual_assets
+
 MODEL = "@cf/black-forest-labs/flux-1-schnell"
 DAILY_CAP = 10
 
@@ -93,6 +95,7 @@ def inspect_season(episodes_root: Path, cache_dir: Path, ledger_path: Path) -> i
 
     unique: dict[str, dict] = {}
     pending_rows = 0
+    selected_rows = 0
     facial_gaps: set[str] = set()
     errors: list[str] = []
 
@@ -100,49 +103,22 @@ def inspect_season(episodes_root: Path, cache_dir: Path, ledger_path: Path) -> i
         root = manifest_path.parent
         try:
             assets_data = _read(manifest_path)
+            pending_assets = _assets(assets_data, allow_empty=True)
+            selected_preview = preview_cloudflare_visual_assets(manifest_path)
+            selected_paths = {item["path"] for item in selected_preview}
             motion_path = root / "motion-manifest.json"
             motion = _read(motion_path) if motion_path.is_file() else {}
-            required, gaps = _required_motion_paths(motion, motion_path) if motion else (set(), set())
+            _, gaps = _required_motion_paths(motion, motion_path) if motion else (set(), set())
             facial_gaps.update(gaps)
 
-            declared: dict[str, dict] = {}
-            for group in ("characters", "scenes"):
-                entries = assets_data.get(group, [])
-                if not isinstance(entries, list):
-                    raise ValueError(f"{manifest_path}: '{group}' debe ser una lista")
-                for item in entries:
-                    if not isinstance(item, dict):
-                        raise ValueError(f"{manifest_path}: entrada de recurso no válida")
-                    relative = item.get("suggested_path")
-                    if not isinstance(relative, str) or not relative:
-                        raise ValueError(f"{manifest_path}: recurso sin suggested_path")
-                    if relative in declared:
-                        raise ValueError(f"{manifest_path}: suggested_path duplicada: {relative}")
-                    declared[relative] = item
-                    output = _safe_path(root, relative)
-                    if item.get("status") == "generated":
-                        generated_relative = item.get("generated_path", relative)
-                        if not isinstance(generated_relative, str) or not generated_relative:
-                            raise ValueError(f"{manifest_path}: generated_path inválida: {relative}")
-                        generated_output = _safe_path(root, generated_relative)
-                        if not generated_output.is_file():
-                            raise ValueError(f"{manifest_path}: marcado generado pero ausente: {generated_relative}")
-                    else:
-                        prompt = item.get("prompt")
-                        if not isinstance(prompt, str) or not prompt.strip():
-                            raise ValueError(f"{manifest_path}: prompt vacío: {relative}")
-                        pending_rows += 1
-                        key = _cache_key(item)
-                        unique.setdefault(key, {"kind": item.get("kind", ""), "path": relative})
-
-            for relative in required:
-                output = _safe_path(root, relative)
-                if relative not in declared and not output.is_file():
-                    raise ValueError(f"{manifest_path}: recurso de motion no declarado ni existente: {relative}")
-                if relative in declared and declared[relative].get("status") == "generated" and not output.is_file():
-                    generated_relative = declared[relative].get("generated_path", relative)
-                    if not _safe_path(root, generated_relative).is_file():
-                        raise ValueError(f"{manifest_path}: recurso requerido ausente: {relative}")
+            # The preflight must count exactly what the Cloudflare generator selects.
+            # Unreferenced pending declarations are reported but do not inflate quota.
+            pending_rows += len(pending_assets)
+            selected_assets = [asset for asset in pending_assets if asset["path"] in selected_paths]
+            selected_rows += len(selected_assets)
+            for asset in selected_assets:
+                key = _cache_key(asset)
+                unique.setdefault(key, {"kind": asset.get("kind", ""), "path": asset["path"]})
         except (OSError, ValueError, TypeError) as exc:
             errors.append(str(exc))
 
@@ -175,6 +151,7 @@ def inspect_season(episodes_root: Path, cache_dir: Path, ledger_path: Path) -> i
 
     print(f"Episodios inspeccionados: {len(manifests)}")
     print(f"Recursos pendientes declarados: {pending_rows}")
+    print(f"Recursos pendientes seleccionados por el generador: {selected_rows}")
     print(f"Recursos únicos por prompt/modelo: {len(unique)}")
     print(f"Reutilizables en caché local: {cache_hits}")
     print(f"Generaciones nuevas necesarias: {misses}")
