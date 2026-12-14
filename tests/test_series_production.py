@@ -395,3 +395,56 @@ def test_dialogue_facial_states_handle_speech_at_scene_boundaries():
         {"at": 0.0, "state": "talk"}, {"at": 1.0, "state": "neutral"},
     ]
 
+
+
+def test_ffprobe_stream_durations_fall_back_to_duration_ticks(monkeypatch):
+    import json
+    from purffle_shorts import ffmpeg as media_ffmpeg
+
+    payload = {
+        "format": {"duration": "45.000"},
+        "streams": [
+            {"codec_type": "video", "width": 720, "height": 1280,
+             "duration_ts": 4050000, "time_base": "1/90000"},
+            {"codec_type": "audio", "duration": "44.960"},
+        ],
+    }
+    monkeypatch.setattr(media_ffmpeg, "ffprobe_bin", lambda: "ffprobe")
+    monkeypatch.setattr(
+        media_ffmpeg.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=json.dumps(payload), stderr="",
+        ),
+    )
+
+    info = media_ffmpeg.probe("episode.mp4")
+
+    assert info["duration"] == 45.0
+    assert info["video_duration"] == 45.0
+    assert info["audio_duration"] == 44.96
+
+
+def test_ffprobe_rejects_unusable_stream_duration_metadata(monkeypatch):
+    import json
+    from purffle_shorts import ffmpeg as media_ffmpeg
+
+    payload = {
+        "format": {"duration": "45.000"},
+        "streams": [
+            {"codec_type": "video", "width": 720, "height": 1280,
+             "duration_ts": 0, "time_base": "1/90000"},
+            {"codec_type": "audio", "duration": "N/A"},
+        ],
+    }
+    monkeypatch.setattr(media_ffmpeg, "ffprobe_bin", lambda: "ffprobe")
+    monkeypatch.setattr(
+        media_ffmpeg.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=json.dumps(payload), stderr="",
+        ),
+    )
+
+    info = media_ffmpeg.probe("episode.mp4")
+
+    assert info["video_duration"] == 0.0
+    assert info["audio_duration"] == 0.0
