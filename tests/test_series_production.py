@@ -469,3 +469,46 @@ def test_ffprobe_rejects_unusable_stream_duration_metadata(monkeypatch):
 
     assert info["video_duration"] == 0.0
     assert info["audio_duration"] == 0.0
+
+
+def test_build_audio_manifest_uses_canonical_series_edge_voice_registry(tmp_path: Path):
+    episode = tmp_path / "episodes" / "episode-001" / "production"
+    episode.mkdir(parents=True)
+    _package(episode)
+    (tmp_path / "voice-registry.json").write_text(json.dumps({
+        "schema_version": 1,
+        "approval_status": "configured_not_auditioned",
+        "characters": {
+            "lira": {
+                "voice_id": "es-MX-DaliaNeural",
+                "engine": "edge_tts",
+                "locale": "es-MX",
+                "prosody": {"rate": "-4%", "pitch": "+1Hz", "volume": "+0%"},
+            },
+            "noah": {
+                "voice_id": "es-MX-JorgeNeural",
+                "engine": "edge_tts",
+                "locale": "es-MX",
+                "prosody": {"rate": "+3%", "pitch": "+2Hz", "volume": "+0%"},
+            },
+        },
+    }), encoding="utf-8")
+
+    output = build_audio_manifest(
+        episode / "audio-plan.json",
+        episode / "motion-manifest.json",
+        episode / "audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+
+    assert manifest["characters"] == {
+        "lira": "es-MX-DaliaNeural",
+        "noah": "es-MX-JorgeNeural",
+    }
+    assert manifest["voice_profiles"] == {
+        "lira": {"rate": "-4%", "pitch": "+1Hz", "volume": "+0%"},
+        "noah": {"rate": "+3%", "pitch": "+2Hz", "volume": "+0%"},
+    }
+    assert manifest["voice_configs"]["lira"]["engine"] == "edge_tts"
+    assert manifest["voice_configs"]["noah"]["locale"] == "es-MX"
+
