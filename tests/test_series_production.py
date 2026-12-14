@@ -49,7 +49,7 @@ def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_p
         "noah": "es-MX-JorgeNeural",
     }
     assert data["scenes"] == [{
-        "duration": 8.0,
+        "duration": 30.0,
         "dialogue": [
             {"character_id": "lira", "text": "No te vayas."},
             {"character_id": "noah", "text": "Volveré."},
@@ -117,7 +117,7 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
             "duration": 30.5,
             "scenes": [{
                 "scene_index": 0.0, "original_duration": 30.0,
-                "duration": 8.5, "start": 0.0,
+                "duration": 30.5, "start": 0.0,
             }],
             "dialogue": [{
                 "scene_index": 0, "character_id": "lira",
@@ -136,7 +136,7 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     monkeypatch.setattr(production.subprocess, "run", fake_mux)
     import purffle_shorts.ffmpeg as media_ffmpeg
     monkeypatch.setattr(media_ffmpeg, "probe", lambda _: {
-        "duration": 8.5, "video_duration": 30.5, "audio_duration": 30.5,
+        "duration": 30.5, "video_duration": 30.5, "audio_duration": 30.5,
         "width": 720, "height": 1280, "has_audio": True, "has_video": True,
     })
 
@@ -149,7 +149,7 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
         "neutral", "talk", "neutral",
     ]
     assert [row["at"] for row in facial_states] == pytest.approx([
-        0.0, 1.0 / 8.5, 3.0 / 8.5,
+        0.0, 1.0 / 30.5, 3.0 / 30.5,
     ])
     assert rendered_audio["characters"] == {
         "lira": "es-MX-DaliaNeural",
@@ -294,22 +294,22 @@ def test_build_audio_manifest_rejects_boolean_scene_numbers(tmp_path: Path):
     [
         ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 30.5,
           "width": 720, "height": 1280, "has_audio": True, "has_video": False},
-         8.5, "pistas de vídeo y audio"),
-        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+         30.5, "pistas de vídeo y audio"),
+        ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 30.5,
           "width": 1920, "height": 1080, "has_audio": True, "has_video": True},
-         8.5, "resolución vertical"),
+         30.5, "resolución vertical"),
         ({"duration": 0, "video_duration": 0, "audio_duration": 0,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
-         8.5, "mayor que cero"),
-        ({"duration": 12.0, "video_duration": 12.0, "audio_duration": 12.0,
+         30.5, "entre 30 y 60"),
+        ({"duration": 42.0, "video_duration": 42.0, "audio_duration": 42.0,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
-         8.5, "no coincide con el calendario"),
-        ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 2.0,
+         30.5, "no coincide con el calendario"),
+        ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 35.0,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
-         8.5, "pista de audio"),
-        ({"duration": 30.5, "video_duration": 2.0, "audio_duration": 30.5,
+         30.5, "pista de audio"),
+        ({"duration": 30.5, "video_duration": 35.0, "audio_duration": 30.5,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
-         8.5, "pista de vídeo"),
+         30.5, "pista de vídeo"),
     ],
 )
 def test_final_mp4_validation_rejects_incomplete_or_misaligned_video(info, expected, message):
@@ -323,9 +323,19 @@ def test_final_mp4_validation_accepts_vertical_video_with_synced_audio():
     from purffle_shorts.series_production import _validate_rendered_episode
 
     _validate_rendered_episode({
-        "duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+        "duration": 30.5, "video_duration": 30.5, "audio_duration": 30.5,
         "width": 720, "height": 1280, "has_audio": True, "has_video": True,
     }, 30.5)
+
+@pytest.mark.parametrize("duration", [29.99, 60.01])
+def test_final_mp4_validation_rejects_duration_outside_short_range(duration):
+    from purffle_shorts.series_production import _validate_rendered_episode
+
+    with pytest.raises(SeriesProductionError, match="entre 30 y 60"):
+        _validate_rendered_episode({
+            "duration": duration, "video_duration": duration, "audio_duration": duration,
+            "width": 720, "height": 1280, "has_audio": True, "has_video": True,
+        }, duration)
 
 def test_produce_episode_rejects_missing_facial_variant_before_audio(tmp_path: Path, monkeypatch):
     _package(tmp_path)
