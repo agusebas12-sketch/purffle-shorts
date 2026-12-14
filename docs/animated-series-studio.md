@@ -83,8 +83,8 @@ Project files are durable source-of-truth data. Generated media is stored separa
 2. Create one original scene image for every scene at the exact `suggested_path` listed in `asset-manifest.json` (PNG).
 3. Render a vertical episode:
    `purffle-shorts series render --series <slug> --number 1 --format short`
-4. Render a horizontal chapter:
- 
+4. No horizontal chapter is produced: Purffle delivers vertical 9:16 Shorts only.
+
 The renderer does not call an LLM or paid image API, and it never uploads. Each scene still is given a Ken Burns camera move, captions and narration. Full character animation and generated art are separate future engines; the renderer will not pretend still images are character animation.
 
 ## Full screenplay writing (local-first)
