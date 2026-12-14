@@ -32,7 +32,7 @@ def _package(root: Path):
         "width": 720,
         "height": 1280,
         "fps": 24,
-        "scenes": [{"scene_number": 1, "duration": 8, "background": "assets/scenes/scene.png", "layers": []}],
+        "scenes": [{"scene_number": 1, "duration": 30, "background": "assets/scenes/scene.png", "layers": []}],
     }), encoding="utf-8")
     background = root / "assets" / "scenes" / "scene.png"
     background.parent.mkdir(parents=True, exist_ok=True)
@@ -114,9 +114,9 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
         Path(output).write_bytes(b"audio")
         assert max_duration == 60.0
         Path(timing_output).write_text(json.dumps({
-            "duration": 8.5,
+            "duration": 30.5,
             "scenes": [{
-                "scene_index": 0.0, "original_duration": 8.0,
+                "scene_index": 0.0, "original_duration": 30.0,
                 "duration": 8.5, "start": 0.0,
             }],
             "dialogue": [{
@@ -136,14 +136,14 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     monkeypatch.setattr(production.subprocess, "run", fake_mux)
     import purffle_shorts.ffmpeg as media_ffmpeg
     monkeypatch.setattr(media_ffmpeg, "probe", lambda _: {
-        "duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+        "duration": 8.5, "video_duration": 30.5, "audio_duration": 30.5,
         "width": 720, "height": 1280, "has_audio": True, "has_video": True,
     })
 
     result = produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4", format="short")
     assert result.read_bytes() == b"final-mp4"
-    assert rendered_motion["scene"]["duration"] == 8.5
-    assert rendered_motion["scene"]["animation_duration"] == 8.0
+    assert rendered_motion["scene"]["duration"] == 30.5
+    assert rendered_motion["scene"]["animation_duration"] == 30.0
     facial_states = rendered_motion["scene"]["layers"][0]["state_keyframes"]
     assert [row["state"] for row in facial_states] == [
         "neutral", "talk", "neutral",
@@ -292,7 +292,7 @@ def test_build_audio_manifest_rejects_boolean_scene_numbers(tmp_path: Path):
 @pytest.mark.parametrize(
     ("info", "expected", "message"),
     [
-        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
+        ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 30.5,
           "width": 720, "height": 1280, "has_audio": True, "has_video": False},
          8.5, "pistas de vídeo y audio"),
         ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
@@ -304,10 +304,10 @@ def test_build_audio_manifest_rejects_boolean_scene_numbers(tmp_path: Path):
         ({"duration": 12.0, "video_duration": 12.0, "audio_duration": 12.0,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
          8.5, "no coincide con el calendario"),
-        ({"duration": 8.5, "video_duration": 8.5, "audio_duration": 2.0,
+        ({"duration": 30.5, "video_duration": 30.5, "audio_duration": 2.0,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
          8.5, "pista de audio"),
-        ({"duration": 8.5, "video_duration": 2.0, "audio_duration": 8.5,
+        ({"duration": 30.5, "video_duration": 2.0, "audio_duration": 30.5,
           "width": 720, "height": 1280, "has_audio": True, "has_video": True},
          8.5, "pista de vídeo"),
     ],
@@ -325,7 +325,7 @@ def test_final_mp4_validation_accepts_vertical_video_with_synced_audio():
     _validate_rendered_episode({
         "duration": 8.5, "video_duration": 8.5, "audio_duration": 8.5,
         "width": 720, "height": 1280, "has_audio": True, "has_video": True,
-    }, 8.5)
+    }, 30.5)
 
 def test_produce_episode_rejects_missing_facial_variant_before_audio(tmp_path: Path, monkeypatch):
     _package(tmp_path)
