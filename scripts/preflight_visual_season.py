@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from purffle_shorts.visuals import _assets, _motion_required_paths, preview_cloudflare_visual_assets
+from purffle_shorts.visuals import _assets, preview_cloudflare_visual_assets
 
 MODEL = "@cf/black-forest-labs/flux-1-schnell"
 DAILY_CAP = 10
