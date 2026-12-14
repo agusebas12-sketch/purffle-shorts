@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from purffle_shorts import ffmpeg as media_ffmpeg
 from purffle_shorts.series_production import (
     SeriesProductionError,
     build_audio_manifest,
@@ -398,9 +399,6 @@ def test_dialogue_facial_states_handle_speech_at_scene_boundaries():
 
 
 def test_ffprobe_stream_durations_fall_back_to_duration_ticks(monkeypatch):
-    import json
-    from purffle_shorts import ffmpeg as media_ffmpeg
-
     payload = {
         "format": {"duration": "45.000"},
         "streams": [
