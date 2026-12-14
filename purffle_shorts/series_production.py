@@ -175,10 +175,10 @@ def _validate_rendered_episode(info: dict[str, Any], expected_duration: float) -
     except (TypeError, ValueError):
         raise SeriesProductionError("No se pudo verificar la duración de las pistas del MP4 final.") from None
     if (not all(math.isfinite(value) for value in (duration, video_duration, audio_duration, expected))
-            or not 0 < duration <= 60 or not 0 < expected <= 60):
-        raise SeriesProductionError("La duración del episodio debe ser mayor que cero y no superar 60 segundos.")
+            or not 30 <= duration <= 60 or not 30 <= expected <= 60):
+        raise SeriesProductionError("La duración del episodio debe estar entre 30 y 60 segundos.")
     for label, stream_duration in (("vídeo", video_duration), ("audio", audio_duration)):
-        if not 0 < stream_duration <= 60 or abs(stream_duration - expected) > 1.5:
+        if not 30 <= stream_duration <= 60 or abs(stream_duration - expected) > 1.5:
             raise SeriesProductionError(
                 f"La pista de {label} ({stream_duration:.2f}s) no coincide con el calendario "
                 f"del episodio ({expected:.2f}s)."
@@ -296,6 +296,19 @@ def produce_episode(
     if missing:
         raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
 
+    motion_data = _read_json(required["motion"], "motion-manifest.json")
+    planned_scenes = motion_data.get("scenes")
+    if not isinstance(planned_scenes, list) or not planned_scenes:
+        raise SeriesProductionError("motion-manifest.json no contiene escenas para renderizar.")
+    try:
+        planned_duration = sum(float(scene["duration"]) for scene in planned_scenes)
+    except (KeyError, TypeError, ValueError):
+        raise SeriesProductionError("El manifiesto de movimiento contiene duraciones de escena no válidas.") from None
+    if not math.isfinite(planned_duration) or not 30.0 <= planned_duration <= 60.0:
+        raise SeriesProductionError(
+            f"La duración planificada del episodio es {planned_duration:g}s; debe estar entre 30 y 60 segundos."
+        )
+
     if cloudflare:
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(required["assets"])
@@ -308,7 +321,6 @@ def produce_episode(
         if not generated:
             raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
 
-    motion_data = _read_json(required["motion"], "motion-manifest.json")
     # Fail early with an actionable message instead of reaching the renderer with a
     # production-pack template that contains prompts but no actual artwork.
     references: list[str] = []
