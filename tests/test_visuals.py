@@ -415,3 +415,69 @@ def test_cloudflare_rejects_undeclared_facial_variant_before_quota_or_api(tmp_pa
 
     assert not session.called
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
+def test_cloudflare_reuses_identical_character_art_across_episode_packages(tmp_path: Path, monkeypatch):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+
+    class Response:
+        headers = {"content-type": "application/json"}
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class Session:
+        def __init__(self):
+            self.calls = 0
+
+        def post(self, url, headers, json, timeout):
+            self.calls += 1
+            canvas = Image.new("RGB", (16, 16), (255, 0, 255))
+            canvas.putpixel((8, 8), (20, 40, 90))
+            buffer = io.BytesIO()
+            canvas.save(buffer, format="PNG")
+            return Response({"result": {"image": base64.b64encode(buffer.getvalue()).decode("ascii")}})
+
+    session = Session()
+    first = tmp_path / "episode-001" / "asset-manifest.json"
+    second = tmp_path / "episode-002" / "asset-manifest.json"
+    for path, asset_id in ((first, "mara-sprite-e001"), (second, "mara-sprite-e002")):
+        path.parent.mkdir()
+        path.write_text(json.dumps({
+            "schema_version": 1,
+            "characters": [{
+                "asset_id": asset_id,
+                "kind": "transparent_character_sprite",
+                "prompt": "same canonical Mara character design",
+                "suggested_path": "assets/mara.png",
+            }],
+            "scenes": [],
+        }), encoding="utf-8")
+
+    generated_first = generate_cloudflare_visual_assets(
+        first, account_id="account", api_token="token", max_assets=1, session=session
+    )
+    generated_second = generate_cloudflare_visual_assets(
+        second, account_id="account", api_token="token", max_assets=1, session=session
+    )
+
+    assert session.calls == 1
+    assert generated_first[0].read_bytes() == generated_second[0].read_bytes()
+    saved = json.loads(second.read_text(encoding="utf-8"))
+    assert saved["characters"][0]["status"] == "generated"
+    assert saved["characters"][0]["provenance"] == "reused_from_local_visual_cache"
+    usage = json.loads((tmp_path / "home/.purffle/cloudflare-ai-usage.json").read_text())
+    assert usage["generated"] == 1
