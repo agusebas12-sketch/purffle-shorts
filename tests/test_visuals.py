@@ -422,6 +422,7 @@ def test_cloudflare_reuses_identical_character_art_across_episode_packages(tmp_p
     import io
 
     from PIL import Image
+
     from purffle_shorts.visuals import generate_cloudflare_visual_assets
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
