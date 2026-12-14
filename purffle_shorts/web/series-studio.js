@@ -35,13 +35,23 @@ function addScene(){const ep=selected();if(!ep)return alert("Crea primero un epi
 function quality(){
 const ep=selected();if(!ep)return alert("Selecciona un episodio.");
 const errors=[],warnings=[];
-const season=project.seasons.find(s=>s.episode_numbers.includes(ep.number));
+const season=project.seasons.find(s=>Array.isArray(s.episode_numbers)&&s.episode_numbers.includes(ep.number));
 const duration=ep.scenes.reduce((total,scene)=>total+(Number(scene.estimated_seconds)||0),0);
+const knownCharacters=new Set(project.characters.map(character=>character.id));
+const sceneNumbers=new Set();
 if(!season||season.episode_numbers.length<5)errors.push("Cada temporada debe tener al menos 5 capítulos cortos.");
 if(!ep.scenes.length)errors.push("El episodio no tiene escenas.");
 if(duration<30||duration>60)errors.push("Duración estimada: "+duration+" s. Cada episodio debe durar entre 30 y 60 segundos.");
 if(!ep.synopsis)warnings.push("Falta sinopsis.");
-ep.scenes.forEach(s=>{if(!s.action)errors.push("Escena "+s.number+": falta acción.");if(!s.visual_prompt)warnings.push("Escena "+s.number+": falta prompt visual.");s.dialogue.forEach(d=>{if(!s.characters.includes(d.character_id))errors.push("Escena "+s.number+": hablante ausente.")})});
+ep.scenes.forEach(s=>{
+if(sceneNumbers.has(s.number))errors.push("Número de escena duplicado: "+s.number+".");sceneNumbers.add(s.number);
+const present=Array.isArray(s.characters)?s.characters:[];
+const dialogue=Array.isArray(s.dialogue)?s.dialogue:[];
+if(!s.action)errors.push("Escena "+s.number+": falta acción.");
+if(!s.visual_prompt)warnings.push("Escena "+s.number+": falta prompt visual.");
+present.forEach(id=>{if(!knownCharacters.has(id))errors.push("Escena "+s.number+": personaje desconocido "+id+".")});
+dialogue.forEach(d=>{if(!knownCharacters.has(d.character_id))errors.push("Escena "+s.number+": hablante desconocido "+d.character_id+".");if(!present.includes(d.character_id))errors.push("Escena "+s.number+": hablante ausente.")});
+});
 if(!ep.cliffhanger)warnings.push("Define un cierre o gancho final.");
 $("report").innerHTML=(errors.length?'<b class="bad">Bloqueos</b>\n'+errors.map(esc).join("\n"):'<b class="good">Sin bloqueos estructurales</b>')+(warnings.length?'\n\nAvisos\n'+warnings.map(esc).join("\n"):'\n\nSin avisos.');
 return errors.length===0
@@ -67,8 +77,9 @@ const continuityChecks=[];
 for(const fact of ep.canon_facts||[])if(priorFacts.includes(String(fact).trim()))continuityChecks.push({level:"warning",code:"repeated-canon-fact",message:"El hecho canónico ya aparece en episodios anteriores: "+fact});
 for(const scene of scenes){const unknown=scene.characters.filter(id=>!project.characters.some(character=>character.id===id));if(unknown.length)continuityChecks.push({level:"blocker",code:"unknown-character",message:"Escena "+scene.number+": personajes desconocidos "+unknown.join(", ")});for(const line of scene.dialogue||[])if(!scene.characters.includes(line.character_id))continuityChecks.push({level:"blocker",code:"speaker-not-present",message:"Escena "+scene.number+": habla un personaje que no está presente."})}
 if(!continuityChecks.length)continuityChecks.push({level:"ok",code:"continuity-clean",message:"No se detectaron conflictos estructurales."});
+if(continuityChecks.some(check=>check.level==="blocker")){alert("Corrige los bloqueos de continuidad antes de exportar.");return}
 const continuity={series:seriesSlug,episode_number:ep.number,checks:continuityChecks,prior_episode_count:priorEpisodes.length,prior_canon_facts:priorFacts};
-const production={schema_version:1,series:project.title,episode_number:ep.number,deliverables:{short:screenplay.deliverable},production_status:"planning",human_approval_required:true,publishing_enabled:false,quality:{passed:true,checks:[]}};
+const production={schema_version:1,series:project.title,episode_number:ep.number,deliverables:{short:screenplay.deliverable},production_status:"planning",human_approval_required:true,publishing_enabled:false,quality:{passed:true,checks:[{code:"studio-structural-preflight",level:"ok",message:"Validación estructural del Studio superada; requiere revisión humana."},...continuityChecks]}};
 const md="# "+project.title+" · E"+ep.number+" "+ep.title+"\n\n"+scenes.map(scene=>"## Escena "+scene.number+" — "+scene.location+"\n\n**Duración estimada:** "+scene.estimated_seconds+" s\n\n"+scene.action+"\n\n**Plano:** "+(scene.shot||"Por definir")+"\n\n**Visual:** "+scene.visual_prompt+"\n\n"+(scene.dialogue||[]).map(line=>"**"+line.character_id+":** "+line.text).join("\n")).join("\n\n")+"\n\n## Cierre\n\n"+(ep.cliffhanger||"Pendiente")+"\n";
 download("screenplay.json",screenplay);download("style-guide.json",styleGuide);download("continuity-report.json",continuity);download("asset-manifest.json",assets);download("motion-manifest.json",motion);download("audio-plan.json",audio);download("production.json",production);download("storyboard.md",md,"text/markdown");
 $("downloads").textContent="8 archivos de producción exportados. Guárdalos juntos en production/ del episodio. Los assets siguen pendientes; no se han generado imágenes ni se ha publicado nada.";
