@@ -13,6 +13,7 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -351,6 +352,27 @@ def generate_cloudflare_visual_assets(
         _safe_output(root, asset["path"])
     if not assets:
         return []
+    # Cache identical character artwork across episode packages on this device.
+    # Cache identity includes the full authored prompt, asset kind and model so a
+    # prompt/model change cannot silently reuse stale artwork.
+    cache_dir = Path.home() / ".purffle" / "shared-visual-assets"
+    cache_paths: dict[str, Path] = {}
+    for asset in assets:
+        identity = json.dumps(
+            {"kind": asset["kind"], "prompt": asset["prompt"], "model": model},
+            ensure_ascii=False, sort_keys=True,
+        )
+        cache_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        cache_path = cache_dir / f"{cache_key}.png"
+        if cache_path.is_file():
+            try:
+                with Image.open(cache_path) as cached:
+                    cached.verify()
+                cache_paths[asset["path"]] = cache_path
+            except (OSError, ValueError):
+                cache_path.unlink(missing_ok=True)
+
+    pending_assets = [asset for asset in assets if asset["path"] not in cache_paths]
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
     today = datetime.now(timezone.utc).date().isoformat()
     usage = {"date": today, "generated": 0}
@@ -360,10 +382,11 @@ def generate_cloudflare_visual_assets(
             usage = saved
     except (OSError, json.JSONDecodeError, AttributeError):
         pass
-    if usage.get("generated", 0) + len(assets) > max_assets:
+    if usage.get("generated", 0) + len(pending_assets) > max_assets:
         raise VisualGenerationError(
             f"Límite de seguridad diario: quedan {max(0, max_assets - usage.get('generated', 0))} "
-            f"imágenes de {max_assets}. No se envió ninguna solicitud."
+            f"imágenes de {max_assets}; se necesitan {len(pending_assets)} generaciones nuevas. "
+            "Los recursos reutilizables en caché no consumen cuota. No se envió ninguna solicitud."
         )
     endpoint = (
         "https://api.cloudflare.com/client/v4/accounts/"
@@ -371,13 +394,29 @@ def generate_cloudflare_visual_assets(
     )
     generated: list[Path] = []
     for asset in assets:
+        output = _safe_output(root, asset["path"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if asset["path"] in cache_paths:
+            # Reuse a previously validated master sprite/background without API usage.
+            shutil.copyfile(cache_paths[asset["path"]], output)
+            generated.append(output)
+            for group in ("characters", "scenes"):
+                for entry in manifest.get(group, []):
+                    if isinstance(entry, dict) and entry.get("suggested_path") == asset["path"]:
+                        entry["status"] = "generated"
+                        entry["generated_path"] = asset["path"]
+                        entry["provenance"] = "reused_from_local_visual_cache"
+                        break
+            temporary = manifest_path_obj.with_name(manifest_path_obj.name + ".tmp")
+            temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temporary.replace(manifest_path_obj)
+            continue
+
         # Reserve usage before the network call so failed/retried requests cannot bypass the cap.
         usage["date"] = today
         usage["generated"] = usage.get("generated", 0) + 1
         ledger.parent.mkdir(parents=True, exist_ok=True)
         ledger.write_text(json.dumps(usage, indent=2) + "\n", encoding="utf-8")
-        output = _safe_output(root, asset["path"])
-        output.parent.mkdir(parents=True, exist_ok=True)
         prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])
         seed = int.from_bytes(hashlib.sha256(asset["asset_id"].encode("utf-8")).digest()[:4], "big")
         try:
@@ -418,6 +457,8 @@ def generate_cloudflare_visual_assets(
                     centering=(0.5, 0.5),
                 ).convert("RGBA")
             image.save(output, format="PNG")
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(output, cache_dir / f"{hashlib.sha256(json.dumps({'kind': asset['kind'], 'prompt': asset['prompt'], 'model': model}, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()}.png")
         except requests.RequestException as exc:
             raise VisualGenerationError(
                 f"Cloudflare no pudo generar {asset['asset_id']}: {exc}"
