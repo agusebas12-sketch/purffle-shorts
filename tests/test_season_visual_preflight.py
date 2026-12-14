@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
@@ -63,11 +64,43 @@ def test_season_preflight_counts_valid_shared_cache_once(tmp_path: Path, capsys)
     assert "Generaciones nuevas necesarias: 1" in output
 
 
-def test_season_preflight_fails_closed_on_corrupt_ledger(tmp_path: Path, capsys):
+def test_preflight_counts_declared_assets_not_used_by_motion(tmp_path: Path, capsys):
+    episodes = tmp_path / "episodes"
+    _episode(episodes, 1)
+    manifest_path = episodes / "episode-001/production/asset-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["characters"].append({
+        "asset_id": "unused-reference", "kind": "character_reference",
+        "prompt": "character model sheet", "suggested_path": "assets/characters/reference.png",
+        "status": "needed",
+    })
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = inspect_season(episodes, tmp_path / "cache", tmp_path / "missing-ledger.json")
+    output = capsys.readouterr().out
+    assert result == 0
+    assert "Recursos pendientes declarados: 3" in output
+    assert "Recursos únicos por prompt/modelo: 3" in output
+    assert "Generaciones nuevas necesarias: 3" in output
+
+
+def test_season_preflight_fails_closed_on_malformed_ledger(tmp_path: Path, capsys):
     episodes = tmp_path / "episodes"
     _episode(episodes, 1)
     ledger = tmp_path / "ledger.json"
-    ledger.write_text('{"date":"not-a-date","generated":0}', encoding="utf-8")
+    ledger.write_text("{malformed", encoding="utf-8")
+    original = ledger.read_text(encoding="utf-8")
+    result = inspect_season(episodes, tmp_path / "cache", ledger)
+    output = capsys.readouterr().out
+    assert result == 2
+    assert "PREFLIGHT BLOQUEADO" in output
+    assert ledger.read_text(encoding="utf-8") == original
+
+
+def test_season_preflight_fails_closed_on_invalid_ledger_schema(tmp_path: Path, capsys):
+    episodes = tmp_path / "episodes"
+    _episode(episodes, 1)
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({"date": datetime.now(timezone.utc).date().isoformat(), "generated": True}))
     result = inspect_season(episodes, tmp_path / "cache", ledger)
     assert result == 2
-    assert "PRELIGHT BLOQUEADO" in capsys.readouterr().out
+    assert "contador 'generated' inválido" in capsys.readouterr().out
