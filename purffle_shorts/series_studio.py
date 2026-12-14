@@ -127,6 +127,13 @@ def quality_report(project: SeriesProject, episode: Episode) -> QualityReport:
         add("season-under-five-episodes", "blocker", "Cada temporada debe incluir al menos 5 capítulos cortos antes de aprobar la producción.")
     if not episode.scenes:
         add("no-scenes", "blocker", "El episodio no tiene escenas.")
+    estimated_duration = sum(float(scene.estimated_seconds) for scene in episode.scenes)
+    if not 30 <= estimated_duration <= 60:
+        add(
+            "episode-duration-out-of-range",
+            "blocker",
+            f"La duración estimada del episodio es {estimated_duration:g}s; debe estar entre 30 y 60 segundos.",
+        )
     if not episode.synopsis.strip():
         add("missing-synopsis", "warning", "Falta la sinopsis.")
     for scene in episode.scenes:
