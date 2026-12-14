@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "series": "El último color del cielo",
+  "series_slug": "el-ultimo-color-del-cielo",
+  "episode_number": 2,
+  "episode_title": "La estación borrada",
+  "synopsis": "Los hermanos encuentran una estación subterránea que oficialmente nunca existió.",
+  "genre": [
+    "mystery",
+    "science-fiction",
+    "drama",
+    "thriller"
+  ],
+  "visual_style": "anime",
+  "language": "es",
+  "characters": [
+    {
+      "id": "mara",
+      "name": "Mara",
+      "role": "Protagonista",
+      "description": "Joven reparadora de radios que busca respuestas sobre la desaparición de su madre.",
+      "visual_description": "Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original.",
+      "voice_description": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "relationships": {},
+      "traits": [
+        "ingeniosa",
+        "valiente",
+        "desconfiada"
+      ],
+      "continuity_notes": [
+        "Siempre lleva la radio antigua de su madre."
+      ]
+    },
+    {
+      "id": "teo",
+      "name": "Teo",
+      "role": "Hermano de Mara",
+      "description": "Adolescente que conoce las calles y detecta patrones que los adultos ignoran.",
+      "visual_description": "Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original.",
+      "voice_description": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "relationships": {},
+      "traits": [
+        "observador",
+        "leal",
+        "impulsivo"
+      ],
+      "continuity_notes": [
+        "Conserva una fotografía familiar parcialmente quemada."
+      ]
+    },
+    {
+      "id": "ines",
+      "name": "Inés",
+      "role": "Archivista",
+      "description": "Antigua archivista municipal que conoce el origen de las señales.",
+      "visual_description": "Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original.",
+      "voice_description": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "relationships": {},
+      "traits": [
+        "prudente",
+        "inteligente",
+        "reservada"
+      ],
+      "continuity_notes": [
+        "Nunca revela toda la información en una sola conversación."
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "location": "Entrada del metro clausurado",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo"
+      ],
+      "action": "Mara abre una puerta oxidada usando la llave que venía dentro de la radio.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "¿Y si no deberíamos entrar?"
+        },
+        {
+          "character_id": "mara",
+          "text": "Llevamos diez años buscando una respuesta. No voy a marcharme ahora."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces no te separarás de mí."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Entrada subterránea cubierta de carteles antiguos y luces de emergencia. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 2,
+      "location": "Andén abandonado",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo"
+      ],
+      "action": "Un panel se activa al acercarse Teo. Muestra una fecha futura y el nombre de Mara.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "Esa fecha es mañana."
+        },
+        {
+          "character_id": "teo",
+          "text": "Pero el panel también muestra tu nombre y una hora que todavía no ha llegado."
+        },
+        {
+          "character_id": "mara",
+          "text": "Alguien sabía que vendríamos antes de que nosotros lo supiéramos."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Andén vacío, panel analógico encendido y polvo suspendido. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 3,
+      "location": "Vagón inmóvil",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo",
+        "ines"
+      ],
+      "action": "Una mujer aparece reflejada en el cristal, aunque el vagón está vacío. Es Inés.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "Si habéis llegado hasta aquí, el cielo ya os ha elegido."
+        },
+        {
+          "character_id": "mara",
+          "text": "¿Quién es usted? ¿Y qué sabe de mi madre?"
+        },
+        {
+          "character_id": "ines",
+          "text": "La conocí. Pero algunas respuestas pueden cambiar lo que recordáis."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Reflejo de Inés en un cristal oscuro, ambiente de suspense anime. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    }
+  ],
+  "cliffhanger": "Inés afirma que la madre de Mara sigue enviando mensajes desde la estación.",
+  "canon_facts": [
+    "Mara conserva la radio de su madre.",
+    "Teo conserva la fotografía familiar.",
+    "Inés conoce el proyecto del cielo y revela la verdad progresivamente."
+  ],
+  "deliverable": {
+    "format": "short",
+    "aspect_ratio": "9:16",
+    "target_seconds": [
+      30,
+      60
+    ]
+  }
+}

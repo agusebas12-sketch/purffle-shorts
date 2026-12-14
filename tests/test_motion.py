@@ -1,0 +1,313 @@
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageDraw
+
+from purffle_shorts.motion import (
+    MotionRenderError,
+    _pose,
+    compose_frame,
+    validate_manifest,
+)
+
+
+def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeypatch):
+    background = tmp_path / "background.png"
+    sprite_path = tmp_path / "sprite.png"
+    Image.new("RGB", (64, 64), "navy").save(background)
+    sprite = Image.new("RGBA", (16, 24), (0, 0, 0, 0))
+    ImageDraw.Draw(sprite).rectangle((2, 2, 14, 22), fill="red")
+    sprite.save(sprite_path)
+
+    layer = {
+        "sprite": sprite_path,
+        "keyframes": [
+            {"at": 0, "x": 0.5, "y": 0.5, "scale": 1.0, "rotation": 0.0},
+            {"at": 1, "x": 0.5, "y": 0.5, "scale": 1.0, "rotation": 0.0},
+        ],
+    }
+    cache = {}
+    resize_calls = []
+    original_resize = Image.Image.resize
+    resize_depth = 0
+
+    def counted_resize(image, size, *args, **kwargs):
+        nonlocal resize_depth
+        if resize_depth == 0:
+            resize_calls.append((image.size, size))
+        resize_depth += 1
+        try:
+            return original_resize(image, size, *args, **kwargs)
+        finally:
+            resize_depth -= 1
+
+    monkeypatch.setattr(Image.Image, "resize", counted_resize)
+    compose_frame(background, [layer], 0.0, (64, 64), cache)
+    compose_frame(background, [layer], 1.0, (64, 64), cache)
+
+    # One resize for the background and one for the character sprite total.
+    assert len(resize_calls) == 2
+    assert len(cache["sprite-transforms"]) == 1
+    assert next(iter(cache["sprite-transforms"].values())).size == (1, 1)
+
+
+def test_compose_frame_center_crops_background_without_stretching(tmp_path: Path):
+    background = tmp_path / "wide-background.png"
+    # The source has a wide 2:1 aspect ratio. Fitting it into a square
+    # should crop the left and right edges, not squeeze them.
+    image = Image.new("RGB", (200, 100), "green")
+    ImageDraw.Draw(image).rectangle((0, 0, 49, 99), fill="red")
+    ImageDraw.Draw(image).rectangle((150, 0, 199, 99), fill="blue")
+    image.save(background)
+
+    frame = compose_frame(background, [], 0.0, (100, 100))
+
+    assert frame.size == (100, 100)
+    assert frame.getpixel((0, 50)) == (0, 128, 0)
+    assert frame.getpixel((99, 50)) == (0, 128, 0)
+    assert frame.getpixel((50, 50)) == (0, 128, 0)
+
+def test_keyframes_interpolate_with_smoothstep():
+    frames = [
+        {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0},
+        {"at": 1, "x": 0.9, "y": 0.5, "scale": 2, "rotation": 20},
+    ]
+    pose = _pose(frames, 0.5)
+    assert pose["x"] == pytest.approx(0.5)
+    assert pose["scale"] == pytest.approx(1.5)
+    assert pose["rotation"] == pytest.approx(10)
+
+
+def test_manifest_requires_full_scene_keyframe_coverage(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 3,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0.2, "x": 0.2, "y": 0.7},
+                    {"at": 1, "x": 0.8, "y": 0.7},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="at=0"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_accepts_portrait_motion_and_composes_frame(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.25, "y": 0.7},
+                    {"at": 1, "x": 0.75, "y": 0.7, "scale": 1.2, "rotation": 5},
+                ],
+            }],
+        }],
+    }
+    width, height, fps, scenes = validate_manifest(data, tmp_path)
+    assert (width, height, fps) == (360, 640, 12)
+    frame = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.5, (width, height))
+    assert frame.size == (360, 640)
+    assert frame.getpixel((180, 448)) != (0, 0, 128)
+
+
+def test_manifest_keeps_original_animation_duration_when_scene_is_extended(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 15.64,
+            "animation_duration": 15.0,
+            "background": "bg.png",
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    assert scenes[0]["duration"] == pytest.approx(15.64)
+    assert scenes[0]["animation_duration"] == pytest.approx(15.0)
+
+
+def test_manifest_rejects_animation_duration_longer_than_extended_scene(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 15.0,
+            "animation_duration": 15.5,
+            "background": "bg.png",
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="fuera de rango"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_accepts_long_scene_duration(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {"schema_version": 1, "scenes": [{"duration": 121, "background": "bg.png"}]}
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    assert scenes[0]["duration"] == 121
+
+
+def test_manifest_rejects_excessive_total_duration(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [
+            {"duration": 450, "background": "bg.png"},
+            {"duration": 451, "background": "bg.png"},
+        ],
+    }
+    with pytest.raises(MotionRenderError, match="total"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_rejects_asset_path_escape(tmp_path: Path):
+    outside = tmp_path.parent / "outside.png"
+    Image.new("RGB", (320, 320), "navy").save(outside)
+    data = {
+        "schema_version": 1,
+        "scenes": [{"duration": 2, "background": "../outside.png"}],
+    }
+    with pytest.raises(MotionRenderError, match="fuera"):
+        validate_manifest(data, tmp_path)
+
+
+
+def test_expression_sprite_states_switch_during_animation(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "neutral.png")
+    Image.new("RGBA", (64, 128), (0, 255, 0, 255)).save(tmp_path / "talk.png")
+    data = {
+        "schema_version": 1,
+        "width": 320,
+        "height": 320,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "neutral.png",
+                "variants": {"neutral": "neutral.png", "talk": "talk.png"},
+                "state_keyframes": [
+                    {"at": 0, "state": "neutral"},
+                    {"at": 0.4, "state": "talk"},
+                    {"at": 1, "state": "neutral"},
+                ],
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    neutral = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.2, (320, 320))
+    talking = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.7, (320, 320))
+    assert neutral.getpixel((160, 160)) == (255, 0, 0)
+    assert talking.getpixel((160, 160)) == (0, 255, 0)
+
+
+def test_expression_state_must_reference_existing_variant(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "variants": {"neutral": "hero.png"},
+                "state_keyframes": [{"at": 0, "state": "neutral"}, {"at": 1, "state": "missing"}],
+                "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="variante existente"):
+        validate_manifest(data, tmp_path)
+
+def test_landscape_sprite_scale_uses_landscape_reference_canvas(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 1280,
+        "height": 720,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    frame = compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.5, (width, height))
+    # At native 16:9 resolution a 64x128 source sprite must remain 64x128,
+    # rather than being incorrectly reduced to approximately 36x72.
+    assert frame.getpixel((640, 360)) == (255, 0, 0)
+    assert frame.getpixel((608, 296)) == (255, 0, 0)
+    assert frame.getpixel((607, 296)) == (0, 0, 128)
+
+
+
+def test_compose_frame_reuses_decoded_assets_across_frames(tmp_path: Path, monkeypatch):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "width": 320,
+        "height": 320,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.4, "y": 0.5},
+                    {"at": 1, "x": 0.6, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    original_open = Image.open
+    opened = []
+
+    def counting_open(path, *args, **kwargs):
+        opened.append(Path(path))
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("purffle_shorts.motion.Image.open", counting_open)
+    cache = {}
+    first = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.0, (320, 320), cache
+    )
+    second = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 1.0, (320, 320), cache
+    )
+
+    assert first.size == second.size == (320, 320)
+    assert first.getpixel((128, 160)) == (255, 0, 0)
+    assert second.getpixel((192, 160)) == (255, 0, 0)
+    assert len(opened) == 2

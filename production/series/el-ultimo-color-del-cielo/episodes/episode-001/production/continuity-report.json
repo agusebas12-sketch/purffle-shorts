@@ -1,0 +1,13 @@
+{
+  "series": "el-ultimo-color-del-cielo",
+  "episode_number": 1,
+  "checks": [
+    {
+      "level": "ok",
+      "code": "continuity-clean",
+      "message": "No se detectaron conflictos estructurales."
+    }
+  ],
+  "prior_episode_count": 0,
+  "prior_canon_facts": []
+}

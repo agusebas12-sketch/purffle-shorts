@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "description": "Identidades vocales persistentes de la serie. Copia este archivo a la raíz de la serie como voice-registry.json.",
+  "characters": {
+    "mara": {
+      "engine": "edge_tts",
+      "voice_id": "es-MX-DaliaNeural",
+      "locale": "es-MX",
+      "style": "juvenil, cálida y energética",
+      "prosody": {
+        "rate": "-4%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    },
+    "teo": {
+      "engine": "edge_tts",
+      "voice_id": "es-MX-JorgeNeural",
+      "locale": "es-MX",
+      "style": "juvenil, natural y decidido",
+      "prosody": {
+        "rate": "+3%",
+        "pitch": "+2Hz",
+        "volume": "+0%"
+      }
+    },
+    "ines": {
+      "engine": "edge_tts",
+      "voice_id": "es-MX-DaliaNeural",
+      "locale": "es-MX",
+      "style": "dulce y sensible",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "-1Hz",
+        "volume": "+0%"
+      }
+    },
+    "madre": {
+      "engine": "edge_tts",
+      "voice_id": "es-MX-DaliaNeural",
+      "locale": "es-MX",
+      "style": "adulta, cálida y protectora",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    }
+  }
+}

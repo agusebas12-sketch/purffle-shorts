@@ -1,8 +1,13 @@
 """The soundtrack pass: two-pass loudness normalisation, exact length, music ducking, silence."""
 
+import json
 import subprocess
+from pathlib import Path
+
+import pytest
 
 from purffle_shorts import ffmpeg
+from purffle_shorts.audio import AudioProductionError, validate_audio_manifest
 from purffle_shorts.render import mix_audio
 
 from .conftest import needs_ffmpeg
@@ -131,3 +136,126 @@ def test_voice_cache_only_voices_what_changed(settings, tmp_path, monkeypatch):
     assert [w.text for w in b.words][:3] == [w.text for w in a.words][:3]
     tts.synthesize_lines(lines, tmp_path / "three", s.with_overrides(voice_cache=False))
     assert len(calls) == 5
+
+
+# Character audio production manifest validation
+
+
+def test_series_audio_manifest_validates_character_voice_and_dialogue(tmp_path):
+    data = {
+        "schema_version": 1,
+        "characters": {"lira": "es-ES-ElviraNeural"},
+        "scenes": [{"duration": 12, "dialogue": [{"character_id": "lira", "text": "No te vayas."}]}],
+    }
+    prepared = validate_audio_manifest(data, tmp_path)[0]
+    assert prepared["duration"] == 12
+    assert prepared["scenes"][0]["dialogue"][0]["character_id"] == "lira"
+
+
+def test_series_audio_manifest_rejects_unknown_speaker(tmp_path):
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": [{"character_id": "unknown", "text": "Hola"}]}]}
+    with pytest.raises(AudioProductionError, match="sin voz"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_series_audio_manifest_rejects_music_path_traversal(tmp_path):
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": []}], "music": "../outside.mp3"}
+    with pytest.raises(AudioProductionError, match="escapa"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_series_audio_manifest_accepts_timed_effects(tmp_path):
+    effect = tmp_path / "impact.wav"
+    effect.write_bytes(b"audio")
+    data = {"schema_version": 1, "characters": {"lira": "voice"},
+            "scenes": [{"duration": 5, "dialogue": []}],
+            "effects": [{"file": "impact.wav", "at": 2, "volume": 0.5}]}
+    assert validate_audio_manifest(data, tmp_path)[0]["effects"][0]["at"] == 2
+
+
+
+def test_chatterbox_manifest_accepts_series_root_reference_audio(tmp_path):
+    series = tmp_path / "series"
+    episode = series / "episodes" / "episode-001" / "production"
+    references = series / "voice-references"
+    episode.mkdir(parents=True)
+    references.mkdir()
+    (references / "mara.wav").write_bytes(b"reference")
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-v1"},
+        "voice_reference_root": str(series),
+        "voice_configs": {
+            "mara": {
+                "engine": "chatterbox",
+                "model": "multilingual-v3",
+                "reference_audio": "voice-references/mara.wav",
+                "exaggeration": 0.7,
+                "cfg_weight": 0.45,
+            }
+        },
+        "scenes": [{"duration": 5, "dialogue": [{"character_id": "mara", "text": "¡Vamos!"}]}],
+    }
+    prepared = validate_audio_manifest(data, episode)[0]
+    assert prepared["voice_configs"]["mara"]["reference_audio"] == references / "mara.wav"
+    assert prepared["voice_configs"]["mara"]["exaggeration"] == 0.7
+
+
+def test_chatterbox_manifest_rejects_reference_root_outside_series(tmp_path):
+    outside = tmp_path.parent / "outside"
+    outside.mkdir(exist_ok=True)
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-v1"},
+        "voice_reference_root": str(outside),
+        "voice_configs": {"mara": {"engine": "chatterbox", "reference_audio": "mara.wav"}},
+        "scenes": [{"duration": 5, "dialogue": [{"character_id": "mara", "text": "¡Vamos!"}]}],
+    }
+    with pytest.raises(AudioProductionError, match="raíz de la serie"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_render_dialogue_audio_writes_measured_per_character_timeline(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from purffle_shorts.audio import render_dialogue_audio
+
+    manifest = tmp_path / "audio-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {"mara": "voice-a", "teo": "voice-b"},
+        "scenes": [{
+            "duration": 8,
+            "dialogue": [
+                {"character_id": "mara", "text": "Primera frase."},
+                {"character_id": "teo", "text": "Segunda frase."},
+            ],
+        }],
+    }), encoding="utf-8")
+
+    async def fake_synthesize(text, voice, destination):
+        Path(destination).write_bytes(b"speech-clip")
+
+    def fake_run(command, **kwargs):
+        if "-show_entries" in command:
+            return SimpleNamespace(returncode=0, stdout="1.5", stderr="")
+        Path(command[-1]).write_bytes(b"mixed-audio")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("purffle_shorts.audio.subprocess.run", fake_run)
+    timing_path = tmp_path / "audio-timing.json"
+    render_dialogue_audio(
+        manifest, tmp_path / "episode.mp3", synthesize=fake_synthesize,
+        ffmpeg="ffmpeg", ffprobe="ffprobe", timing_output=timing_path,
+    )
+
+    timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    assert [row["character_id"] for row in timing["dialogue"]] == ["mara", "teo"]
+    assert [row["scene_index"] for row in timing["dialogue"]] == [0, 0]
+    assert timing["dialogue"][0]["start"] == pytest.approx(1.55)
+    assert timing["dialogue"][0]["end"] == pytest.approx(3.05)
+    assert timing["dialogue"][1]["start"] == pytest.approx(4.95)
+    assert timing["dialogue"][1]["end"] == pytest.approx(6.45)
+

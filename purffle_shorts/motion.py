@@ -1,0 +1,279 @@
+"""Offline 2D cut-out animation renderer for Purffle.
+
+Composites supplied transparent character sprites over scene backgrounds and interpolates
+position/scale/rotation keyframes. It is genuine per-frame character-layer motion, not
+generative AI animation. All assets are user-supplied; no network, API, or publishing.
+"""
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageOps
+
+
+class MotionRenderError(ValueError):
+    """Invalid motion manifest or unavailable local rendering dependency."""
+
+
+def _number(value: Any, label: str, minimum: float, maximum: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise MotionRenderError(f"{label} debe ser numérico.")
+    result = float(value)
+    if not math.isfinite(result) or not minimum <= result <= maximum:
+        raise MotionRenderError(f"{label} fuera de rango ({minimum}–{maximum}).")
+    return result
+
+
+def _keyframes(layer: dict) -> list[dict]:
+    frames = layer.get("keyframes")
+    if not isinstance(frames, list) or len(frames) < 2:
+        raise MotionRenderError("Cada personaje necesita al menos dos keyframes.")
+    previous = -1.0
+    clean = []
+    for frame in frames:
+        if not isinstance(frame, dict):
+            raise MotionRenderError("Keyframe no válido.")
+        at = _number(frame.get("at"), "keyframe.at", 0, 1)
+        if at <= previous:
+            raise MotionRenderError("Los keyframes deben estar ordenados y no repetirse.")
+        previous = at
+        clean.append({
+            "at": at,
+            "x": _number(frame.get("x"), "keyframe.x", -1, 2),
+            "y": _number(frame.get("y"), "keyframe.y", -1, 2),
+            "scale": _number(frame.get("scale", 1), "keyframe.scale", 0.05, 4),
+            "rotation": _number(frame.get("rotation", 0), "keyframe.rotation", -180, 180),
+        })
+    if clean[0]["at"] != 0 or clean[-1]["at"] != 1:
+        raise MotionRenderError("Los keyframes deben cubrir toda la escena: at=0 y at=1.")
+    return clean
+
+
+def _asset_path(base: Path, relative: str, label: str) -> Path:
+    root = base.resolve()
+    candidate = (root / relative).resolve()
+    if candidate != root and root not in candidate.parents:
+        raise MotionRenderError(f"Ruta de {label} fuera de la carpeta del manifiesto.")
+    return candidate
+
+
+def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]]:
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise MotionRenderError("Se requiere un manifiesto motion schema_version=1.")
+    width = data.get("width", 720)
+    height = data.get("height", 1280)
+    fps = data.get("fps", 24)
+    if not isinstance(width, int) or not isinstance(height, int) or width < 160 or height < 160 or width > 1920 or height > 1920:
+        raise MotionRenderError("Resolución no válida (160–1920 px por lado).")
+    if not isinstance(fps, int) or not 12 <= fps <= 30:
+        raise MotionRenderError("FPS debe estar entre 12 y 30.")
+    scenes = data.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise MotionRenderError("El manifiesto necesita al menos una escena.")
+    total = 0.0
+    prepared = []
+    for index, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise MotionRenderError(f"Escena {index} no válida.")
+        duration = _number(scene.get("duration"), f"scene[{index}].duration", 0.5, 900)
+        total += duration
+        if total > 900:
+            raise MotionRenderError("La duración total supera 15 minutos.")
+        background = _asset_path(base, str(scene.get("background", "")), "fondo")
+        if not background.is_file() or background.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise MotionRenderError(f"Fondo de escena inexistente o no compatible: {background}")
+        layers = scene.get("layers", [])
+        if not isinstance(layers, list):
+            raise MotionRenderError("layers debe ser una lista.")
+        clean_layers = []
+        for layer in layers:
+            if not isinstance(layer, dict):
+                raise MotionRenderError("Capa de personaje no válida.")
+            sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
+            if not sprite.is_file() or sprite.suffix.lower() != ".png":
+                raise MotionRenderError(f"Sprite PNG inexistente: {sprite}")
+            variants_data = layer.get("variants", {})
+            if not isinstance(variants_data, dict):
+                raise MotionRenderError("variants debe ser un mapa de estados a archivos PNG.")
+            variants = {}
+            for state, relative_path in variants_data.items():
+                if not isinstance(state, str) or not state or not isinstance(relative_path, str):
+                    raise MotionRenderError("Cada variante necesita un nombre de estado y una ruta PNG.")
+                variant_path = _asset_path(base, relative_path, "variante")
+                if not variant_path.is_file() or variant_path.suffix.lower() != ".png":
+                    raise MotionRenderError(f"Sprite de variante inexistente: {variant_path}")
+                variants[state] = variant_path
+            state_frames = layer.get("state_keyframes", [])
+            if not isinstance(state_frames, list):
+                raise MotionRenderError("state_keyframes debe ser una lista.")
+            clean_states = []
+            previous_state_at = -1.0
+            for state_frame in state_frames:
+                if not isinstance(state_frame, dict) or state_frame.get("state") not in variants:
+                    raise MotionRenderError("Cada estado facial debe referenciar una variante existente.")
+                at = _number(state_frame.get("at"), "state_keyframe.at", 0, 1)
+                if at <= previous_state_at:
+                    raise MotionRenderError("Los estados faciales deben estar ordenados y no repetirse.")
+                previous_state_at = at
+                clean_states.append({"at": at, "state": state_frame["state"]})
+            if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
+                raise MotionRenderError("Los estados faciales deben cubrir la escena: at=0 y at=1.")
+            clean_layers.append({
+                "sprite": sprite, "keyframes": _keyframes(layer),
+                "variants": variants, "state_keyframes": clean_states,
+            })
+        animation_duration = _number(
+            scene.get("animation_duration", duration),
+            f"scene[{index}].animation_duration", 0.5, duration,
+        )
+        prepared.append({
+            "duration": duration, "animation_duration": animation_duration,
+            "background": background, "layers": clean_layers,
+        })
+    return width, height, fps, prepared
+
+
+def _pose(frames: list[dict], progress: float) -> dict:
+    for left, right in zip(frames, frames[1:]):
+        if left["at"] <= progress <= right["at"]:
+            span = right["at"] - left["at"]
+            t = (progress - left["at"]) / span
+            # Smoothstep eases motion at both ends of each keyframe segment.
+            t = t * t * (3 - 2 * t)
+            return {key: left[key] + (right[key] - left[key]) * t for key in ("x", "y", "scale", "rotation")}
+    return frames[-1]
+
+
+def _cached_image(cache: dict, key: tuple, path: Path, mode: str) -> Image.Image:
+    """Load and decode an image once per render, retaining only converted pixels."""
+    if key not in cache:
+        with Image.open(path) as source:
+            cache[key] = source.convert(mode)
+    return cache[key]
+
+
+def compose_frame(
+    background_path: Path,
+    layers: list[dict],
+    progress: float,
+    size: tuple[int, int],
+    asset_cache: dict | None = None,
+) -> Image.Image:
+    """Compose one frame, optionally reusing decoded and resized source assets."""
+    width, height = size
+    cache = asset_cache if asset_cache is not None else {}
+    # Sprite assets are authored against an orientation-matched 720x1280
+    # portrait or 1280x720 landscape canvas. Using portrait dimensions for
+    # landscape output incorrectly shrinks every character to 56.25% at 16:9.
+    if width >= height:
+        scale_factor = min(width / 1280, height / 720)
+    else:
+        scale_factor = min(width / 720, height / 1280)
+
+    background_key = ("background", background_path.resolve(), size)
+    if background_key not in cache:
+        background = _cached_image(
+            cache, ("background-source", background_path.resolve()), background_path, "RGB"
+        )
+        # Fill the output canvas without distorting the source artwork.
+        # Center-crop excess edges when the source and output aspect ratios differ.
+        cache[background_key] = ImageOps.fit(
+            background, size, method=Image.Resampling.LANCZOS,
+            centering=(0.5, 0.5),
+        ).convert("RGBA")
+    canvas = cache[background_key].copy()
+
+    for layer in layers:
+        sprite_path = layer["sprite"]
+        if layer.get("state_keyframes"):
+            active_state = layer["state_keyframes"][0]["state"]
+            for state_frame in layer["state_keyframes"]:
+                if state_frame["at"] > progress:
+                    break
+                active_state = state_frame["state"]
+            sprite_path = layer["variants"][active_state]
+
+        sprite = _cached_image(
+            cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
+        )
+        pose = _pose(layer["keyframes"], progress)
+        target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
+        target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
+        # Normalize floating-point interpolation noise so an unchanged pose
+        # maps to the same cache entry on every frame.
+        rotation = round(float(pose["rotation"]), 6)
+        transform_key = (
+            str(sprite_path.resolve()), target_width, target_height, rotation,
+        )
+        transform_cache = cache.setdefault("sprite-transforms", {})
+        if transform_key not in transform_cache:
+            # Scale/rotation often stay constant for many frames. Reuse the
+            # transformed cut-out instead of resampling it on every frame.
+            transformed = sprite.resize(
+                (target_width, target_height), Image.Resampling.LANCZOS
+            )
+            if rotation:
+                transformed = transformed.rotate(
+                    rotation, resample=Image.Resampling.BICUBIC, expand=True
+                )
+            # Bound memory when a continuously changing scale creates new
+            # transform keys throughout a long render.
+            if len(transform_cache) >= 32:
+                transform_cache.pop(next(iter(transform_cache)))
+            transform_cache[transform_key] = transformed
+        transformed = transform_cache[transform_key]
+        center_x = round(pose["x"] * width)
+        center_y = round(pose["y"] * height)
+        canvas.alpha_composite(
+            transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
+        )
+    return canvas.convert("RGB")
+
+def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -> Path:
+    """Render a motion manifest to MP4 with the local FFmpeg binary."""
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    output_path = Path(output_path).expanduser().resolve()
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MotionRenderError(f"No se pudo leer el manifiesto: {exc}") from exc
+    width, height, fps, scenes = validate_manifest(data, manifest_path.parent)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise MotionRenderError("FFmpeg no está instalado. Instálalo localmente para renderizar.")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "20", "-pix_fmt", "yuv420p", str(output_path),
+    ]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert process.stdin is not None
+        # Keep decoded source images and size-specific backgrounds for the full render.
+        asset_cache: dict = {}
+        for scene in scenes:
+            count = max(1, round(scene["duration"] * fps))
+            animation_frames = max(1, round(scene["animation_duration"] * fps))
+            for index in range(count):
+                progress = min(index / max(1, animation_frames - 1), 1.0)
+                frame = compose_frame(
+                    scene["background"], scene["layers"], progress,
+                    (width, height), asset_cache,
+                )
+                process.stdin.write(frame.tobytes())
+        process.stdin.close()
+        stderr = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
+        code = process.wait()
+    except Exception:
+        process.kill()
+        process.wait()
+        raise
+    if code != 0 or not output_path.is_file() or output_path.stat().st_size == 0:
+        raise MotionRenderError("FFmpeg no pudo crear el vídeo: " + stderr[-1200:])
+    return output_path

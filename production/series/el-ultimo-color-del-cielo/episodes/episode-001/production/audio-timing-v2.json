@@ -1,0 +1,23 @@
+{
+  "duration": 45.54,
+  "scenes": [
+    {
+      "scene_index": 0.0,
+      "original_duration": 15.0,
+      "duration": 15.065999999999999,
+      "start": 0.0
+    },
+    {
+      "scene_index": 1.0,
+      "original_duration": 15.0,
+      "duration": 15.473999999999998,
+      "start": 15.065999999999999
+    },
+    {
+      "scene_index": 2.0,
+      "original_duration": 15.0,
+      "duration": 15.0,
+      "start": 30.54
+    }
+  ]
+}

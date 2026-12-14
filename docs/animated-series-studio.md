@@ -1,0 +1,268 @@
+# Purffle Animated Series Studio — architecture
+
+## Product contract
+
+Purffle is an original short-form animated-series studio. Every story is serialized into seasons of at least five short vertical episodes (9:16), each designed for roughly 30–60 seconds. It supports every story genre and a visual direction selected per story. A series may use anime, 2D, stylized 3D, manhwa/comic, cinematic or mixed art direction. No fruit characters, no Roblox-specific art direction, and no imitation of protected franchises or existing characters.
+
+## Production pipeline
+
+1. **Series brief** — title, premise, genre mix, language and audience. Every deliverable is a short vertical episode (9:16).
+2. **World bible** — setting, timeline, rules, geography, factions, terminology and canon constraints.
+3. **Character bible** — stable IDs, names, roles, personality, visual description, voice direction, relationships and continuity notes.
+4. **Season planner** — season objective, episode arcs, reveals, pacing and a canon timeline.
+5. **Episode writer** — scene-by-scene screenplay with dialogue, action, shot intent, duration and references to existing character/world IDs.
+6. **Continuity review** — validate facts against prior episodes and flag contradictions before production.
+7. **Art direction** — per-series style guide, palette, model sheets, environment references and prompt templates.
+8. **Scene production** — create/reuse backgrounds, character poses, shot assets and motion instructions through pluggable providers.
+9. **Audio** — character voice assignment, dialogue timing, narration, music and sound effects.
+10. **Assembly** — render each short vertical episode (initial target 30–60 seconds) as one chapter in a continuing story.
+11. **Quality gate** — inspect continuity, subtitles, audio levels, aspect ratio, rights/safety and render integrity.
+12. **Distribution preparation** — export metadata and assets. Existing YouTube/Instagram/TikTok integrations remain isolated from creative generation.
+
+## Target architecture
+
+- `SeriesProject`: durable project metadata and selected formats.
+- `WorldBible`: canon rules, places, timeline, factions and glossary.
+- `Character`: stable character identity and appearance/voice references.
+- `SeasonPlan`: episode order, arcs, cliffhangers and planned reveals.
+- `Episode`: screenplay, scene list, continuity references and deliverable state.
+- `StyleProfile`: medium, palette, line/render treatment, camera language and negative constraints.
+- `AssetRegistry`: immutable asset IDs, hashes, provenance, licenses and character/style references.
+- `SceneEngine`: provider-neutral scene/shot descriptions and asset selection.
+- `VoiceEngine`: voice casting, dialogue synthesis and timing.
+- `RenderEngine`: 9:16 vertical short episodes only.
+- `ContinuityEngine`: canon retrieval and contradiction checks.
+- `DistributionAdapter`: platform-specific packaging, not story authoring.
+
+The implemented foundations in `purffle_shorts/series.py` provide validated, serializable series, world bible, character, season, episode and scene records; atomic JSON persistence; season/episode management; and screenplay-manifest export. The dashboard now links to a standalone browser-based Series Lab (`/static/series-studio.html`) for editing a series bible, cast, seasons, episodes and scenes, saving locally in the browser, importing/exporting JSON and downloading storyboard/production manifests. `purffle_shorts/series_studio.py` adds per-style art-direction guides, canon/continuity reports, production quality checks and offline production-pack export (storyboard, scene/character asset prompts, voice plan and handoff manifests). The CLI exposes `series init`, `list`, `season-add`, `episode-add`, `episode-list`, `outline`, `screenplay`, `quality-check`, `production-pack` and `render`. The offline `story_engine.py` creates editable, genre-aware beat sheets with timed scene slots for vertical shorts, plus prior-episode canon context. The Series Lab UI includes the same offline outline workflow and downloads a JSON beat sheet. It is an outline engine, not a finished dialogue writer, and makes no external AI/API calls. The render command uses the existing FFmpeg/voice pipeline, supplied scene PNGs, local-only visuals and a free Edge/system voice fallback; it always forces upload off. It applies Ken Burns camera movement to the supplied stills, so this is animated editing rather than full character-motion synthesis. These are real production-preparation tools; they do not yet synthesize final images, animated footage or voice audio.
+
+## Storage layout
+
+```text
+data/series/<series-slug>/
+  series.json
+  world-bible.json
+  style-profile.json
+  characters/<character-id>.json
+  seasons/season-01.json
+  episodes/episode-001/
+    screenplay.json
+    continuity-report.json
+    assets/
+    audio/
+    renders/
+      short-9x16.mp4
+```
+
+Project files are durable source-of-truth data. Generated media is stored separately and can be rebuilt from its manifests. Existing SQLite video history remains intact; series data should not be mixed into upload history.
+
+## Implementation milestones
+
+- **M1 — project model:** series/character/episode schema, validation, persistence and tests. (Implemented.)
+- **M2 — creative planning:** world bible, season planner, scene/dialogue schema, episode CLI and screenplay-manifest export. (Implemented in this PR.)
+- **M2b — Studio UI and assisted writing:** visual project editor and season/episode planner UI (implemented); offline genre-aware timed beat-sheet engine (implemented); optional full screenplay writer with scene/dialogue validation (implemented in this PR; local Ollama by default, remote providers require an explicit flag).
+- **M3 — visual production:** style profiles, character reference sheets, asset registry and pluggable image/animation backends.
+- **M4 — audio and editing:** stable voice casting, dialogue timing, music/SFX, chapter assembly and bespoke short edits.
+- **M5 — continuity and quality:** canon checks, episode state machine, resumable production and human approval.
+- **M6 — distribution:** reuse current integrations behind explicit approval gates; TikTok remains inbox/drafts only.
+
+## Operational safeguards
+
+- No changes to GitHub secrets, OAuth credentials, Supabase or Render configuration.
+- No workflow dispatches or real uploads as part of creative development.
+- The legacy Daily Spanish Short workflow is disabled on this branch: its schedule and publishing steps are removed, and manual invocation exits safely. This change must be merged before the default-branch schedule is actually disabled.
+- Do not merge the existing Roblox-style PR as-is. Reuse concepts only after replacing its art direction and validating the new project model.
+- Provider adapters must declare cost and local/offline capability. Free/local is the default; paid APIs require explicit opt-in.
+- Never publish an episode that has not passed the quality gate and explicit release approval.
+
+
+## Render an episode from supplied artwork
+
+1. Export a package:
+   `purffle-shorts series production-pack --series <slug> --number 1`
+2. Create one original scene image for every scene at the exact `suggested_path` listed in `asset-manifest.json` (PNG).
+3. Render a vertical episode:
+   `purffle-shorts series render --series <slug> --number 1 --format short`
+4. No horizontal chapter is produced: Purffle delivers vertical 9:16 Shorts only.
+
+The renderer does not call an LLM or paid image API, and it never uploads. Each scene still is given a Ken Burns camera move, captions and narration. Full character animation and generated art are separate future engines; the renderer will not pretend still images are character animation.
+
+## Full screenplay writing (local-first)
+
+Create the series and episode using the existing `series init` and `episode-add` commands, then run:
+
+```bash
+purffle-shorts series write --series <slug> --number 1 --format short
+```
+
+The writer uses Ollama locally (`llama3.1` by default), with no paid API call or automatic remote fallback. Install/run Ollama and pull a compatible model first. To deliberately use the remote provider configured in the environment, add `--allow-remote`; that provider may incur costs. The generated screenplay includes scene action, character dialogue, shot/camera direction, visual prompts, sound notes, timing, cliffhanger and new canon facts. It validates scene numbering, character references and duration before saving.
+
+This is a full text screenplay and production handoff, not generated visual media. It does not create character model sheets or PNGs, animate bodies/faces, synthesize per-character voices, or publish. Those require compatible visual/motion/audio engines and remain separate milestones. The old daily content workflow now exits without publishing, pending merge of this PR.
+
+
+## Offline 2D character-layer animation
+
+The new `series animate` command adds a practical, free motion stage between artwork preparation and final editing. It composites transparent PNG character cut-outs over supplied scene backgrounds and interpolates per-character position, scale and rotation with eased keyframes. This produces actual frame-by-frame movement of character layers; it is not AI-generated full-body animation, skeletal rigging or lip-sync. Character art and scene backgrounds must be supplied by the creator.
+
+Example `motion.json` (paths are relative to the manifest file):
+
+```json
+{
+  "schema_version": 1,
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "scenes": [
+    {
+      "duration": 4,
+      "background": "art/station.png",
+      "layers": [
+        {
+          "sprite": "characters/lira.png",
+          "keyframes": [
+            {"at": 0, "x": 0.2, "y": 0.72, "scale": 1},
+            {"at": 1, "x": 0.72, "y": 0.72, "scale": 1.08, "rotation": 3}
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Run:
+
+```bash
+purffle-shorts series animate --manifest path/to/motion.json --output renders/scene-motion.mp4
+```
+
+The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
+
+
+### Integrated production handoff
+
+Every new production pack now also includes `motion-manifest.json`. It is pre-populated with each scene background path, transparent sprite paths for the characters present in that scene, duration, and editable start/end motion keyframes. The asset manifest now requests both a character model reference and a separate transparent full-body sprite. These are prompts and file slots only; the pack does not claim that artwork has been generated.
+
+After placing the PNG backgrounds and transparent character sprites at the exact paths listed in `asset-manifest.json`, review the motion keyframes in `motion-manifest.json` and render from the production directory:
+
+```bash
+purffle-shorts series animate --manifest motion-manifest.json --output renders/episode-motion.mp4
+```
+
+The renderer rejects asset paths that escape the production directory. It is configured for short vertical episodes; each season must contain at least five planned chapters. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
+
+
+## Character dialogue soundtrack (new)
+
+The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS or optional Chatterbox voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Stable character IDs map to persistent voice identities in the series-level registry. Edge TTS requires network access to its free service; Chatterbox runs locally and requires its optional model dependencies and a per-character reference recording. Neither backend uploads audio. Music and effects must be files the creator is entitled to use.
+
+Create an `audio-manifest.json` beside the episode assets:
+
+```json
+{
+  "schema_version": 1,
+  "characters": {
+    "lira": "es-ES-ElviraNeural",
+    "daren": "es-ES-AlvaroNeural"
+  },
+  "scenes": [
+    {
+      "duration": 12,
+      "dialogue": [
+        {"character_id": "lira", "text": "No deberías haber vuelto."},
+        {"character_id": "daren", "text": "No tenía otra opción."}
+      ]
+    },
+    {
+      "duration": 8,
+      "dialogue": [
+        {"character_id": "lira", "text": "Entonces dime la verdad."}
+      ]
+    }
+  ],
+  "music": "audio/atmosphere.mp3",
+  "effects": [
+    {"file": "audio/door-hit.wav", "at": 12.5, "volume": 0.65}
+  ]
+}
+```
+
+Run:
+
+```bash
+purffle-shorts series audio --manifest audio-manifest.json --output renders/episode-audio.mp3
+```
+
+The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs; choose them from the existing `purffle-shorts voices --lang es` command. The first implementation uses evenly spaced dialogue starts within each scene; precise word-level acting, emotional performance, lip-sync and locally hosted neural voices remain future improvements. It never publishes or touches platform credentials.
+
+
+## Visual generation: Cloudflare free allowance or local ComfyUI
+
+For Android-first production, Purffle supports Cloudflare Workers AI with **FLUX.1 Schnell** as an optional hosted image generator. Cloudflare documents an included allowance of 10,000 Neurons per day; usage from all projects in the same Cloudflare account shares that allowance. The adapter restricts itself to FLUX.1 Schnell, four steps, and a local safety ledger of at most 10 generated images per UTC day. The ledger is a conservative guard, not an account-wide meter: check the Cloudflare AI usage dashboard before generating, especially if other Workers AI projects use the same account. No credits are purchased automatically and no paid provider is enabled.
+
+Set these variables in the local `.env` file (never commit real values):
+
+```dotenv
+CLOUDFLARE_ACCOUNT_ID=your-account-id
+CLOUDFLARE_API_TOKEN=your-workers-ai-run-token
+```
+
+Create a Cloudflare API token with Workers AI `Run` permission. Generate artwork for an episode:
+
+```bash
+purffle-shorts series visuals --provider cloudflare --manifest path/to/asset-manifest.json
+```
+
+Or generate missing artwork as part of the full episode workflow:
+
+```bash
+purffle-shorts series produce --production-dir path/to/episode/production --cloudflare
+```
+
+The adapter reads only the image paths referenced by `motion-manifest.json`, converts scene images to 720×1280 portrait PNGs, and asks for magenta chroma-key character backgrounds before converting sprites to transparent PNGs. Review the generated art and sprite edges before treating the episode as release-ready; model output and chroma-key cleanup are not guaranteed to be perfect. Usage is tracked locally in `~/.purffle/cloudflare-ai-usage.json`.
+
+Local ComfyUI remains available as an alternative when a compatible computer/server is available. Export its workflow using **Save (API Format)**; it must include positive and negative text nodes (defaults `6` and `7`). Run:
+
+```bash
+purffle-shorts series visuals --provider comfyui --manifest path/to/asset-manifest.json --workflow path/to/workflow_api.json
+```
+
+The default server is `http://127.0.0.1:8188`; remote hosts are rejected unless the operator explicitly passes `--allow-remote`. Override node IDs with `--positive-node` and `--negative-node`. Neither provider uploads or publishes. The 2D renderer still uses cut-out/keyframe animation; facial rigging, phoneme-accurate lip-sync and automatic motion planning remain future work.
+
+
+### Expression and mouth-state animation
+
+The 2D renderer also supports per-layer PNG variants (for example `neutral`, `blink`, `talk`, `smile`, `sad`) and normalized `state_keyframes`. At render time it switches the visible transparent sprite at the specified points while the same layer continues its body position/scale/rotation animation. This enables manually authored facial-expression and mouth-flap sequences without a paid service. The variants must be aligned PNG exports from the same character model; the renderer does not invent facial art or claim phoneme-accurate lip-sync. Independent layers can be used for torso, head, arms and face parts to form a cut-out puppet rig.
+
+Example layer:
+
+```json
+{
+  "sprite": "assets/characters/hero-neutral.png",
+  "variants": {
+    "neutral": "assets/characters/hero-neutral.png",
+    "talk": "assets/characters/hero-mouth-open.png",
+    "blink": "assets/characters/hero-blink.png"
+  },
+  "state_keyframes": [
+    {"at": 0, "state": "neutral"},
+    {"at": 0.2, "state": "talk"},
+    {"at": 0.45, "state": "neutral"},
+    {"at": 0.7, "state": "blink"},
+    {"at": 1, "state": "neutral"}
+  ]
+}
+```
+
+
+## Persistent character voice identities
+
+Each series can keep a `voice-registry.json` at its series root (the same directory that contains `episodes/`). The registry is independent of episode audio plans, so a character's casting and prosody can be reused across every episode and season. The episode audio builder discovers this file automatically and applies matching stable character IDs; characters not listed keep their episode-level assignment.
+
+Start from `docs/voice-registry.example.json`, copy it to the series root as `voice-registry.json`, then edit each character's `voice_id`, `locale`, `style` and `prosody`. The example contains the previous Edge TTS assignments only as compatibility placeholders, not as approved final casting. Existing MP3s are never regenerated or overwritten by editing the registry.
+
+The registry also records the engine, model, locale, style, relative reference-audio path and per-character expressive settings. The audio renderer now supports both the default `edge_tts` backend and an optional `chatterbox` backend. Chatterbox uses the official multilingual V3 Python API (`ChatterboxMultilingualTTS`) with Spanish language ID, a separate reference recording for each character, and adjustable `exaggeration` / `cfg_weight` values. It loads the model once per process, writes temporary WAV output and converts it to MP3 with local FFmpeg. It never uploads reference recordings.
+
+For Chatterbox, install the optional extra in a compatible Python environment with `pip install -e ".[chatterbox]"`. This downloads a large PyTorch/model dependency stack and model weights on first use; it is not part of the default install and is not guaranteed to fit or run on Android/Termux/proot. Do not install it on the phone until the hardware and wheel compatibility have been checked. The current Android workflow should continue using Edge TTS while the Chatterbox backend is validated on a capable computer or hosted inference environment. Chatterbox is an archived, unmaintained research project; pin and test the exact dependency set before production use.
+
+For every character, place a clean WAV reference recording (ideally 6–12 seconds of clear speech, no music, one speaker) under `voice-references/` at the series root. Use only a voice recording you own or have explicit permission to use. Copy `docs/voice-registry.chatterbox.example.json` to the series root as `voice-registry.json`, then adjust each character's reference path and stable voice ID. The registry validates that references remain within the series tree. Each character keeps its own reference and casting across episodes; emotion intensity is controlled with `exaggeration` and `cfg_weight`, not by changing the stable voice ID. This is expressive synthesis, not a guarantee of exact acting, professional Mexican dubbing, or perfect accent fidelity. Existing MP3s are not touched unless a new render is explicitly requested.

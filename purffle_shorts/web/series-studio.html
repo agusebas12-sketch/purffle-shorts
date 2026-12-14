@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Purffle · Series Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#101117;--panel:#191b25;--line:#303341;--ink:#f4f2f8;--muted:#a6a4b2;--accent:#b9a2ff;--bad:#ff9d9d;--good:#9be2bd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{padding:22px max(18px,calc((100vw - 1100px)/2));border-bottom:1px solid var(--line);background:#151620}
+header small{color:var(--accent);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(25px,5vw,38px);margin:5px 0}header p{color:var(--muted);margin:0}
+main{max-width:1100px;margin:auto;padding:20px;display:grid;grid-template-columns: minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}
+section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:18px 0 8px;color:var(--accent)}
+label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input,textarea,select{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:#11131a;color:var(--ink);font:inherit}
+textarea{min-height:80px;resize:vertical}button{border:1px solid var(--line);background:#292b38;color:var(--ink);padding:10px 13px;border-radius:9px;font-weight:650;cursor:pointer}
+button.primary{background:var(--accent);color:#171321;border-color:var(--accent)}button:disabled{opacity:.45}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#141620}
+.item strong{display:block}.muted{color:var(--muted)}.status{padding:12px;border-radius:10px;background:#11131a;color:var(--muted);white-space:pre-wrap}
+.good{color:var(--good)}.bad{color:var(--bad)}.pill{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:12px}
+footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-size:13px}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:12px}.row{grid-template-columns:1fr}section,.panel{padding:14px}}
+</style></head>
+<body>
+<header><small>PURFFLE · ORIGINAL STORIES</small><h1>Series Studio</h1><p>Construye universos, personajes y episodios. Guarda tu proyecto en este dispositivo y exporta el paquete de producción.</p></header>
+<main>
+<div>
+<section><h2>01 · Biblia de la serie</h2>
+<label>Título</label><input id="title" placeholder="Ej. Los herederos del vacío">
+<label>Premisa / idea central</label><textarea id="premise" placeholder="¿De qué trata la historia?"></textarea>
+<div class="row"><div><label>Géneros (separados por coma)</label><input id="genres" value="drama,fantasy,mystery"></div><div><label>Estilo visual</label><select id="style"><option>anime</option><option>2d</option><option>3d</option><option>manhwa</option><option>comic</option><option>cinematic</option><option>storybook</option><option>mixed</option></select></div></div>
+<div class="row"><div><label>Formato</label><input id="formats" value="short · vertical 9:16" readonly></div><div><label>Idioma</label><input id="language" value="es"></div></div>
+<label>Universo, época y reglas</label><textarea id="world" placeholder="Lugar, época, reglas del mundo, límites de poderes..."></textarea>
+<label>Restricciones de canon</label><textarea id="canon" placeholder="Hechos que nunca deben cambiar..."></textarea>
+<div class="actions"><button class="primary" id="save">Guardar en este dispositivo</button><button id="export">Exportar biblia JSON</button><button id="import">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+</section>
+<section><h2>02 · Personajes</h2><div id="characters"></div>
+<h3>Añadir personaje</h3><div class="row"><div><label>ID único</label><input id="cid" placeholder="lira"></div><div><label>Nombre</label><input id="cname" placeholder="Lira"></div></div>
+<div class="row"><div><label>Rol</label><input id="crole" placeholder="Protagonista"></div><div><label>Dirección de voz</label><input id="cvoice" placeholder="Serena, firme, juvenil"></div></div>
+<label>Diseño visual y rasgos estables</label><textarea id="cvisual" placeholder="Rostro, pelo, ropa, silueta, paleta..."></textarea>
+<button id="addchar">Añadir personaje</button></section>
+<section><h2>03 · Temporada y episodios</h2>
+<div class="row"><div><label>Temporada</label><input id="season" type="number" min="1" value="1"></div><div><label>Nombre de temporada</label><input id="seasonTitle" placeholder="El despertar"></div></div>
+<label>Objetivo / arco de temporada</label><textarea id="seasonGoal"></textarea>
+<hr style="border-color:var(--line);margin:18px 0">
+<div class="row"><div><label>Número de episodio</label><input id="episodeNo" type="number" min="1" value="1"></div><div><label>Título del episodio</label><input id="episodeTitle" placeholder="La señal"></div></div>
+<label>Sinopsis</label><textarea id="synopsis"></textarea><label>Gancho final</label><textarea id="cliffhanger"></textarea>
+<button class="primary" id="addEpisode">Crear episodio</button><div id="episodes"></div></section>
+<section><h2>04 · Escaleta narrativa</h2>
+<p class="muted">Genera una estructura de historia por género, con tiempos orientativos. Funciona sin API ni coste; es una escaleta editable, no un guion dialogado.</p>
+<div class="row"><div><label>Formato</label><input id="outlineFormat" value="Corto vertical · 9:16" readonly></div><div><label>Duración objetivo (segundos)</label><input id="outlineSeconds" type="number" min="30" max="60" value="45"></div></div>
+<div class="actions"><button class="primary" id="makeOutline">Generar escaleta offline</button></div>
+<div id="outlineReport" class="status" style="margin-top:12px">Selecciona un episodio y genera su estructura.</div>
+</section>
+<section><h2>05 · Escenas y guion</h2><p class="muted">Selecciona un episodio y añade acciones, planos, indicaciones visuales y diálogos por personaje.</p>
+<label>Episodio</label><select id="episodeSelect"></select>
+<div class="row"><div><label>Número de escena</label><input id="sceneNo" type="number" min="1" value="1"></div><div><label>Ubicación</label><input id="location" placeholder="Estación abandonada"></div></div>
+<label>Personajes presentes (IDs separados por coma)</label><input id="sceneChars" placeholder="lira,nox">
+<label>Acción</label><textarea id="action" placeholder="Qué ocurre en pantalla, de forma visual y concreta"></textarea>
+<div class="row"><div><label>Plano / cámara</label><input id="shot" placeholder="Primer plano, travelling..."></div><div><label>Duración estimada (segundos)</label><input id="duration" type="number" min="1" max="900" value="10"></div></div>
+<label>Prompt visual</label><textarea id="visual" placeholder="Composición, iluminación, atmósfera, diseño..."></textarea>
+<label>Diálogos (una línea por diálogo: ID|texto)</label><textarea id="dialogue" placeholder="lira|¿Quién está ahí?"></textarea>
+<label>Notas de audio</label><input id="audio" placeholder="Lluvia, pasos, música tensa...">
+<button id="addScene">Añadir escena al episodio</button><div id="scenes"></div>
+</section>
+</div>
+<aside>
+<div class="panel"><h2>Producción</h2><p class="muted">Estado local del proyecto y revisión estructural antes de exportar.</p>
+<div id="summary" class="status">Crea una serie para empezar.</div>
+<div class="actions"><button class="primary" id="quality">Revisar episodio</button><button id="pack">Exportar paquete de producción</button></div><div id="report" class="status" style="margin-top:12px">Sin revisión todavía.</div></div>
+<div class="panel"><h2>Dirección visual</h2><div id="styleGuide" class="status">Elige un estilo para ver sus criterios.</div></div>
+<div class="panel"><h2>Archivos exportados</h2><p class="muted">El paquete incluye biblia, guion, storyboard, guía visual, continuidad, prompts de recursos y plan de audio. No genera imágenes ni audio automáticamente.</p><div id="downloads" class="actions"></div></div>
+<div class="panel"><h2>Guardado</h2><p class="muted">El proyecto se conserva en el almacenamiento local de este navegador. Exporta una copia JSON para respaldo o para continuar en otro dispositivo.</p><span class="pill">Sin APIs ni costes externos</span></div>
+</aside>
+</main>
+<footer>Purffle Series Studio · Los recursos visuales y de audio deben ser originales o contar con licencia. Ningún contenido se publica desde esta herramienta.</footer>
+<script src="/static/series-studio.js" defer></script></body></html>

@@ -1,0 +1,90 @@
+{
+  "default_language": "es",
+  "voices": [
+    {
+      "character_id": "mara",
+      "character_name": "Mara",
+      "voice_direction": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "teo",
+      "character_name": "Teo",
+      "voice_direction": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "status": "unassigned",
+      "voice": "es-MX-JorgeNeural"
+    },
+    {
+      "character_id": "ines",
+      "character_name": "Inés",
+      "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    },
+    {
+      "character_id": "madre",
+      "character_name": "Madre de Mara y Teo",
+      "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "status": "unassigned",
+      "voice": "es-MX-DaliaNeural"
+    }
+  ],
+  "scene_cues": [
+    {
+      "scene_number": 1,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Si lo apagamos, quizá la perdamos para siempre."
+        },
+        {
+          "character_id": "mara",
+          "text": "Y si lo dejamos encendido, seguirá utilizando recuerdos que no le pertenecen."
+        },
+        {
+          "character_id": "teo",
+          "text": "No quiero que tengamos que elegir entre recordarla y salvar a los demás."
+        }
+      ]
+    },
+    {
+      "scene_number": 2,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "Ella eligió quedarse para que vosotros pudierais vivir."
+        },
+        {
+          "character_id": "mara",
+          "text": "¿Su conciencia sigue dentro de la máquina?"
+        },
+        {
+          "character_id": "ines",
+          "text": "No lo sé. Solo sé que lo que queda de ella sostiene esta copia del cielo."
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "notes": "Ambiente original de suspense y música emocional suave.",
+      "dialogue": [
+        {
+          "character_id": "mara",
+          "text": "No quiero un cielo perfecto. Quiero uno verdadero."
+        },
+        {
+          "character_id": "teo",
+          "text": "Entonces conservaremos nuestros recuerdos, incluso los que duelen."
+        },
+        {
+          "character_id": "mara",
+          "text": "Que el mundo vuelva a tener sus propios colores."
+        }
+      ]
+    }
+  ],
+  "music_policy": "Use original, licensed or public-domain music only."
+}

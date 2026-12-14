@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import logging.handlers
 import os
@@ -200,6 +201,368 @@ def build_settings(args: argparse.Namespace) -> Settings:
     if s.target_seconds:
         s.target_seconds = max(10, min(170, s.target_seconds))
     return s
+
+
+def cmd_series_write(args, settings: Settings) -> int:
+    """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
+    from .llm import LLM
+    from .series import load_project, save_project
+    from .series_writer import generate_screenplay
+
+    project_path = _find_series(_series_root(args, settings), args.series)
+    project = load_project(project_path)
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    if args.allow_remote:
+        model_settings = settings
+        print("Aviso: se utilizará el proveedor remoto configurado; puede generar costes según tu cuenta.")
+    else:
+        model_settings = settings.with_overrides(llm_provider="ollama", llm_model=args.model or "llama3.1")
+        print(f"Modo local sin coste de API: Ollama ({args.model or 'llama3.1'}).")
+    llm = LLM(model_settings)
+    result = generate_screenplay(project, episode, llm, args.format)
+    saved = save_project(project, project_path.parent.parent)
+    output = Path(args.output) if args.output else (
+        project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "production" / "screenplay.json"
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"✔ Guion completo guardado: {output}")
+    print(f"✔ Proyecto actualizado: {saved}")
+    print(f"Escenas: {result['scene_count']} · Duración estimada: {result['estimated_seconds']} s")
+    print("Solo se ha escrito el guion. No se han generado imágenes, animado personajes ni publicado contenido.")
+    return 0
+
+
+def cmd_series_quality(args, settings: Settings) -> int:
+    from .series import load_project
+    from .series_studio import continuity_report, quality_report
+
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    report = quality_report(project, episode)
+    continuity = continuity_report(project, episode)
+    for check in report.checks:
+        print(f"[{check.level.upper()}] {check.message}")
+    for check in continuity["checks"]:
+        print(f"[CONTINUITY:{check['level'].upper()}] {check['message']}")
+    return 0 if report.passed and not any(c["level"] == "blocker" for c in continuity["checks"]) else 2
+
+
+def cmd_series_pack(args, settings: Settings) -> int:
+    from .series import load_project
+    from .series_studio import build_production_pack
+
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    output = Path(args.output) if args.output else (
+        _series_root(args, settings) / project.slug / "episodes" / f"episode-{episode.number:03d}" / "production"
+    )
+    result = build_production_pack(project, episode, output)
+    print(f"✔ Paquete de producción exportado: {result}")
+    print("Incluye guion, storyboard, guía visual, continuidad, plan de audio y manifiesto de recursos.")
+    print("No genera imágenes/audio ni publica; requiere motores y aprobación humana.")
+    return 0
+
+
+def cmd_series_render(args, settings: Settings) -> int:
+    """Render a reviewed episode using supplied scene artwork and the existing local video pipeline."""
+    from .pipeline import Studio
+    from .script import Scene as ScriptScene
+    from .script import Script
+    from .series import load_project, slugify
+    from .series_studio import quality_report, style_guide
+
+    project_path = _find_series(_series_root(args, settings), args.series)
+    project = load_project(project_path)
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    report = quality_report(project, episode)
+    if not report.passed:
+        raise ValueError("El episodio tiene bloqueos de calidad. Ejecuta 'series quality-check' y corrige el guion.")
+    production_root = (project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "production").resolve()
+    scene_assets = production_root / "assets" / "scenes"
+    missing = []
+    for scene in episode.scenes:
+        expected = scene_assets / f"scene-{scene.number:03d}-{slugify(scene.location)[:48]}.png"
+        if not expected.is_file():
+            missing.append(str(expected))
+    if missing:
+        raise FileNotFoundError(
+            "Faltan imágenes de escena. Ejecuta 'series production-pack' y coloca una imagen PNG por escena "
+            "en las rutas sugeridas del asset-manifest.json:\n" + "\n".join(missing)
+        )
+    guide = style_guide(project)
+    script_scenes = []
+    for scene in episode.scenes:
+        lines = []
+        for line in scene.dialogue:
+            character = next((c for c in project.characters if c.id == line["character_id"]), None)
+            label = character.name if character else line["character_id"]
+            lines.append(f"{label}: {line['text']}")
+        narration = " ".join(part for part in [scene.action, *lines] if part).strip()
+        script_scenes.append(ScriptScene(
+            narration=narration,
+            search_query=scene.location,
+            image_prompt=" ".join(filter(None, [guide["medium"], guide["rendering"], scene.visual_prompt])),
+            speaker="A",
+        ))
+    script = Script(
+        topic=project.title,
+        title=f"{project.title} — {episode.title}",
+        hook_text=script_scenes[0].narration[:100],
+        scenes=script_scenes,
+        description=episode.synopsis,
+        hashtags=["#animacion", "#series", "#historias"],
+        tags=["animación", "serie original", *project.genre],
+        category="entertainment",
+        style="story",
+        language=project.language,
+        cast=["Narrador"],
+    )
+    resolution = (1080, 1920) if args.format == "short" else (1920, 1080)
+    render_root = project_path.parent / "episodes" / f"episode-{episode.number:03d}" / "renders"
+    render_settings = settings.with_overrides(
+        upload=False,
+        offline=True,
+        visual_sources=["local"],
+        media_dir=str(scene_assets),
+        output_dir=str(render_root),
+        resolution=resolution,
+        language=project.language,
+        tts_engine="edge",
+        music_volume=0.0,
+        sound_effects=False,
+        watermark="none",
+        transition="fade",
+        max_shot_seconds=0,
+        end_cta="",
+        target_seconds=sum(scene.estimated_seconds for scene in episode.scenes),
+    )
+    result = Studio(render_settings).make(script=script, upload=False, languages=[])
+    if not result.ok:
+        raise RuntimeError(result.error or "No se pudo renderizar el episodio.")
+    episode.status = "rendered"
+    if args.format == "short":
+        episode.short_video = str(result.video)
+    else:
+        episode.long_video = str(result.video)
+    from .series import save_project
+    save_project(project, _series_root(args, settings))
+    print(f"✔ Vídeo renderizado ({args.format}): {result.video}")
+    print("Solo se ha creado un archivo local. No se ha subido ni publicado.")
+    return 0
+
+
+
+def cmd_series_audio(args, settings: Settings) -> int:
+    """Create character dialogue, music and SFX soundtrack from a local manifest."""
+    from .audio import render_dialogue_audio
+
+    output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp3")
+    result = render_dialogue_audio(
+        args.manifest,
+        output,
+        timing_output=args.timing_output,
+        max_duration=args.max_duration,
+    )
+    print(f"✔ Banda sonora generada: {result}")
+    if args.timing_output:
+        print(f"✔ Calendario audiovisual generado: {args.timing_output}")
+    print("Voces Edge TTS gratuitas; música y efectos proceden de archivos locales. Sin publicación.")
+    return 0
+
+def cmd_series_visuals(args, settings: Settings) -> int:
+    """Generate pending production artwork without publishing."""
+    if args.dry_run:
+        from .visuals import preview_cloudflare_visual_assets
+        assets = preview_cloudflare_visual_assets(args.manifest)
+        print(f"Preflight sin coste: {len(assets)} recursos visuales pendientes.")
+        for asset in assets:
+            print(f"  [{asset['kind']}] {asset['asset_id']}: {asset['path']}")
+        print("No se ha contactado con Cloudflare/ComfyUI ni se ha consumido cuota.")
+        return 0
+    if args.provider == "cloudflare" or (args.provider is None and not args.workflow):
+        from .visuals import generate_cloudflare_visual_assets
+        generated = generate_cloudflare_visual_assets(args.manifest)
+        provider_name = "Cloudflare Workers AI (FLUX.1 Schnell)"
+    else:
+        from .visuals import generate_visual_assets
+        if not args.workflow:
+            raise ValueError("ComfyUI necesita --workflow; usa --provider cloudflare para generación remota.")
+        generated = generate_visual_assets(
+            args.manifest, args.workflow, server=args.server, positive_node=args.positive_node,
+            negative_node=args.negative_node, negative_prompt=args.negative_prompt,
+            timeout=args.timeout, allow_remote=args.allow_remote,
+        )
+        provider_name = "ComfyUI local"
+    print(f"✔ Recursos visuales generados: {len(generated)}")
+    for path in generated:
+        print(f"  {path}")
+    print(f"Proveedor: {provider_name}. No se ha publicado ni subido ningún contenido.")
+    return 0
+
+
+def cmd_series_produce(args, settings: Settings) -> int:
+    """Produce an episode, register it in the shared history and optionally publish it."""
+    from . import ffmpeg
+    from .history import History
+    from .pipeline import Studio
+    from .series_production import produce_episode
+
+    production_dir = Path(args.production_dir).expanduser().resolve()
+    output = Path(args.output).expanduser().resolve() if args.output else (
+        production_dir / "renders" / f"episode-{args.format}.mp4"
+    )
+    result = produce_episode(
+        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server,
+        positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
+        allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
+    )
+
+    screenplay_path = production_dir / "screenplay.json"
+    if not screenplay_path.is_file():
+        raise FileNotFoundError(f"Falta screenplay.json en {production_dir}; no se puede registrar el episodio.")
+    screenplay = json.loads(screenplay_path.read_text(encoding="utf-8"))
+    series_title = str(screenplay.get("series") or "Serie anime").strip()
+    episode_title = str(screenplay.get("episode_title") or f"Episodio {screenplay.get('episode_number', '')}").strip()
+    episode_number = screenplay.get("episode_number")
+    title = f"{series_title} — {episode_title} #shorts"[:100]
+    synopsis = str(screenplay.get("synopsis") or "").strip()
+    genre = screenplay.get("genre") if isinstance(screenplay.get("genre"), list) else []
+    tags = list(dict.fromkeys([str(x) for x in genre] + ["anime", "animación", "serie original"]))
+    description = "\n\n".join(x for x in [synopsis, "#anime #shorts #serieoriginal"] if x)
+    info = ffmpeg.probe(result)
+    metadata_path = output.parent / "metadata.json"
+    metadata = {}
+    if metadata_path.is_file():
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            metadata = {}
+    metadata.update({
+        "title": title, "description": description, "tags": tags, "category_id": "24",
+        "language": str(screenplay.get("language") or settings.language),
+        "topic": series_title, "source": "series", "style": "anime",
+        "duration": round(float(info["duration"]), 2),
+        "resolution": f"{info['width']}x{info['height']}",
+        "llm": "local-series-production", "voice": "character-dialogue",
+        "episode_number": episode_number, "series": series_title,
+    })
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    video_path = str(result.resolve())
+    history = History(settings.data_path / "history.db")
+    existing = history.find_by_video_path(video_path)
+    fields = {
+        "subject": series_title, "source": "series", "topic": series_title, "style": "anime",
+        "language": metadata["language"], "title": title, "description": description,
+        "tags": json.dumps(tags, ensure_ascii=False), "folder": str(result.parent.resolve()),
+        "video_path": video_path, "duration": float(info["duration"]),
+        "llm": metadata["llm"], "voice": metadata["voice"],
+    }
+    if existing:
+        history.update_video(existing["id"], **fields)
+        record_id = existing["id"]
+        print(f"✔ Episodio actualizado en el historial: #{record_id}")
+    else:
+        record_id = history.add_video(**fields, status="rendered")
+        print(f"✔ Episodio registrado en el historial: #{record_id}")
+
+    print(f"✔ Episodio completo renderizado: {result}")
+    if args.upload:
+        status = Studio(settings).upload_record(record_id)
+        print(f"Estado de publicación: {status}")
+        return 0 if status in ("uploaded", "scheduled", "queued") else 1
+    print("Listo para publicar con 'purffle-shorts upload --id " + str(record_id) + "'.")
+    print("La publicación solo se inicia si se añade --upload a este comando o se ejecuta upload.")
+    return 0
+
+
+def cmd_series_produce_season(args, settings: Settings) -> int:
+    """Run the prepared season in episode order; local writing and publishing opt-in."""
+    from .series import load_project
+    from .series_studio import build_production_pack, continuity_report, quality_report
+
+    root = _series_root(args, settings)
+    project_path = _find_series(root, args.series)
+    project = load_project(project_path)
+    season = next((item for item in project.seasons if item.number == args.season), None)
+    if season is None:
+        raise ValueError(f"No existe la temporada {args.season}.")
+
+    for number in season.episode_numbers:
+        project = load_project(project_path)
+        episode = next((item for item in project.episodes if item.number == number), None)
+        if episode is None:
+            raise ValueError(f"La temporada {args.season} referencia el episodio {number}, pero no existe.")
+
+        if not episode.scenes:
+            print(f"\n===== E{number:03d}: escritura local =====")
+            write_args = argparse.Namespace(
+                series=args.series, number=number, format="short", model=args.model,
+                allow_remote=False, output=None, directory=args.directory,
+            )
+            cmd_series_write(write_args, settings)
+            project = load_project(project_path)
+            episode = next(item for item in project.episodes if item.number == number)
+
+        quality = quality_report(project, episode)
+        continuity = continuity_report(project, episode)
+        blockers = [item.message for item in quality.blockers]
+        blockers.extend(item["message"] for item in continuity["checks"] if item["level"] == "blocker")
+        if blockers:
+            raise ValueError(f"Episodio {number}: producción detenida por calidad/continuidad: " + " ".join(blockers))
+
+        production_dir = (
+            project_path.parent / "episodes" / f"episode-{number:03d}" / "production"
+        ).resolve()
+        if not (production_dir / "production.json").is_file():
+            build_production_pack(project, episode, production_dir)
+
+        print(f"\n===== PRODUCCIÓN E{number:03d} — {episode.title} =====")
+        produce_args = argparse.Namespace(
+            production_dir=str(production_dir), output=None, format="short",
+            workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server, positive_node=args.positive_node,
+            negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
+            voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
+        )
+        status = cmd_series_produce(produce_args, settings)
+        if status != 0:
+            print(f"Temporada detenida en el episodio {number}; los episodios anteriores se conservan.")
+            return status
+
+        project = load_project(project_path)
+        completed = next(item for item in project.episodes if item.number == number)
+        completed.status = "rendered"
+        completed.short_video = str(production_dir / "renders" / "episode-short.mp4")
+        from .series import save_project
+        save_project(project, root)
+
+    print(f"\n✔ Temporada {args.season} procesada: {len(season.episode_numbers)} episodio(s).")
+    if args.upload:
+        print("La publicación se solicitó explícitamente y se procesó mediante el publicador configurado.")
+    else:
+        print("Los vídeos quedan registrados y preparados; no se ha iniciado ninguna publicación.")
+    return 0
+
+
+def cmd_series_animate(args, settings: Settings) -> int:
+    """Animate transparent character cut-outs over supplied scene backgrounds, offline only."""
+    from .motion import render_motion_manifest
+
+    output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp4")
+    result = render_motion_manifest(args.manifest, output)
+    print(f"✔ Animación 2D renderizada: {result}")
+    print("Movimiento por fotogramas de capas PNG. Sin IA externa, sin publicación y sin subida.")
+    return 0
 
 
 # ------------------------------------------------------------------------------------------ commands
@@ -463,6 +826,145 @@ def cmd_mcp(args, s: Settings) -> int:
     return 0
 
 
+def cmd_series_init(args, s: Settings) -> int:
+    from .series import SeriesProject, save_project
+
+    genres = [x.strip().lower() for x in args.genre.split(",") if x.strip()]
+    formats = [x.strip().lower() for x in args.formats.split(",") if x.strip()]
+    project = SeriesProject(
+        title=args.title,
+        genre=genres,
+        visual_style=args.visual_style,
+        formats=formats,
+        language=args.lang or s.language,
+        audience=args.audience,
+        premise=args.premise or "",
+    )
+    path = save_project(project, args.output or (s.data_path / "series"))
+    print(f"✔ Proyecto de serie creado: {path}")
+    print("Este comando solo crea la biblia inicial; no genera ni publica vídeos.")
+    return 0
+
+
+def cmd_series_list(args, s: Settings) -> int:
+    from .series import load_project
+
+    root = Path(args.directory or (s.data_path / "series"))
+    if not root.exists():
+        print(f"No hay proyectos todavía: {root}")
+        return 0
+    projects = sorted(root.glob("*/series.json"))
+    if not projects:
+        print(f"No hay proyectos todavía: {root}")
+        return 0
+    for path in projects:
+        project = load_project(path)
+        print(f"{project.title} — {', '.join(project.genre)} — {project.visual_style} — {', '.join(project.formats)}")
+    return 0
+
+
+def _series_root(args, settings: Settings) -> Path:
+    return Path(args.directory or (settings.data_path / "series"))
+
+
+def _find_series(root: Path, slug: str) -> Path:
+    from .series import slugify
+    path = (root / slugify(slug) / "series.json").resolve()
+    if path.parent.parent != root.expanduser().resolve():
+        raise ValueError("Ruta de serie no válida.")
+    if not path.is_file():
+        raise FileNotFoundError(f"No existe la serie: {slug}. Usa 'series list'.")
+    return path
+
+
+def cmd_series_season_add(args, settings: Settings) -> int:
+    from .series import SeasonPlan, add_season, load_project, save_project
+    root = _series_root(args, settings)
+    path = _find_series(root, args.series)
+    project = load_project(path)
+    season = SeasonPlan(
+        number=args.number, title=args.title, objective=args.objective or "",
+        synopsis=args.synopsis or "",
+        episode_numbers=[int(x) for x in args.episodes.split(",") if x.strip()],
+        planned_reveals=[x.strip() for x in (args.reveals or "").split("|") if x.strip()],
+        finale=args.finale or "",
+    )
+    add_season(project, season)
+    saved = save_project(project, root)
+    print(f"✔ Temporada {season.number} añadida a {project.title}: {saved}")
+    return 0
+
+
+def cmd_series_episode_add(args, settings: Settings) -> int:
+    from .series import Episode, Scene, add_episode, load_project, save_project
+    root = _series_root(args, settings)
+    path = _find_series(root, args.series)
+    project = load_project(path)
+    scenes = []
+    if args.scenes_json:
+        with Path(args.scenes_json).open(encoding="utf-8") as handle:
+            raw = json.load(handle)
+        if not isinstance(raw, list):
+            raise ValueError("--scenes-json debe contener una lista JSON de escenas.")
+        scenes = [Scene(**item) for item in raw]
+    episode = Episode(
+        number=args.number, title=args.title, synopsis=args.synopsis or "",
+        scenes=scenes, cliffhanger=args.cliffhanger or "",
+        canon_facts=[x.strip() for x in (args.canon or "").split("|") if x.strip()],
+    )
+    add_episode(project, episode, args.season)
+    saved = save_project(project, root)
+    print(f"✔ Episodio {episode.number} añadido: {saved}")
+    print("Guion estructurado guardado. Aún no se ha generado ni publicado vídeo.")
+    return 0
+
+
+def cmd_series_episode_list(args, settings: Settings) -> int:
+    from .series import load_project
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    for episode in sorted(project.episodes, key=lambda item: item.number):
+        print(f"E{episode.number:02d} · {episode.title} · {episode.status} · {len(episode.scenes)} escena(s)")
+    if not project.episodes:
+        print("Esta serie todavía no tiene episodios.")
+    return 0
+
+
+def cmd_series_screenplay(args, settings: Settings) -> int:
+    from .series import episode_manifest, load_project
+    project = load_project(_find_series(_series_root(args, settings), args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    manifest = episode_manifest(project, episode)
+    output = Path(args.output) if args.output else (
+        _series_root(args, settings) / project.slug / "episodes" / f"episode-{episode.number:03d}" / "screenplay.json"
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"✔ Guion estructurado exportado: {output}")
+    print("Este manifiesto sirve de entrada a futuros motores visuales y de audio; no renderiza.")
+    return 0
+
+
+def cmd_series_outline(args, settings: Settings) -> int:
+    from .series import load_project
+    from .story_engine import export_episode_blueprint
+
+    root = _series_root(args, settings)
+    project = load_project(_find_series(root, args.series))
+    episode = next((item for item in project.episodes if item.number == args.number), None)
+    if episode is None:
+        raise ValueError(f"No existe el episodio {args.number}.")
+    output = Path(args.output) if args.output else (
+        root / project.slug / "episodes" / f"episode-{episode.number:03d}" / f"outline-{args.format}.json"
+    )
+    result = export_episode_blueprint(project, episode, output, args.format, args.seconds)
+    print(f"✔ Escaleta narrativa exportada: {result}")
+    print("Incluye beats por género y tiempos orientativos. Es una escaleta editable, no un guion dialogado.")
+    print("No usa IA externa, no genera medios y no publica.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="purffle-shorts", description="Autonomous AI YouTube Shorts studio.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -552,6 +1054,172 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--lang", help="filter by language/locale, e.g. en, en-GB, hi")
     v.add_argument("--env-file")
     v.set_defaults(func=cmd_voices)
+
+    series = sub.add_parser("series", help="create and inspect original animated series projects")
+    series_sub = series.add_subparsers(dest="series_command", required=True)
+    si = series_sub.add_parser("init", help="create a validated series bible (no rendering or publishing)")
+    si.add_argument("--title", required=True)
+    si.add_argument("--genre", default="drama", help="comma-separated genres, e.g. fantasy,action,mystery")
+    si.add_argument("--visual-style", choices=["anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed"], default="anime")
+    si.add_argument("--formats", choices=["short"], default="short", help="Purffle solo produce capítulos cortos verticales 9:16")
+    si.add_argument("--lang", default="es")
+    si.add_argument("--audience", default="general")
+    si.add_argument("--premise", default="")
+    si.add_argument("--output", help="project root (default: DATA_PATH/series)")
+    si.add_argument("--env-file")
+    si.set_defaults(func=cmd_series_init)
+    sl = series_sub.add_parser("list", help="list saved series projects")
+    sl.add_argument("--directory")
+    sl.add_argument("--env-file")
+    sl.set_defaults(func=cmd_series_list)
+    ss = series_sub.add_parser("season-add", help="add a season plan to a series")
+    ss.add_argument("--series", required=True, help="series title/slug")
+    ss.add_argument("--number", type=int, required=True)
+    ss.add_argument("--title", required=True)
+    ss.add_argument("--objective", default="")
+    ss.add_argument("--synopsis", default="")
+    ss.add_argument("--episodes", default="", help="comma-separated planned episode numbers; minimum 5 per season")
+    ss.add_argument("--reveals", default="", help="planned reveals separated by |")
+    ss.add_argument("--finale", default="")
+    ss.add_argument("--directory")
+    ss.add_argument("--env-file")
+    ss.set_defaults(func=cmd_series_season_add)
+    ea = series_sub.add_parser("episode-add", help="add an episode and optional scene JSON")
+    ea.add_argument("--series", required=True)
+    ea.add_argument("--number", type=int, required=True)
+    ea.add_argument("--title", required=True)
+    ea.add_argument("--synopsis", default="")
+    ea.add_argument("--season", type=int)
+    ea.add_argument("--scenes-json", help="path to a JSON list of scenes")
+    ea.add_argument("--cliffhanger", default="")
+    ea.add_argument("--canon", default="", help="canon facts separated by |")
+    ea.add_argument("--directory")
+    ea.add_argument("--env-file")
+    ea.set_defaults(func=cmd_series_episode_add)
+    el = series_sub.add_parser("episode-list", help="list episodes in a series")
+    el.add_argument("--series", required=True)
+    el.add_argument("--directory")
+    el.add_argument("--env-file")
+    el.set_defaults(func=cmd_series_episode_list)
+    so = series_sub.add_parser("outline", help="create an offline genre-aware episode beat sheet")
+    so.add_argument("--series", required=True)
+    so.add_argument("--number", type=int, required=True)
+    so.add_argument("--format", choices=["short"], default="short")
+    so.add_argument("--seconds", type=int, help="duración objetivo: 30-60 segundos")
+    so.add_argument("--output")
+    so.add_argument("--directory")
+    so.add_argument("--env-file")
+    so.set_defaults(func=cmd_series_outline)
+    sp = series_sub.add_parser("screenplay", help="export a validated episode screenplay manifest")
+    sp.add_argument("--series", required=True)
+    sp.add_argument("--number", type=int, required=True)
+    sp.add_argument("--output")
+    sp.add_argument("--directory")
+    sp.add_argument("--env-file")
+    sp.set_defaults(func=cmd_series_screenplay)
+
+
+    sw = series_sub.add_parser("write", help="write a complete screenplay using a local model by default")
+    sw.add_argument("--series", required=True)
+    sw.add_argument("--number", type=int, required=True)
+    sw.add_argument("--format", choices=["short"], default="short")
+    sw.add_argument("--model", default="llama3.1", help="local Ollama model (no API cost)")
+    sw.add_argument("--allow-remote", action="store_true", help="explicitly allow the configured remote LLM provider")
+    sw.add_argument("--output")
+    sw.add_argument("--directory")
+    sw.add_argument("--env-file")
+    sw.set_defaults(func=cmd_series_write)
+
+    sq = series_sub.add_parser("quality-check", help="run continuity and production checks")
+    sq.add_argument("--series", required=True)
+    sq.add_argument("--number", type=int, required=True)
+    sq.add_argument("--directory")
+    sq.add_argument("--env-file")
+    sq.set_defaults(func=cmd_series_quality)
+    pk = series_sub.add_parser("production-pack", help="export visual/audio handoff manifests")
+    pk.add_argument("--series", required=True)
+    pk.add_argument("--number", type=int, required=True)
+    pk.add_argument("--output")
+    pk.add_argument("--directory")
+    pk.add_argument("--env-file")
+    pk.set_defaults(func=cmd_series_pack)
+
+
+    sr = series_sub.add_parser("render", help="render an episode from supplied scene artwork; never uploads")
+    sr.add_argument("--series", required=True)
+    sr.add_argument("--number", type=int, required=True)
+    sr.add_argument("--format", choices=["short"], default="short")
+    sr.add_argument("--directory")
+    sr.add_argument("--env-file")
+    sr.set_defaults(func=cmd_series_render)
+
+    aud = series_sub.add_parser("audio", help="synthesize character dialogue and mix local music/SFX")
+    aud.add_argument("--manifest", required=True, help="audio JSON manifest with character voices and scene dialogue")
+    aud.add_argument("--output", help="output MP3 path (default: manifest path with .mp3)")
+    aud.add_argument("--timing-output", help="optional JSON path for measured scene timing")
+    aud.add_argument("--max-duration", type=float, help="optional maximum total soundtrack duration in seconds")
+    aud.add_argument("--env-file")
+    aud.set_defaults(func=cmd_series_audio)
+
+    vis = series_sub.add_parser("visuals", help="generate pending artwork with Cloudflare free tier or local ComfyUI")
+    vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
+    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="default: cloudflare without --workflow, otherwise comfyui")
+    vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
+    vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
+    vis.add_argument("--server", default="http://127.0.0.1:8188")
+    vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
+    vis.add_argument("--negative-node", default="7", help="workflow node ID for negative prompt")
+    vis.add_argument("--negative-prompt", default="text, watermark, logo, low quality, malformed anatomy, extra limbs")
+    vis.add_argument("--timeout", type=int, default=900)
+    vis.add_argument("--allow-remote", action="store_true", help="allow a non-local ComfyUI host explicitly")
+    vis.add_argument("--env-file")
+    vis.set_defaults(func=cmd_series_visuals)
+
+    prod = series_sub.add_parser("produce", help="generate artwork (optional), animate characters, add voices and mux an episode")
+    prod.add_argument("--production-dir", required=True, help="folder exported by series production-pack")
+    prod.add_argument("--format", choices=["short"], default="short")
+    prod.add_argument("--output", help="final MP4 path")
+    prod.add_argument("--workflow", help="optional local ComfyUI API workflow JSON; omit to use existing artwork")
+    prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
+    prod.add_argument("--server", default="http://127.0.0.1:8188")
+    prod.add_argument("--positive-node", default="6")
+    prod.add_argument("--negative-node", default="7")
+    prod.add_argument("--timeout", type=int, default=900)
+    prod.add_argument("--allow-remote", action="store_true", help="explicitly allow a remote ComfyUI server")
+    prod.add_argument("--voice", default="es-MX-DaliaNeural", help="default free Mexican Spanish voice")
+    prod.add_argument("--alternate-voice", default="es-MX-JorgeNeural", help="alternating free Spanish voice")
+    prod.add_argument("--upload", action="store_true",
+                      help="register the completed episode and publish it through the configured destinations")
+    prod.add_argument("--env-file")
+    prod.set_defaults(func=cmd_series_produce)
+
+    season_prod = series_sub.add_parser(
+        "produce-season", help="write missing scripts locally and produce every episode in a season"
+    )
+    season_prod.add_argument("--series", required=True, help="series title/slug")
+    season_prod.add_argument("--season", type=int, required=True)
+    season_prod.add_argument("--model", default="llama3.1", help="local Ollama model for missing screenplays")
+    season_prod.add_argument("--workflow", help="optional ComfyUI API workflow for missing artwork")
+    season_prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
+    season_prod.add_argument("--server", default="http://127.0.0.1:8188")
+    season_prod.add_argument("--positive-node", default="6")
+    season_prod.add_argument("--negative-node", default="7")
+    season_prod.add_argument("--timeout", type=int, default=900)
+    season_prod.add_argument("--allow-remote", action="store_true",
+                             help="explicitly allow a remote ComfyUI server")
+    season_prod.add_argument("--voice", default="es-MX-DaliaNeural", help="default free Mexican Spanish voice")
+    season_prod.add_argument("--alternate-voice", default="es-MX-JorgeNeural", help="second free Mexican Spanish voice")
+    season_prod.add_argument("--upload", action="store_true",
+                             help="publish each completed episode (explicit opt-in)")
+    season_prod.add_argument("--directory")
+    season_prod.add_argument("--env-file")
+    season_prod.set_defaults(func=cmd_series_produce_season)
+
+    sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
+    sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
+    sa.add_argument("--output", help="output MP4 path (default: manifest path with .mp4)")
+    sa.add_argument("--env-file")
+    sa.set_defaults(func=cmd_series_animate)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)

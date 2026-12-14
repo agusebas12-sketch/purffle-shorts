@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "series": "El último color del cielo",
+  "series_slug": "el-ultimo-color-del-cielo",
+  "episode_number": 4,
+  "episode_title": "La guardiana de los recuerdos",
+  "synopsis": "Mara descubre que Inés participó en el proyecto que está alterando el cielo.",
+  "genre": [
+    "mystery",
+    "science-fiction",
+    "drama",
+    "thriller"
+  ],
+  "visual_style": "anime",
+  "language": "es",
+  "characters": [
+    {
+      "id": "mara",
+      "name": "Mara",
+      "role": "Protagonista",
+      "description": "Joven reparadora de radios que busca respuestas sobre la desaparición de su madre.",
+      "visual_description": "Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original.",
+      "voice_description": "Voz femenina joven en español, decidida, curiosa y emocionalmente contenida.",
+      "relationships": {},
+      "traits": [
+        "ingeniosa",
+        "valiente",
+        "desconfiada"
+      ],
+      "continuity_notes": [
+        "Siempre lleva la radio antigua de su madre."
+      ]
+    },
+    {
+      "id": "teo",
+      "name": "Teo",
+      "role": "Hermano de Mara",
+      "description": "Adolescente que conoce las calles y detecta patrones que los adultos ignoran.",
+      "visual_description": "Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original.",
+      "voice_description": "Voz masculina adolescente en español, rápida, ingeniosa y sensible.",
+      "relationships": {},
+      "traits": [
+        "observador",
+        "leal",
+        "impulsivo"
+      ],
+      "continuity_notes": [
+        "Conserva una fotografía familiar parcialmente quemada."
+      ]
+    },
+    {
+      "id": "ines",
+      "name": "Inés",
+      "role": "Archivista",
+      "description": "Antigua archivista municipal que conoce el origen de las señales.",
+      "visual_description": "Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original.",
+      "voice_description": "Voz femenina madura en español, serena, grave y misteriosa.",
+      "relationships": {},
+      "traits": [
+        "prudente",
+        "inteligente",
+        "reservada"
+      ],
+      "continuity_notes": [
+        "Nunca revela toda la información en una sola conversación."
+      ]
+    },
+    {
+      "id": "madre",
+      "name": "Madre de Mara y Teo",
+      "role": "Figura central del misterio",
+      "description": "Madre desaparecida de Mara y Teo, vinculada a la máquina que almacena los recuerdos del cielo.",
+      "visual_description": "Mujer humana adulta, cabello oscuro largo con un mechón plateado, mirada cálida y abrigo claro. En grabaciones aparece con textura analógica y en proyecciones con contornos de luz azul. Diseño anime original.",
+      "voice_description": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
+      "relationships": {
+        "mara": "Madre",
+        "teo": "Madre"
+      },
+      "traits": [
+        "protectora",
+        "valiente",
+        "reservada"
+      ],
+      "continuity_notes": [
+        "Desapareció hace diez años.",
+        "Solo aparece mediante grabaciones, recuerdos o proyecciones.",
+        "Mantener el mismo diseño visual."
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "location": "Observatorio municipal",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "ines"
+      ],
+      "action": "Inés admite que ayudó a construir una máquina para almacenar recuerdos colectivos.",
+      "dialogue": [
+        {
+          "character_id": "ines",
+          "text": "Queríamos salvarlos. No sabíamos qué perderíamos."
+        },
+        {
+          "character_id": "mara",
+          "text": "Construisteis una máquina para guardar los recuerdos de toda la ciudad."
+        },
+        {
+          "character_id": "ines",
+          "text": "Y cuando falló, algunos recuerdos dejaron de pertenecer a quienes los vivieron."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Observatorio abandonado con mapas celestes y maquinaria analógica. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 2,
+      "location": "Pasarela del observatorio",
+      "time": "Noche",
+      "characters": [
+        "teo",
+        "mara"
+      ],
+      "action": "Teo descubre que la fotografía familiar contiene un patrón idéntico al de la máquina.",
+      "dialogue": [
+        {
+          "character_id": "teo",
+          "text": "Mamá estuvo aquí antes que nosotros."
+        },
+        {
+          "character_id": "mara",
+          "text": "Ese patrón aparece también en la fotografía que conservas."
+        },
+        {
+          "character_id": "teo",
+          "text": "No es una simple foto familiar. Es una parte del mecanismo."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Primer plano de fotografía quemada y patrón geométrico coincidente. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    },
+    {
+      "number": 3,
+      "location": "Cúpula central",
+      "time": "Noche",
+      "characters": [
+        "mara",
+        "teo",
+        "ines",
+        "madre"
+      ],
+      "action": "La máquina se activa y proyecta la imagen de la madre de Mara, que mira directamente a cámara.",
+      "dialogue": [
+        {
+          "character_id": "madre",
+          "text": "Mara, no apagues el cielo."
+        },
+        {
+          "character_id": "madre",
+          "text": "Si destruyes el núcleo sin comprenderlo, perderás la última conexión que nos queda."
+        },
+        {
+          "character_id": "mara",
+          "text": "No sé si eres realmente tú, pero necesito saber la verdad."
+        }
+      ],
+      "shot": "Plano cinematográfico vertical 9:16 con composición anime.",
+      "visual_prompt": "Gran cúpula con proyección holográfica sutil de una mujer humana. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua.",
+      "audio_notes": "Ambiente original de suspense y música emocional suave.",
+      "estimated_seconds": 15
+    }
+  ],
+  "cliffhanger": "La madre revela que el cielo no es lo que parece y que queda una sola noche.",
+  "canon_facts": [
+    "Mara conserva la radio de su madre.",
+    "Teo conserva la fotografía familiar.",
+    "Inés conoce el proyecto del cielo y revela la verdad progresivamente."
+  ],
+  "deliverable": {
+    "format": "short",
+    "aspect_ratio": "9:16",
+    "target_seconds": [
+      30,
+      60
+    ]
+  }
+}

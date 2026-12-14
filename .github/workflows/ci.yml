@@ -24,7 +24,7 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Studio JS syntax
-        run: node --check purffle_shorts/web/app.js
+        run: node --check purffle_shorts/web/app.js && node --check purffle_shorts/web/series-studio.js
       - name: Tests (includes an offline end-to-end render)
         run: pytest -q
 

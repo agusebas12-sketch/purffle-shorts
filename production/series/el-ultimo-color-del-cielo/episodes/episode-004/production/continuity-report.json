@@ -1,0 +1,27 @@
+{
+  "series": "el-ultimo-color-del-cielo",
+  "episode_number": 4,
+  "checks": [
+    {
+      "level": "warning",
+      "code": "repeated-canon-fact",
+      "message": "El hecho canónico ya aparece en episodios anteriores: Mara conserva la radio de su madre."
+    },
+    {
+      "level": "warning",
+      "code": "repeated-canon-fact",
+      "message": "El hecho canónico ya aparece en episodios anteriores: Teo conserva la fotografía familiar."
+    },
+    {
+      "level": "warning",
+      "code": "repeated-canon-fact",
+      "message": "El hecho canónico ya aparece en episodios anteriores: Inés conoce el proyecto del cielo y revela la verdad progresivamente."
+    }
+  ],
+  "prior_episode_count": 3,
+  "prior_canon_facts": [
+    "Inés conoce el proyecto del cielo y revela la verdad progresivamente.",
+    "Mara conserva la radio de su madre.",
+    "Teo conserva la fotografía familiar."
+  ]
+}
