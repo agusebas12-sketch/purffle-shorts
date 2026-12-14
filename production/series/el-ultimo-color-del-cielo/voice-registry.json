@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "title": "El último color del cielo — reparto vocal de temporada 1",
+  "locale": "es-MX",
+  "approval_status": "configured_not_auditioned",
+  "notes": "Identidades Edge TTS gratuitas consolidadas a partir de las asignaciones existentes en los cinco audio-plan.json. No implica nueva audición ni sustituye la aprobación de audio V2 de E001.",
+  "characters": {
+    "mara": {
+      "voice_id": "es-MX-DaliaNeural",
+      "engine": "edge_tts",
+      "locale": "es-MX",
+      "style": "joven, decidida, curiosa y emocionalmente contenida",
+      "prosody": {
+        "rate": "-4%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    },
+    "teo": {
+      "voice_id": "es-MX-JorgeNeural",
+      "engine": "edge_tts",
+      "locale": "es-MX",
+      "style": "adolescente, rápido, ingenioso y sensible",
+      "prosody": {
+        "rate": "+3%",
+        "pitch": "+2Hz",
+        "volume": "+0%"
+      }
+    },
+    "ines": {
+      "voice_id": "es-MX-DaliaNeural",
+      "engine": "edge_tts",
+      "locale": "es-MX",
+      "style": "madura, serena, grave y misteriosa",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "-1Hz",
+        "volume": "+0%"
+      }
+    },
+    "madre": {
+      "voice_id": "es-MX-DaliaNeural",
+      "engine": "edge_tts",
+      "locale": "es-MX",
+      "style": "adulta, cálida, serena y protectora",
+      "prosody": {
+        "rate": "-8%",
+        "pitch": "+0Hz",
+        "volume": "+0%"
+      }
+    }
+  }
+}
