@@ -72,6 +72,86 @@
       "prompt": "Original 2D anime character, full-body adult woman. Long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat. Protective, serene expression with a hint of melancholy. Neutral standing three-quarter pose, both hands and feet fully visible, clean silhouette. Keep this exact base face, hairstyle and outfit for both archival recordings and projections; analog texture and blue holographic contours will be composited later, not baked into this base sprite. Expressive clean linework, controlled cel shading. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/madre-sprite.png",
       "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "ines",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character ines. Woman Inés, about 58 years old, silver hair tied back, thin round glasses, understated olive-green coat over practical clothing, old metal key clearly visible in one hand. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth fully closed, relaxed neutral resting expression, lips naturally together; eyes and brows calm. Match the canonical ines sprite as closely as possible.",
+      "suggested_path": "assets/characters/ines-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "ines",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character ines. Woman Inés, about 58 years old, silver hair tied back, thin round glasses, understated olive-green coat over practical clothing, old metal key clearly visible in one hand. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only; eyes and brows remain consistent with the neutral reference. Match the canonical ines sprite as closely as possible.",
+      "suggested_path": "assets/characters/ines-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "madre",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character madre. Adult woman, long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat, protective serene presence. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth fully closed, relaxed neutral resting expression, lips naturally together; eyes and brows calm. Match the canonical madre sprite as closely as possible.",
+      "suggested_path": "assets/characters/madre-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "madre",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character madre. Adult woman, long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat, protective serene presence. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only; eyes and brows remain consistent with the neutral reference. Match the canonical madre sprite as closely as possible.",
+      "suggested_path": "assets/characters/madre-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-mara-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "mara",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character mara. Young woman Mara, short dark auburn hair with a subtle copper highlight, expressive brown eyes, practical dark teal jacket over a muted cream shirt, slim utility belt, determined curious expression. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth fully closed, relaxed neutral resting expression, lips naturally together; eyes and brows calm. Match the canonical mara sprite as closely as possible.",
+      "suggested_path": "assets/characters/mara-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-mara-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "mara",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character mara. Young woman Mara, short dark auburn hair with a subtle copper highlight, expressive brown eyes, practical dark teal jacket over a muted cream shirt, slim utility belt, determined curious expression. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only; eyes and brows remain consistent with the neutral reference. Match the canonical mara sprite as closely as possible.",
+      "suggested_path": "assets/characters/mara-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "teo",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character teo. Teenage boy Teo, age 17, curly chestnut-brown hair, green eyes, plain burgundy hoodie, one small earpiece in a single ear, compact analog camera clearly visible. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth fully closed, relaxed neutral resting expression, lips naturally together; eyes and brows calm. Match the canonical teo sprite as closely as possible.",
+      "suggested_path": "assets/characters/teo-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "teo",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for the existing character teo. Teenage boy Teo, age 17, curly chestnut-brown hair, green eyes, plain burgundy hoodie, one small earpiece in a single ear, compact analog camera clearly visible. Full-body neutral standing three-quarter pose, same exact camera angle, body proportions, hairstyle, outfit, accessories, silhouette, hand positions and foot positions as the canonical base character sprite. Character centered, complete silhouette, both hands and feet visible. Expressive clean linework, controlled cel shading. This is a facial-state replacement for the canonical sprite: preserve the exact character identity and costume; do not redesign, add props, alter body pose, crop, or change camera framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark. Facial state: Mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only; eyes and brows remain consistent with the neutral reference. Match the canonical teo sprite as closely as possible.",
+      "suggested_path": "assets/characters/teo-talk.png",
+      "provenance": "prompt_only_no_image_generated"
     }
   ],
   "scenes": [
@@ -102,5 +182,8 @@
       "suggested_path": "assets/scenes/scene-003-sala-de-registros.png",
       "provenance": "prompt_only_no_image_generated"
     }
+  ],
+  "notes": [
+    "Facial variants neutral/talk are prompt-only assets; no image files have been generated."
   ]
 }
