@@ -126,13 +126,20 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
         try:
             motion = json.loads(motion_path.read_text(encoding="utf-8"))
             required_paths = _motion_required_paths(motion)
-            pending_paths = {asset["path"] for asset in assets}
-            # Validate every motion reference before quota reservation or network calls.
-            # A path marked generated but missing on disk must not silently skip generation.
+            declared = {
+                item.get("suggested_path"): item
+                for group in ("characters", "scenes")
+                for item in manifest.get(group, [])
+                if isinstance(item, dict) and isinstance(item.get("suggested_path"), str)
+            }
+            # Match the production generator exactly: every motion path must have
+            # a declaration, and a declared-generated asset must exist at its
+            # canonical suggested_path. Existing stray files are not substitutes.
             missing_paths = []
             for relative in required_paths:
                 output = _safe_output(root, relative)
-                if not output.is_file() and relative not in pending_paths:
+                item = declared.get(relative)
+                if item is None or (item.get("status") == "generated" and not output.is_file()):
                     missing_paths.append(relative)
             if missing_paths:
                 sample = ", ".join(sorted(missing_paths)[:5])
