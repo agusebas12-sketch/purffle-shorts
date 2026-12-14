@@ -488,8 +488,8 @@ def test_cloudflare_deduplicates_identical_assets_within_one_manifest(tmp_path: 
     import base64
     import io
 
-    from PIL import Image
     from purffle_shorts.visuals import generate_cloudflare_visual_assets
+    from PIL import Image
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     manifest_path = tmp_path / "episode" / "asset-manifest.json"
