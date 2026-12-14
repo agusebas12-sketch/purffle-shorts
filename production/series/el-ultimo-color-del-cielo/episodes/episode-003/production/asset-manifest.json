@@ -15,7 +15,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "mara",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana de 22 años, cabello negro corto con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y mochila de herramientas. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body young adult woman, age 22. Short black hair with exactly one clearly visible blue streak, amber eyes, dark navy technical repair jacket, work gloves, compact tool backpack. Her mother's antique radio must remain visibly identifiable, held naturally or secured to the backpack without hiding her torso. Determined, curious, emotionally restrained expression. Neutral standing three-quarter pose, arms slightly separated, both hands and feet fully visible, clean readable silhouette. Expressive clean linework, controlled cel shading, consistent adult-young proportions. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/mara-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -33,7 +33,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "teo",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Chico humano de 17 años, cabello castaño rizado, ojos verdes, sudadera granate, auricular en una oreja y pequeña cámara analógica. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body teenage boy, age 17. Curly chestnut-brown hair, green eyes, plain burgundy hoodie, one small earpiece in a single ear, compact analog camera clearly visible. He keeps a partially burned family photograph, visible in a clear pocket or one hand without hiding the camera. Clearly adolescent appearance, observant and sensitive expression. Neutral standing three-quarter pose, arms slightly separated, both hands and feet fully visible. Expressive clean linework, controlled cel shading, consistent teenage proportions. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/teo-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -51,7 +51,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "ines",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana de unos 58 años, cabello plateado recogido, gafas redondas, abrigo verde oliva y una llave metálica antigua. Anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body woman about 58 years old. Silver hair tied back, thin round glasses, understated olive-green coat over practical clothing. An old metal key is clearly visible in one hand. Mature intelligent reserved face, calm guarded expression. Neutral standing three-quarter pose, natural upright posture, arms slightly separated, both hands and feet fully visible. Expressive clean linework, controlled cel shading, consistent design. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/ines-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -69,7 +69,7 @@
       "kind": "transparent_character_sprite",
       "character_id": "madre",
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration Mujer humana adulta, cabello oscuro largo con un mechón plateado, mirada cálida y abrigo claro. En grabaciones aparece con textura analógica y en proyecciones con contornos de luz azul. Diseño anime original. Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design.",
+      "prompt": "Original 2D anime character, full-body adult woman. Long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat. Protective, serene expression with a hint of melancholy. Neutral standing three-quarter pose, both hands and feet fully visible, clean silhouette. Keep this exact base face, hairstyle and outfit for both archival recordings and projections; analog texture and blue holographic contours will be composited later, not baked into this base sprite. Expressive clean linework, controlled cel shading. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/madre-sprite.png",
       "provenance": "prompt_only_no_image_generated"
     }
@@ -80,7 +80,7 @@
       "kind": "scene_keyframe",
       "scene_number": 1,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Calle estrecha bajo lluvia intensa, símbolos luminosos en los muros. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. La lluvia revela símbolos en las paredes. Inés les ordena seguirlos sin tocar las marcas. Characters: mara, teo, ines Location: Calle bajo la tormenta Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Narrow street in a coastal city during a severe night rainstorm. Wet pavement, old facades, overflowing gutters and puddles. Rain reveals glowing geometric symbols on sections of the walls; these are mysterious technological marks, not writing or fantasy runes. Cold blue lighting with restrained green reflections and diffused streetlamps. Deep vertical street perspective; leave the walking area clear for three character sprites. Background/environment only, no people. Original 2D anime, expressive linework, controlled cel shading, vertical 9:16. No lettering, logos or watermark.",
       "suggested_path": "assets/scenes/scene-001-calle-bajo-la-tormenta.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -89,7 +89,7 @@
       "kind": "scene_keyframe",
       "scene_number": 2,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Estanterías de cintas y agua reflejando luces verdosas. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Teo encuentra cintas con grabaciones de personas que aún no han nacido. Characters: mara, teo Location: Archivo inundado Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Partially flooded underground municipal archive. Tall metal shelves filled with boxes, magnetic tapes and damp files; shallow water reflects muted green lights. A few old tapes lie outside their cases and an analog tape recorder rests on a raised dry table. Humid atmosphere, dust and narrow shafts of light. Deep central aisle kept clear for character sprites without obscuring shelves. Background/environment only, no people. Original 2D anime, teal-green and deep-blue palette, cinematic vertical 9:16. No readable labels, logos or watermark.",
       "suggested_path": "assets/scenes/scene-002-archivo-inundado.png",
       "provenance": "prompt_only_no_image_generated"
     },
@@ -98,7 +98,7 @@
       "kind": "scene_keyframe",
       "scene_number": 3,
       "status": "needed",
-      "prompt": "original 2D anime-inspired illustration expressive linework, cinematic framing, controlled cel shading Reproductor de cinta antiguo, Mara escucha con lágrimas contenidas. Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua. Mara reproduce una cinta. Su madre advierte que alguien está borrando los recuerdos del cielo. Characters: mara, ines, madre Location: Sala de registros Maintain original character model consistency. Avoid: existing anime franchises, recognizable copyrighted characters, logos",
+      "prompt": "Old isolated records room with central table, magnetic tape player, reels, filing cabinets and an active recorder. A tape turns with a very subtle blue glow; a dark monitor reflects an abstract transmission shape but no face. Intimate emotional atmosphere, deep shadows and a pool of light on the player. Vertical close composition around the device; leave lateral room for character sprites and a projection to be composited later. Background/environment only, no people. Original 2D anime, controlled cel shading, 9:16. No readable text, logos or watermark.",
       "suggested_path": "assets/scenes/scene-003-sala-de-registros.png",
       "provenance": "prompt_only_no_image_generated"
     }
