@@ -139,4 +139,4 @@ def test_preflight_rejects_generated_asset_missing_at_canonical_path(tmp_path: P
     output = capsys.readouterr().out
     assert result == 2
     assert "PREFLIGHT BLOQUEADO" in output
-    assert "marked as generated" not in output
+    assert "marcados como generados pero inexistentes" in output
