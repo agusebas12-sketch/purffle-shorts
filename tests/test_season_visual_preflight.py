@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.preflight_visual_season import inspect_season, _cache_key
+from scripts.preflight_visual_season import _cache_key, inspect_season
 
 
 def _episode(root: Path, number: int, prompt: str = "same character") -> None:
