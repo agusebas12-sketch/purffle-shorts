@@ -481,3 +481,96 @@ def test_cloudflare_reuses_identical_character_art_across_episode_packages(tmp_p
     assert saved["characters"][0]["provenance"] == "reused_from_local_visual_cache"
     usage = json.loads((tmp_path / "home/.purffle/cloudflare-ai-usage.json").read_text())
     assert usage["generated"] == 1
+
+
+
+def test_cloudflare_deduplicates_identical_assets_within_one_manifest(tmp_path: Path, monkeypatch):
+    import base64
+    import io
+
+    from PIL import Image
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest_path = tmp_path / "episode" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [
+            {"asset_id": "mara-base", "kind": "transparent_character_sprite",
+             "prompt": "same canonical Mara design", "suggested_path": "assets/mara.png"},
+            {"asset_id": "mara-duplicate", "kind": "transparent_character_sprite",
+             "prompt": "same canonical Mara design", "suggested_path": "assets/mara-copy.png"},
+        ],
+        "scenes": [],
+    }), encoding="utf-8")
+
+    class Response:
+        headers = {"content-type": "application/json"}
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            canvas = Image.new("RGB", (16, 16), (255, 0, 255))
+            canvas.putpixel((8, 8), (20, 40, 90))
+            buffer = io.BytesIO()
+            canvas.save(buffer, format="PNG")
+            return {"result": {"image": base64.b64encode(buffer.getvalue()).decode("ascii")}}
+
+    class Session:
+        calls = 0
+
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            return Response()
+
+    session = Session()
+    outputs = generate_cloudflare_visual_assets(
+        manifest_path, account_id="account", api_token="token", max_assets=1, session=session
+    )
+
+    assert session.calls == 1
+    assert len(outputs) == 2
+    assert outputs[0].read_bytes() == outputs[1].read_bytes()
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert saved["characters"][0]["provenance"] == "generated_with_cloudflare_workers_ai"
+    assert saved["characters"][1]["provenance"] == "reused_from_local_visual_cache"
+    usage = json.loads((tmp_path / "home/.purffle/cloudflare-ai-usage.json").read_text())
+    assert usage["generated"] == 1
+
+
+def test_cloudflare_fails_closed_when_quota_ledger_is_corrupt(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import VisualGenerationError, generate_cloudflare_visual_assets
+
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    manifest_path = tmp_path / "episode" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [],
+        "scenes": [{
+            "asset_id": "scene", "kind": "scene_keyframe",
+            "prompt": "empty workshop", "suggested_path": "assets/workshop.png",
+        }],
+    }), encoding="utf-8")
+    ledger = home / ".purffle" / "cloudflare-ai-usage.json"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text("{broken", encoding="utf-8")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare con un registro de cuota dañado.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="registro local de cuota"):
+        generate_cloudflare_visual_assets(
+            manifest_path, account_id="account", api_token="token", session=session
+        )
+
+    assert session.called is False
+    assert ledger.read_text(encoding="utf-8") == "{broken"
