@@ -423,9 +423,6 @@ def test_ffprobe_stream_durations_fall_back_to_duration_ticks(monkeypatch):
 
 
 def test_ffprobe_rejects_unusable_stream_duration_metadata(monkeypatch):
-    import json
-    from purffle_shorts import ffmpeg as media_ffmpeg
-
     payload = {
         "format": {"duration": "45.000"},
         "streams": [
