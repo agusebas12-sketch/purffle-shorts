@@ -108,7 +108,7 @@ def inspect_season(episodes_root: Path, cache_dir: Path, ledger_path: Path) -> i
             selected_paths = {item["path"] for item in selected_preview}
             motion_path = root / "motion-manifest.json"
             motion = _read(motion_path) if motion_path.is_file() else {}
-            required, gaps = _required_motion_paths(motion, motion_path) if motion else (set(), set())
+            _, gaps = _required_motion_paths(motion, motion_path) if motion else (set(), set())
             facial_gaps.update(gaps)
 
             # The preflight must count exactly what the Cloudflare generator selects.
