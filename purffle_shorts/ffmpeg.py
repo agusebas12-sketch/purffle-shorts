@@ -6,12 +6,14 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import math
 import re
 import shutil
 import subprocess
 import threading
 import time
 from collections.abc import Callable
+from fractions import Fraction
 from pathlib import Path
 
 log = logging.getLogger("purffle")
@@ -176,7 +178,7 @@ def probe(path: str | Path) -> dict:
     fp = ffprobe_bin()
     if fp:
         out = subprocess.run(
-            [fp, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,duration",
+            [fp, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,duration,duration_ts,time_base",
              "-of", "json", path], capture_output=True, text=True)
         if out.returncode == 0:
             data = json.loads(out.stdout or "{}")
@@ -187,9 +189,19 @@ def probe(path: str | Path) -> dict:
 
             def stream_duration(stream: dict) -> float:
                 try:
-                    return float(stream.get("duration") or 0)
+                    value = float(stream.get("duration") or 0)
                 except (TypeError, ValueError):
+                    value = 0.0
+                if math.isfinite(value) and value > 0:
+                    return value
+                # Some containers/codecs omit stream.duration but expose the exact
+                # packet timeline as duration_ts * time_base.
+                try:
+                    ticks = int(stream.get("duration_ts"))
+                    value = float(ticks * Fraction(str(stream.get("time_base"))))
+                except (TypeError, ValueError, ZeroDivisionError, OverflowError):
                     return 0.0
+                return value if math.isfinite(value) and value > 0 else 0.0
 
             return {
                 "duration": float(duration or 0),
