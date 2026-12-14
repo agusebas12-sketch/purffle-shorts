@@ -512,3 +512,41 @@ def test_build_audio_manifest_uses_canonical_series_edge_voice_registry(tmp_path
     assert manifest["voice_configs"]["lira"]["engine"] == "edge_tts"
     assert manifest["voice_configs"]["noah"]["locale"] == "es-MX"
 
+
+
+def test_all_season_episode_plans_match_canonical_voice_registry(tmp_path: Path):
+    """Keep every episode's speaker identities aligned with the series registry."""
+    from purffle_shorts.voice_registry import apply_voice_registry, load_voice_registry
+
+    series_root = Path(__file__).resolve().parents[1] / "production" / "series" / "el-ultimo-color-del-cielo"
+    registry_path = series_root / "voice-registry.json"
+    registry = load_voice_registry(registry_path)
+    canonical = registry["characters"]
+
+    assert set(canonical) == {"mara", "teo", "ines", "madre"}
+
+    for episode_number in range(1, 6):
+        production = (
+            series_root / "episodes" / f"episode-{episode_number:03d}" / "production"
+        )
+        plan = json.loads((production / "audio-plan.json").read_text(encoding="utf-8"))
+        speaker_ids = {row["character_id"] for row in plan["voices"]}
+        dialogue_ids = {
+            line["character_id"]
+            for cue in plan["scene_cues"]
+            for line in cue["dialogue"]
+        }
+
+        assert dialogue_ids <= speaker_ids
+        assert speaker_ids <= set(canonical)
+
+        applied = apply_voice_registry(plan, registry)
+        for row in applied["voices"]:
+            identity = canonical[row["character_id"]]
+            assert row["voice"] == identity["voice_id"]
+            assert row["voice_identity"]["engine"] == "edge_tts"
+            assert row["voice_identity"]["locale"] == "es-MX"
+            assert row["prosody"] == identity["prosody"]
+
+        # A configured identity is not equivalent to a human audition approval.
+        assert all(row["status"] == "unassigned" for row in plan["voices"])
