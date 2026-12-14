@@ -72,6 +72,86 @@
       "prompt": "Original 2D anime character, full-body adult woman. Long dark hair with exactly one clearly visible silver streak, warm eyes, simple light-colored coat. Protective, serene expression with a hint of melancholy. Neutral standing three-quarter pose, both hands and feet fully visible, clean silhouette. Keep this exact base face, hairstyle and outfit for both archival recordings and projections; analog texture and blue holographic contours will be composited later, not baked into this base sprite. Expressive clean linework, controlled cel shading. True transparent background with alpha channel. Character only: no scenery, no cast shadow, no border, no text, no watermark.",
       "suggested_path": "assets/characters/madre-sprite.png",
       "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "ines",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for ines. Woman Inés, about 58, silver hair tied back, thin round glasses, olive-green coat and old metal key. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth fully closed, relaxed neutral resting expression, lips naturally together. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/ines-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-ines-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "ines",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for ines. Woman Inés, about 58, silver hair tied back, thin round glasses, olive-green coat and old metal key. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/ines-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "madre",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for madre. Adult woman with long dark hair and exactly one silver streak, warm eyes and simple light coat. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth fully closed, relaxed neutral resting expression, lips naturally together. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/madre-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-madre-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "madre",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for madre. Adult woman with long dark hair and exactly one silver streak, warm eyes and simple light coat. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/madre-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-mara-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "mara",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for mara. Young adult woman Mara, age 22, short black hair with exactly one blue streak, amber eyes, dark navy technical repair jacket, work gloves and compact tool backpack; mother's antique radio remains visible. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth fully closed, relaxed neutral resting expression, lips naturally together. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/mara-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-mara-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "mara",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for mara. Young adult woman Mara, age 22, short black hair with exactly one blue streak, amber eyes, dark navy technical repair jacket, work gloves and compact tool backpack; mother's antique radio remains visible. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/mara-talk.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-neutral-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "teo",
+      "facial_state": "neutral",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for teo. Teenage boy Teo, age 17, curly chestnut-brown hair, green eyes, burgundy hoodie, one earpiece and compact analog camera. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth fully closed, relaxed neutral resting expression, lips naturally together. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/teo-neutral.png",
+      "provenance": "prompt_only_no_image_generated"
+    },
+    {
+      "asset_id": "character-teo-talk-sprite",
+      "kind": "transparent_character_sprite",
+      "character_id": "teo",
+      "facial_state": "talk",
+      "status": "needed",
+      "prompt": "Original 2D anime character sprite for teo. Teenage boy Teo, age 17, curly chestnut-brown hair, green eyes, burgundy hoodie, one earpiece and compact analog camera. Full-body standing three-quarter pose, same exact camera angle, body proportions, hairstyle, costume, accessories, silhouette, hand and foot positions as the canonical base sprite. Centered complete silhouette, hands and feet visible. Expressive clean linework, controlled cel shading. Facial state: mouth slightly open in a natural mid-speech phoneme shape, subtle jaw opening only. Preserve exact identity and outfit; do not redesign, crop, change pose or framing. True transparent background with alpha channel. Character only: no scenery, cast shadow, border, text or watermark.",
+      "suggested_path": "assets/characters/teo-talk.png",
+      "provenance": "prompt_only_no_image_generated"
     }
   ],
   "scenes": [
@@ -102,5 +182,9 @@
       "suggested_path": "assets/scenes/scene-003-sala-de-registros.png",
       "provenance": "prompt_only_no_image_generated"
     }
+  ],
+  "notes": [
+    "Facial variants neutral/talk are prompt-only assets; no image files have been generated.",
+    "Facial variants neutral/talk are prompt-only assets; no image files have been generated."
   ]
 }
