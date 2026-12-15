@@ -80,3 +80,14 @@ def test_report_rejects_duplicate_asset_paths(tmp_path):
 
     with pytest.raises(ReportError, match="suggested_path"):
         build_report(tmp_path)
+
+
+SERIES = Path(__file__).parents[1] / "production/series/el-ultimo-color-del-cielo"
+
+
+def test_real_season_has_exact_minimum_visual_prompt_coverage():
+    report = build_report(SERIES)
+    assert report["episode_count"] == 5
+    assert [episode["selected_count"] for episode in report["episodes"]] == [5, 6, 7, 7, 6]
+    assert report["selected_asset_count"] == 31
+    assert all(asset["prompt"] for episode in report["episodes"] for asset in episode["assets"])
