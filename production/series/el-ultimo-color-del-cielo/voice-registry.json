@@ -3,7 +3,7 @@
   "title": "El último color del cielo — reparto vocal de temporada 1",
   "locale": "es-MX",
   "approval_status": "configured_not_auditioned",
-  "notes": "Identidades Edge TTS gratuitas consolidadas a partir de las asignaciones existentes en los cinco audio-plan.json. No implica nueva audición ni sustituye la aprobación de audio V2 de E001.",
+  "notes": "Identidades Edge TTS gratuitas propuestas y diferenciadas por personaje. Voces nuevas de Inés y Madre pendientes de comprobar en Edge TTS y de audición humana. No sustituye ni modifica el audio V2 aprobado de E001.",
   "characters": {
     "mara": {
       "voice_id": "es-MX-DaliaNeural",
@@ -28,7 +28,7 @@
       }
     },
     "ines": {
-      "voice_id": "es-MX-DaliaNeural",
+      "voice_id": "es-MX-BeatrizNeural",
       "engine": "edge_tts",
       "locale": "es-MX",
       "style": "madura, serena, grave y misteriosa",
@@ -39,7 +39,7 @@
       }
     },
     "madre": {
-      "voice_id": "es-MX-DaliaNeural",
+      "voice_id": "es-MX-CarlotaNeural",
       "engine": "edge_tts",
       "locale": "es-MX",
       "style": "adulta, cálida, serena y protectora",
