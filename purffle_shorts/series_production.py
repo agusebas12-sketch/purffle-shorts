@@ -281,8 +281,10 @@ def produce_episode(
     allow_remote: bool = False,
     default_voice: str = "es-MX-DaliaNeural",
     alternate_voice: str = "es-MX-JorgeNeural",
+    audio_file: str | Path | None = None,
+    timing_file: str | Path | None = None,
 ) -> Path:
-    """Generate (optionally), animate, voice and mux one episode without publishing."""
+    """Animate and mux an episode, optionally reusing an approved soundtrack and timing file."""
     if format != "short":
         raise SeriesProductionError("Purffle solo produce capítulos cortos verticales (9:16).")
     root = Path(production_dir).expanduser().resolve()
@@ -295,6 +297,25 @@ def produce_episode(
     missing = [str(path) for path in required.values() if not path.is_file()]
     if missing:
         raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
+
+    if (audio_file is None) != (timing_file is None):
+        raise SeriesProductionError("Para reutilizar audio aprobado debes indicar juntos --audio-file y --timing-file.")
+    approved_audio = Path(audio_file).expanduser().resolve() if audio_file is not None else None
+    approved_timing = Path(timing_file).expanduser().resolve() if timing_file is not None else None
+    if approved_audio is not None:
+        if not approved_audio.is_file() or approved_audio.stat().st_size == 0:
+            raise SeriesProductionError(f"El audio aprobado no existe o está vacío: {approved_audio}")
+        if approved_timing is None or not approved_timing.is_file():
+            raise SeriesProductionError(f"Falta el calendario de audio aprobado: {approved_timing}")
+        if output_path in {approved_audio, approved_timing}:
+            raise SeriesProductionError("La salida MP4 no puede sobrescribir el audio ni su calendario.")
+        approved_timing_data = _read_json(approved_timing, "audio timing manifest")
+        try:
+            approved_duration = float(approved_timing_data.get("duration", 0))
+        except (TypeError, ValueError):
+            approved_duration = 0.0
+        if not math.isfinite(approved_duration) or not 30.0 <= approved_duration <= 60.0:
+            raise SeriesProductionError("El calendario del audio aprobado debe durar entre 30 y 60 segundos.")
 
     motion_data = _read_json(required["motion"], "motion-manifest.json")
     planned_scenes = motion_data.get("scenes")
@@ -367,25 +388,36 @@ def produce_episode(
     motion_data["width"], motion_data["height"] = 720, 1280
     motion_data.setdefault("fps", 24)
     render_manifest = root / f".motion-render-{format}.json"
-    audio_manifest = build_audio_manifest(
-        required["audio"], required["motion"], root / f".audio-render-{format}.json",
-        default_voice=default_voice, alternate_voice=alternate_voice,
-    )
-    timing_manifest = root / f".audio-timing-{format}.json"
-    from .audio import render_dialogue_audio
+    generated_audio = approved_audio is None
+    audio_manifest = None
+    timing_manifest = None
+    if generated_audio:
+        audio_manifest = build_audio_manifest(
+            required["audio"], required["motion"], root / f".audio-render-{format}.json",
+            default_voice=default_voice, alternate_voice=alternate_voice,
+        )
+        timing_manifest = root / f".audio-timing-{format}.json"
     from .motion import render_motion_manifest
 
     work = root / "renders"
     work.mkdir(parents=True, exist_ok=True)
     silent_video = work / f".{output_path.stem}-{format}-silent.mp4"
-    soundtrack = work / f".{output_path.stem}-{format}-audio.mp3"
+    soundtrack = approved_audio or work / f".{output_path.stem}-{format}-audio.mp3"
+    temporary_paths = [silent_video, render_manifest]
+    if generated_audio:
+        temporary_paths.extend([soundtrack, audio_manifest, timing_manifest])
     try:
-        # Synthesize and measure dialogue first; the resulting shared timeline
-        # becomes authoritative for both animation and soundtrack rendering.
-        render_dialogue_audio(
-            audio_manifest, soundtrack, timing_output=timing_manifest, max_duration=60.0,
-        )
-        timing = _read_json(timing_manifest, "audio timing manifest")
+        if generated_audio:
+            from .audio import render_dialogue_audio
+            # Synthesize and measure dialogue first; the resulting shared timeline
+            # becomes authoritative for both animation and soundtrack rendering.
+            render_dialogue_audio(
+                audio_manifest, soundtrack, timing_output=timing_manifest, max_duration=60.0,
+            )
+            timing = _read_json(timing_manifest, "audio timing manifest")
+        else:
+            # Approved audio and its measured timeline are inputs: never rewrite or delete them.
+            timing = approved_timing_data
         timed_scenes = timing.get("scenes")
         if not isinstance(timed_scenes, list) or len(timed_scenes) != len(motion_data.get("scenes", [])):
             raise SeriesProductionError("El calendario de audio no coincide con las escenas animadas.")
@@ -419,6 +451,7 @@ def produce_episode(
             raise SeriesProductionError(f"No se pudo verificar el MP4 final con FFprobe: {exc}") from exc
         _validate_rendered_episode(media_info, float(timing["duration"]))
     finally:
-        for temporary in (silent_video, soundtrack, render_manifest, audio_manifest, timing_manifest):
-            temporary.unlink(missing_ok=True)
+        for temporary in temporary_paths:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     return output_path

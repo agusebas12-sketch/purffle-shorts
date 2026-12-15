@@ -424,6 +424,7 @@ def cmd_series_produce(args, settings: Settings) -> int:
         production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
         allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
+        audio_file=getattr(args, "audio_file", None), timing_file=getattr(args, "timing_file", None),
     )
 
     screenplay_path = production_dir / "screenplay.json"
@@ -533,6 +534,7 @@ def cmd_series_produce_season(args, settings: Settings) -> int:
             workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server, positive_node=args.positive_node,
             negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
             voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
+            audio_file=getattr(args, "audio_file", None), timing_file=getattr(args, "timing_file", None),
         )
         status = cmd_series_produce(produce_args, settings)
         if status != 0:
@@ -1188,6 +1190,8 @@ def build_parser() -> argparse.ArgumentParser:
     prod.add_argument("--allow-remote", action="store_true", help="explicitly allow a remote ComfyUI server")
     prod.add_argument("--voice", default="es-MX-DaliaNeural", help="default free Mexican Spanish voice")
     prod.add_argument("--alternate-voice", default="es-MX-JorgeNeural", help="alternating free Spanish voice")
+    prod.add_argument("--audio-file", help="reuse an existing approved soundtrack; requires --timing-file")
+    prod.add_argument("--timing-file", help="measured timing JSON paired with --audio-file; inputs are read-only")
     prod.add_argument("--upload", action="store_true",
                       help="register the completed episode and publish it through the configured destinations")
     prod.add_argument("--env-file")
