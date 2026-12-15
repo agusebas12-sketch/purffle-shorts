@@ -1,8 +1,8 @@
 import json
-from pathlib import Path
+import pathlib
 
 
-SERIES = Path(__file__).parents[1] / "production/series/el-ultimo-color-del-cielo"
+SERIES = pathlib.Path(__file__).parents[1] / "production/series/el-ultimo-color-del-cielo"
 IDENTITY_MARKERS = {
     "mara": ("short black hair", "blue streak", "amber eyes", "dark navy technical repair jacket"),
     "teo": ("chestnut-brown hair", "green eyes", "burgundy hoodie"),
