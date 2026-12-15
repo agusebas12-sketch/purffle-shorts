@@ -80,6 +80,8 @@ jobs:
                   for error in report["errors"]:
                       out.write(f"- {error}\n")
               out.write("\n## Límites de esta comprobación\n")
+              out.write("- **Alcance del runner:** este informe inspecciona únicamente el checkout limpio de GitHub Actions; no puede ver archivos generados que sigan solo en tu móvil o en tu proot Debian. La ausencia aquí no demuestra ausencia en el dispositivo.\n")
+              out.write("- Para auditar los archivos reales del dispositivo, sigue `docs/LOCAL_SEASON_READINESS_AUDIT.md` y ejecuta el mismo auditor desde la raíz del repositorio local.\n")
               out.write("- Solo inspección local de archivos y manifiestos; no genera ni modifica recursos.\n")
               out.write("- No contacta Cloudflare/ComfyUI, no consume cuota, no sintetiza audio y no sube ni publica contenido.\n")
               out.write("- La presencia de un MP4 no equivale a validación FFprobe ni revisión visual/audio; esa QA técnica sigue pendiente.\n")
