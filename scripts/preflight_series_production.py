@@ -56,7 +56,7 @@ def inspect_episode(production_dir: Path, registry: dict[str, Any]) -> dict[str,
         return result
 
     try:
-        assets = _read(production_dir / "asset-manifest.json")
+        _read(production_dir / "asset-manifest.json")
         motion = _read(production_dir / "motion-manifest.json")
         audio = _read(production_dir / "audio-plan.json")
         production = _read(production_dir / "production.json")
