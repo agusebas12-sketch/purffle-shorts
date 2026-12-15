@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +30,11 @@ def _read(path: Path) -> dict[str, Any]:
 
 
 def _asset_index(manifest: dict[str, Any], episode: str) -> dict[str, dict[str, Any]]:
-    rows = manifest.get("characters", []) + manifest.get("scenes", [])
-    if not isinstance(rows, list):
+    character_rows = manifest.get("characters", [])
+    scene_rows = manifest.get("scenes", [])
+    if not isinstance(character_rows, list) or not isinstance(scene_rows, list):
         raise ReportError(f"{episode}: listas de recursos no válidas")
+    rows = character_rows + scene_rows
     index: dict[str, dict[str, Any]] = {}
     paths: set[str] = set()
     for row in rows:
@@ -60,12 +63,16 @@ def inspect_episode(production: Path) -> list[dict[str, Any]]:
     if not isinstance(scenes, list) or not isinstance(screenplay_scenes, list):
         raise ReportError(f"{episode}: escenas ausentes o no válidas")
 
-    speakers = {
-        line.get("character_id")
-        for scene in screenplay_scenes if isinstance(scene, dict)
-        for line in scene.get("dialogue", []) if isinstance(line, dict)
-        if isinstance(line.get("character_id"), str) and line["character_id"]
-    }
+    speakers: set[str] = set()
+    for scene in screenplay_scenes:
+        if not isinstance(scene, dict) or not isinstance(scene.get("dialogue", []), list):
+            raise ReportError(f"{episode}: diálogo de guion no válido")
+        for line in scene.get("dialogue", []):
+            if not isinstance(line, dict):
+                raise ReportError(f"{episode}: línea de diálogo no válida")
+            character_id = line.get("character_id")
+            if isinstance(character_id, str) and character_id:
+                speakers.add(character_id)
     selected: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
 
@@ -130,7 +137,7 @@ def build_report(series_root: Path) -> dict[str, Any]:
         "episode_count": len(episodes),
         "selected_asset_count": len(all_assets),
         "selection_policy": "motion backgrounds + one canonical sprite per dialogue speaker; facial alternates and reference sheets excluded",
-        "side_effects": "read-only; no generation, provider calls, cache writes, quota, audio synthesis, upload or publishing",
+        "side_effects": "production inputs remain read-only; no generation, provider calls, cache writes, quota, audio synthesis, upload or publishing; optional --output creates only a new report file",
         "episodes": episodes,
     }
 
@@ -151,7 +158,7 @@ def main() -> int:
             print(f"Informe creado: {output}")
         else:
             print(rendered, end="")
-        print(f"Recursos seleccionados: {report['selected_asset_count']}", file=__import__("sys").stderr)
+        print(f"Recursos seleccionados: {report['selected_asset_count']}", file=sys.stderr)
         return 0
     except (OSError, ReportError) as exc:
         parser.exit(2, f"ERROR: {exc}\n")
