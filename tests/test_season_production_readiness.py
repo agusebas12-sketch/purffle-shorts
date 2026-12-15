@@ -52,7 +52,7 @@ def test_season_audit_reports_missing_real_deliverables_without_side_effects(tmp
     report = inspect_series(root)
     episode = report["episodes"][0]
 
-    assert report["complete"] is False
+    assert report["required_files_present"] is False
     assert episode["package_valid"] is True
     assert episode["duration_seconds"] == 45
     assert episode["dialogue_lines"] == 1
