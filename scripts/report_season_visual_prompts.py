@@ -142,7 +142,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = build_report(args.series_root)
-        rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\\n"
+        rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             output = args.output.expanduser()
             output.parent.mkdir(parents=True, exist_ok=True)
