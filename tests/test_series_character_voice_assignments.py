@@ -1,7 +1,6 @@
 import json
 import pathlib
 
-
 SERIES = (
     pathlib.Path(__file__).resolve().parents[1]
     / "production"
