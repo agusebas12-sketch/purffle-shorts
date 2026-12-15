@@ -1,9 +1,9 @@
 import json
-from pathlib import Path
+import pathlib
 
 
 SERIES = (
-    Path(__file__).resolve().parents[1]
+    pathlib.Path(__file__).resolve().parents[1]
     / "production"
     / "series"
     / "el-ultimo-color-del-cielo"
