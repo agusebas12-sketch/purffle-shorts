@@ -5,9 +5,11 @@ from pathlib import Path
 
 from scripts.preflight_series_production import inspect_series
 
+
 def _write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
 
 def _episode(root: Path, number: int = 1) -> Path:
     production = root / "episodes" / f"episode-{number:03d}" / "production"
@@ -40,6 +42,7 @@ def _episode(root: Path, number: int = 1) -> Path:
     })
     return production
 
+
 def test_season_audit_reports_missing_real_deliverables_without_side_effects(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
@@ -59,6 +62,7 @@ def test_season_audit_reports_missing_real_deliverables_without_side_effects(tmp
     assert episode["audio_manifest_present"] is False
     assert episode["final_video_present"] is False
     assert "no generation" in report["side_effects"]
+
 
 def test_season_audit_reports_required_files_present_without_claiming_technical_qa(tmp_path: Path):
     root = tmp_path / "serie"
@@ -86,6 +90,7 @@ def test_season_audit_reports_required_files_present_without_claiming_technical_
     assert report["required_files_present"] is True
     assert report["technical_video_validation"].startswith("not_performed")
 
+
 def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
@@ -101,6 +106,7 @@ def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     assert report["episodes"][0]["errors"]
 
 
+
 def test_season_audit_rejects_unsafe_visual_path(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
@@ -114,6 +120,7 @@ def test_season_audit_rejects_unsafe_visual_path(tmp_path: Path):
     report = inspect_series(root)
     assert report["required_files_present"] is False
     assert any("fuera del episodio" in error for error in report["episodes"][0]["errors"])
+
 
 
 def test_committed_el_ultimo_color_season_packages_are_structurally_ready():
