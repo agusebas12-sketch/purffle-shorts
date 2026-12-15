@@ -120,3 +120,18 @@ def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     report = inspect_series(root)
     assert report["required_files_present"] is False
     assert any("fuera del episodio" in error for error in report["episodes"][0]["errors"])
+
+\n\ndef test_committed_el_ultimo_color_season_packages_are_structurally_ready():
+    series_root = (
+        Path(__file__).resolve().parents[1]
+        / "production"
+        / "series"
+        / "el-ultimo-color-del-cielo"
+    )
+    report = inspect_series(series_root)
+
+    assert report["episode_count"] == 5
+    assert all(episode["package_valid"] for episode in report["episodes"])
+    assert all(episode["duration_seconds"] == 45 for episode in report["episodes"])
+    assert all(episode["dialogue_lines"] > 0 for episode in report["episodes"])
+    assert all(episode["publishing_enabled"] is False for episode in report["episodes"])
