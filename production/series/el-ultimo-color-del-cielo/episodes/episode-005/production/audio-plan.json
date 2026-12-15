@@ -20,14 +20,14 @@
       "character_name": "Inés",
       "voice_direction": "Voz femenina madura en español, serena, grave y misteriosa.",
       "status": "unassigned",
-      "voice": "es-MX-DaliaNeural"
+      "voice": "es-MX-BeatrizNeural"
     },
     {
       "character_id": "madre",
       "character_name": "Madre de Mara y Teo",
       "voice_direction": "Voz femenina adulta en español, cálida, serena y protectora, con reverberación sutil de grabación antigua.",
       "status": "unassigned",
-      "voice": "es-MX-DaliaNeural"
+      "voice": "es-MX-CarlotaNeural"
     }
   ],
   "scene_cues": [
