@@ -87,7 +87,8 @@ def test_season_audit_reports_required_files_present_without_claiming_technical_
     _write(production / "audio-plan.json", audio)
 
     report = inspect_series(root)
-    assert report["required_files_present"] is True\n    assert report["technical_video_validation"].startswith("not_performed")
+    assert report["required_files_present"] is True
+    assert report["technical_video_validation"].startswith("not_performed")
 
 
 def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
@@ -107,7 +108,9 @@ def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     assert report["required_files_present"] is False
     assert report["episodes"][0]["errors"]
 
-\n\ndef test_season_audit_rejects_unsafe_visual_path(tmp_path: Path):
+
+
+def test_season_audit_rejects_unsafe_visual_path(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
         "schema_version": 1, "characters": {"mara": {"voice_id": "voice-1"}},
@@ -121,7 +124,9 @@ def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     assert report["required_files_present"] is False
     assert any("fuera del episodio" in error for error in report["episodes"][0]["errors"])
 
-\n\ndef test_committed_el_ultimo_color_season_packages_are_structurally_ready():
+
+
+def test_committed_el_ultimo_color_season_packages_are_structurally_ready():
     series_root = (
         Path(__file__).resolve().parents[1]
         / "production"
