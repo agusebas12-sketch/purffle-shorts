@@ -8,13 +8,26 @@ Para conseguir cuatro voces realmente propias sin pagar un proveedor de TTS, la 
 
 No hay una solución que garantice simultáneamente cuatro identidades vocales originales, calidad alta, continuidad profesional, cero presupuesto y cero colaboración humana. Si no se dispone de voces autorizadas, el reparto definitivo debe seguir pendiente.
 
+## Evaluación técnica de TTS local
+
+La primera opción que merece una prueba de viabilidad local es **Pocket TTS**, no Chatterbox: el proyecto oficial declara 100 millones de parámetros, ejecución CPU, uso de dos núcleos, soporte de español y clonación a partir de un WAV. Es una opción prometedora para evitar cuotas de API, pero sus cifras de rendimiento publicadas en un Mac de escritorio no prueban que funcione en Android/proot ni que dé calidad suficiente para la serie. La calidad y licencia de cada voz de referencia deben revisarse por separado.
+
+Antes de descargar pesos o instalar dependencias, ejecutar el preflight de solo lectura:
+
+```bash
+python scripts/check_local_tts_readiness.py --path .
+```
+
+El preflight no instala, descarga ni sintetiza nada. Exige como umbral conservador 4 GiB de RAM disponible y 8 GiB de espacio libre. Superarlo solo habilita diseñar una prueba aislada; no garantiza compatibilidad ni autoriza la instalación. Si no supera el umbral, detenerse y no intentar cargar el modelo en el teléfono.
+
+**Chatterbox Multilingual V3 queda como alternativa secundaria, no como primera instalación.** Su repositorio oficial indica que el proyecto fue retirado como investigación en agosto de 2026 y quedó archivado sin mantenimiento. Aunque el código mantiene licencia MIT y el modelo admite español/japonés y referencias de voz, su tamaño aproximado de 500 millones de parámetros lo hace menos apropiado para el hardware móvil disponible. No debe confundirse la licencia del código/modelo con los derechos sobre las grabaciones de referencia.
+
 ## Qué se ha descartado
 
 - **Azure/Edge y otros catálogos estándar:** sirven para pruebas, pero siguen siendo voces de catálogo y no satisfacen el objetivo de originalidad.
-- **F5-TTS / XTTS:** necesitan grabaciones de referencia y tienen condiciones de licencia que deben revisarse modelo por modelo. No se instalarán en el teléfono del usuario ni se usarán para producción comercial sin confirmar derechos y licencia del modelo.
-- **Chatterbox:** no resuelve la falta de cuatro referencias autorizadas; no es un catálogo de cuatro voces originales.
-- **Pocket TTS:** es una opción técnicamente interesante porque está diseñado para CPU y declara soporte para español y clonación desde audio. Sin embargo, también necesita una referencia de voz; el rendimiento publicado en CPU de escritorio no demuestra compatibilidad ni calidad suficiente en Android/proot. No instalarlo en el móvil ni integrarlo en producción sin una prueba separada y revisión de licencias.
+- **F5-TTS / XTTS:** necesitan grabaciones de referencia y tienen condiciones de licencia que deben revisarse modelo por modelo. No se instalarán en el teléfono ni se usarán para producción comercial sin confirmar derechos y licencia del modelo.
 - **Cambios de pitch, velocidad, ecualización o reverberación:** pueden ayudar a diferenciar interpretaciones, pero no convierten una voz de catálogo en una identidad original.
+- **Una sola referencia reutilizada para los cuatro personajes:** descartada; no produce cuatro identidades independientes.
 
 ## Límite ético y de colaboración
 
