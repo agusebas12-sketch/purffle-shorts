@@ -51,10 +51,10 @@ def test_reuses_approved_audio_and_timing_without_synthesis_or_mutation(tmp_path
     timing_bytes = (json.dumps(timing_data) + "\n").encode()
     timing_file.write_bytes(timing_bytes)
 
-    import purffle_shorts.motion as motion
-    import purffle_shorts.series_production as production
     import purffle_shorts.audio as audio
     import purffle_shorts.ffmpeg as media_ffmpeg
+    import purffle_shorts.motion as motion
+    import purffle_shorts.series_production as production
 
     muxed = {}
 
