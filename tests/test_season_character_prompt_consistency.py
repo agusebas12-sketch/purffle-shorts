@@ -1,7 +1,6 @@
 import json
 import pathlib
 
-
 SERIES = pathlib.Path(__file__).parents[1] / "production/series/el-ultimo-color-del-cielo"
 IDENTITY_MARKERS = {
     "mara": ("short black hair", "blue streak", "amber eyes", "dark navy technical repair jacket"),
