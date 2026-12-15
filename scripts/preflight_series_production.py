@@ -183,11 +183,11 @@ def inspect_series(series_root: Path) -> dict[str, Any]:
         if not isinstance(registry, dict) or not registry:
             raise ValueError("voice-registry.json no contiene characters válidos")
     except (OSError, ValueError, TypeError) as exc:
-        return {"series": series_root.name, "episodes": [], "errors": [str(exc)], "complete": False}
+        return {"series": series_root.name, "episodes": [], "errors": [str(exc)], "required_files_present": False, "technical_video_validation": "not_performed"}
 
     episodes = [inspect_episode(path.parent, registry) for path in manifests]
     errors = [f"{item['episode']}: {error}" for item in episodes for error in item["errors"]]
-    complete = bool(episodes) and not errors and all(
+    required_files_present = bool(episodes) and not errors and all(
         item["package_valid"] and not item["visual_files_missing"]
         and item["audio_manifest_present"] and item["final_video_present"]
         and not item["voice_audition_pending"] and not item["publishing_enabled"]
@@ -198,7 +198,8 @@ def inspect_series(series_root: Path) -> dict[str, Any]:
         "episode_count": len(episodes),
         "episodes": episodes,
         "errors": errors,
-        "complete": complete,
+        "required_files_present": required_files_present,
+        "technical_video_validation": "not_performed; file presence is not FFprobe/visual QA",
         "side_effects": "none: read-only local inspection; no generation, provider calls, quota, upload or publishing",
     }
 
@@ -224,9 +225,9 @@ def main() -> int:
             )
             for error in episode["errors"]:
                 print("  ERROR: " + error)
-        print("TEMPORADA COMPLETA" if report["complete"] else "TEMPORADA INCOMPLETA")
+        print("ARCHIVOS REQUERIDOS PRESENTES (QA TÉCNICO PENDIENTE)" if report["required_files_present"] else "TEMPORADA INCOMPLETA")
         print(report.get("side_effects", ""))
-    return 0 if report["complete"] else 1
+    return 0 if report["required_files_present"] else 1
 
 
 if __name__ == "__main__":
