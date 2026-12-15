@@ -64,7 +64,7 @@ def test_season_audit_reports_missing_real_deliverables_without_side_effects(tmp
     assert "no generation" in report["side_effects"]
 
 
-def test_season_audit_marks_complete_only_when_all_deliverables_exist(tmp_path: Path):
+def test_season_audit_reports_required_files_present_without_claiming_technical_qa(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
         "schema_version": 1, "characters": {"mara": {"voice_id": "voice-1"}},
@@ -87,10 +87,10 @@ def test_season_audit_marks_complete_only_when_all_deliverables_exist(tmp_path: 
     _write(production / "audio-plan.json", audio)
 
     report = inspect_series(root)
-    assert report["complete"] is True
+    assert report["required_files_present"] is True\n    assert report["technical_video_validation"].startswith("not_performed")
 
 
-def test_season_audit_rejects_unknown_speaker_and_unsafe_visual_path(tmp_path: Path):
+def test_season_audit_rejects_unknown_speaker(tmp_path: Path):
     root = tmp_path / "serie"
     _write(root / "voice-registry.json", {
         "schema_version": 1, "characters": {"mara": {"voice_id": "voice-1"}},
@@ -104,5 +104,19 @@ def test_season_audit_rejects_unknown_speaker_and_unsafe_visual_path(tmp_path: P
     _write(production / "audio-plan.json", audio)
 
     report = inspect_series(root)
-    assert report["complete"] is False
+    assert report["required_files_present"] is False
     assert report["episodes"][0]["errors"]
+
+\n\ndef test_season_audit_rejects_unsafe_visual_path(tmp_path: Path):
+    root = tmp_path / "serie"
+    _write(root / "voice-registry.json", {
+        "schema_version": 1, "characters": {"mara": {"voice_id": "voice-1"}},
+    })
+    production = _episode(root)
+    motion = json.loads((production / "motion-manifest.json").read_text(encoding="utf-8"))
+    motion["scenes"][0]["background"] = "../../outside.png"
+    _write(production / "motion-manifest.json", motion)
+
+    report = inspect_series(root)
+    assert report["required_files_present"] is False
+    assert any("fuera del episodio" in error for error in report["episodes"][0]["errors"])
