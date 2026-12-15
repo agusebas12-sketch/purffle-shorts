@@ -45,7 +45,7 @@ def test_season_audit_reports_missing_real_deliverables_without_side_effects(tmp
     _write(root / "voice-registry.json", {
         "schema_version": 1, "characters": {"mara": {"voice_id": "voice-1"}},
     })
-    production = _episode(root)
+    _episode(root)
     report = inspect_series(root)
     episode = report["episodes"][0]
 
