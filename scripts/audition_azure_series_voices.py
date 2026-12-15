@@ -84,11 +84,11 @@ def build_ssml(
         raise AzureAuditionError(f"Voz mexicana no admitida en esta audición: {voice}")
     if not isinstance(text, str) or not text.strip():
         raise AzureAuditionError("El texto de audición está vacío.")
-    if not re.fullmatch(r"[+-]\\d{1,2}%", rate):
+    if not re.fullmatch(r"[+-]\d{1,2}%", rate):
         raise AzureAuditionError("rate debe ser un porcentaje SSML válido.")
-    if not re.fullmatch(r"[+-]\\d{1,2}(?:\\.\\d+)?(?:Hz|%)", pitch):
+    if not re.fullmatch(r"[+-]\d{1,2}(?:\.\d+)?(?:Hz|%)", pitch):
         raise AzureAuditionError("pitch debe ser un valor SSML válido.")
-    if not re.fullmatch(r"[+-]\\d{1,3}%", volume):
+    if not re.fullmatch(r"[+-]\d{1,3}%", volume):
         raise AzureAuditionError("volume debe ser un porcentaje SSML válido.")
     if style is not None and style not in ALLOWED_STYLES[voice]:
         raise AzureAuditionError(f"El estilo {style!r} no está admitido para {voice}.")
@@ -220,7 +220,7 @@ def create_auditions(
             "characters_sent": count,
         })
     (output / "audition-report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return report
