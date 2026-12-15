@@ -1,0 +1,87 @@
+name: Season production readiness report
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: season-readiness-report
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Read-only audit of El último color del cielo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run production readiness audit
+        id: audit
+        shell: bash
+        run: |
+          set +e
+          python3 scripts/preflight_series_production.py production/series/el-ultimo-color-del-cielo --json > "$RUNNER_TEMP/season-readiness.json"
+          audit_status=$?
+          set -e
+          echo "audit_status=$audit_status" >> "$GITHUB_OUTPUT"
+          echo "Read-only audit exit code: $audit_status"
+
+      - name: Publish report in the Actions run summary
+        if: always()
+        env:
+          REPORT_PATH: ${{ runner.temp }}/season-readiness.json
+          AUDIT_STATUS: ${{ steps.audit.outputs.audit_status }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path(os.environ["REPORT_PATH"])
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary_path.open("a", encoding="utf-8") as out:
+              out.write("# Informe de preparación de temporada\n\n")
+              if not report_path.is_file():
+                  out.write("**No se pudo crear el informe.** Revisa el paso de auditoría.\n")
+                  raise SystemExit(0)
+
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+              out.write(f"Serie: **{report.get('series', 'desconocida')}**  \n")
+              out.write(f"Episodios detectados: **{report.get('episode_count', 0)}**  \n")
+              out.write(f"Resultado del auditor: **{'completo' if os.environ.get('AUDIT_STATUS') == '0' else 'incompleto'}**\n\n")
+              out.write("| Episodio | Paquete | Duración | Diálogos | Arte presente | Audio manifest | Vídeo final | Audición vocal pendiente |\n")
+              out.write("|---|---:|---:|---:|---:|---:|---:|---:|\n")
+              for episode in report.get("episodes", []):
+                  pending = ", ".join(episode.get("voice_audition_pending", [])) or "No"
+                  out.write(
+                      f"| {episode.get('episode')} "
+                      f"| {'OK' if episode.get('package_valid') else 'Bloqueado'} "
+                      f"| {episode.get('duration_seconds')} s "
+                      f"| {episode.get('dialogue_lines', 0)} "
+                      f"| {episode.get('visual_files_present', 0)}/{episode.get('visual_references', 0)} "
+                      f"| {'Sí' if episode.get('audio_manifest_present') else 'No'} "
+                      f"| {'Sí' if episode.get('final_video_present') else 'No'} "
+                      f"| {pending} |\n"
+                  )
+                  missing = episode.get("visual_files_missing", [])
+                  if missing:
+                      out.write(f"\n**{episode.get('episode')} — recursos visuales pendientes:**\n")
+                      for item in missing:
+                          out.write(f"- `{item}`\n")
+                  for error in episode.get("errors", []):
+                      out.write(f"\n**Error {episode.get('episode')}:** {error}\n")
+
+              if report.get("errors"):
+                  out.write("\n## Errores\n")
+                  for error in report["errors"]:
+                      out.write(f"- {error}\n")
+              out.write("\n## Límites de esta comprobación\n")
+              out.write("- Solo inspección local de archivos y manifiestos; no genera ni modifica recursos.\n")
+              out.write("- No contacta Cloudflare/ComfyUI, no consume cuota, no sintetiza audio y no sube ni publica contenido.\n")
+              out.write("- La presencia de un MP4 no equivale a validación FFprobe ni revisión visual/audio; esa QA técnica sigue pendiente.\n")
+              out.write("- Un informe incompleto se conserva como resultado informativo; no se considera un fallo del propio workflow.\n")
+          PY
