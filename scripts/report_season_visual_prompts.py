@@ -154,7 +154,7 @@ def main() -> int:
         print(f"Recursos seleccionados: {report['selected_asset_count']}", file=__import__("sys").stderr)
         return 0
     except (OSError, ReportError) as exc:
-        parser.exit(2, f"ERROR: {exc}\\n")
+        parser.exit(2, f"ERROR: {exc}\n")
 
 
 if __name__ == "__main__":
