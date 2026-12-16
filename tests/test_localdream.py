@@ -301,7 +301,7 @@ def test_localdream_pose_prompt_preserves_the_requested_action():
         "transparent_character_pose",
     )
     assert "reaches sharply toward the radio" in prompt
-    assert "reference face, hair and outfit" in prompt
+    assert "match reference face, hair and outfit" in prompt
     assert "pure magenta background RGB 255 0 255" in prompt
 
 
