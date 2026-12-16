@@ -243,3 +243,31 @@ Cada escena puede declarar una pista `camera` opcional. Si se omite, el plano pe
 Los impactos son eventos deterministas: el temblor se desvanece dentro de la duración indicada y no depende de aleatoriedad ni servicios externos. Límites: 128 poses, 64 impactos, amplitud máxima 40 px y duración normalizada máxima 0.5; ningún impacto puede terminar después de la escena. El encuadre debe diseñarse con margen visual suficiente: los desplazamientos/rotaciones extremos pueden revelar bordes negros.
 
 Esto añade movimiento de cámara y énfasis visual al golpe, pero **no crea por sí solo una pelea**. La coreografía real requiere pistas coordinadas para ambos personajes (anticipación, desplazamiento, ataque, esquiva, reacción, recuperación), poses/arte específicos y efectos de impacto. Esas acciones de combate y los efectos ambientales se desarrollarán y validarán como componentes separados; no se debe confundir un temblor de cámara con una animación de lucha terminada.
+
+
+## Efectos visuales y ambientales reutilizables (local/offline)
+
+Cada escena admite una lista opcional `effects`. Los mismos emisores se pueden combinar en cualquier género: lluvia, nieve, humo, polvo, fuego, agua, electricidad, magia, energía, explosión, líneas de velocidad, énfasis de impacto y destello. No hay un motor separado por género ni una lógica exclusiva de combate. Los efectos se dibujan como partículas deterministas sobre la composición de personajes y fondo; después reciben el movimiento de cámara de la escena.
+
+Ejemplo de manifiesto:
+
+```json
+{
+  "effects": [
+    {
+      "type": "rain", "at": 0, "duration": 1, "count": 90, "seed": 73,
+      "opacity": 0.65, "size": 2, "speed": 1.2, "direction": 8,
+      "region": {"x": 0, "y": 0, "width": 1, "height": 1}
+    },
+    {
+      "type": "magic", "at": 0.25, "duration": 0.5, "count": 36,
+      "seed": 91, "color": "#C59BFF",
+      "region": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5}
+    }
+  ]
+}
+```
+
+`at` y `duration` son fracciones de la duración de la escena. `seed` hace reproducible la distribución; `count`, `opacity`, `size`, `speed`, `direction` y `region` permiten ajustar densidad, apariencia y zona. Los valores omitidos usan valores predeterminados por tipo. El color opcional usa `#RRGGBB`.
+
+Los límites por escena son 16 emisores, 256 partículas por emisor y 512 partículas en total. Se rechazan tipos desconocidos, regiones fuera del lienzo, duraciones fuera de escena, valores no finitos y parámetros fuera de rango. Los efectos no descargan modelos, no hacen llamadas de red y no alteran recursos de episodios. La implementación dibuja partículas 2D estilizadas; no es simulación física ni generación de efectos de calidad cinematográfica automática. La calidad y el rendimiento en el Redmi aún requieren una prueba real con arte y escenas aprobadas.
