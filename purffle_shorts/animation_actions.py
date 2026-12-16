@@ -31,12 +31,15 @@ def build_action_keyframes(
         raise AnimationActionError("cycles debe ser un entero entre 1 y 20.")
     amplitude = _number(amplitude, "amplitude", 0.05, 2.0)
     patterns = {
-        "breathing": [(0, 0, 0), (0.25, -0.5, 0), (0.5, -0.8, 0), (0.75, -0.5, 0), (1, 0, 0)],
+        "breathing": [(0, 0, 0), (0.25, 0, -1.2), (0.5, 0, -2.0), (0.75, 0, -1.2), (1, 0, 0)],
         "head_nod": [(0, 0, 0), (0.28, 8, 0), (0.55, -3, 0), (0.78, 2, 0), (1, 0, 0)],
         "look_left": [(0, 0, 0), (0.3, -18, 0), (0.72, -18, 0), (1, 0, 0)],
         "look_right": [(0, 0, 0), (0.3, 18, 0), (0.72, 18, 0), (1, 0, 0)],
         "wave": [(0, -18, 0), (0.2, 42, 0), (0.4, -28, 0), (0.6, 42, 0), (0.8, -28, 0), (1, -18, 0)],
         "idle_sway": [(0, -1.5, 0), (0.25, 0, 0), (0.5, 1.5, 0), (0.75, 0, 0), (1, -1.5, 0)],
+        "walk": [(0, -18, 0), (0.25, 18, 0), (0.5, -18, 0), (0.75, 18, 0), (1, -18, 0)],
+        "run": [(0, -32, 0), (0.25, 32, 0), (0.5, -32, 0), (0.75, 32, 0), (1, -32, 0)],
+        "gesture": [(0, -8, 0), (0.25, 18, 0), (0.55, 35, 0), (0.8, 12, 0), (1, -8, 0)],
     }
     if name not in patterns:
         raise AnimationActionError(f"Acción desconocida: {name}")
@@ -128,11 +131,15 @@ def build_spanish_viseme_keyframes(
     scene_duration = _number(scene_duration, "scene_duration", 0.05, 900)
     if not isinstance(dialogue_lines, list):
         raise AnimationActionError("dialogue_lines debe ser una lista.")
+    if len(dialogue_lines) > 500:
+        raise AnimationActionError("Una escena no puede contener más de 500 intervenciones.")
     scene_end = scene_start + scene_duration
     cues: list[tuple[float, str]] = [(0.0, "closed"), (1.0, "closed")]
     for index, line in enumerate(dialogue_lines):
         if not isinstance(line, dict) or not isinstance(line.get("text"), str):
             raise AnimationActionError(f"Diálogo {index} necesita texto.")
+        if len(line["text"]) > 2000:
+            raise AnimationActionError(f"Diálogo {index}: el texto supera 2000 caracteres.")
         start = _number(line.get("start"), f"dialogue[{index}].start", 0, 86400)
         end = _number(line.get("end"), f"dialogue[{index}].end", 0, 86400)
         if end <= start:
