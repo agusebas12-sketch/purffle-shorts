@@ -6,7 +6,7 @@ Las identidades sintéticas de Mara, Teo, Inés y Madre han sido aprobadas por e
 
 ## Archivos de referencia
 
-El registro permanente está en `production/series/el-ultimo-color-del-cielo/voice-registry.json`. Las cuatro referencias WAV se conservan en:
+El registro permanente está en `production/series/el-ultimo-color-del-cielo/qwen3-voice-registry.json`. Las cuatro referencias WAV se conservan en:
 
 `production/series/el-ultimo-color-del-cielo/voices/qwen3-tts/references/`
 
@@ -33,7 +33,7 @@ El binario puede resolverse desde PATH como `qwen-tts`; modelo y codec deben dec
 ## Funcionamiento
 
 El renderizador:
-1. Resuelve la identidad estable desde `voice-registry.json`.
+1. Resuelve la identidad estable desde `qwen3-voice-registry.json`.
 2. Valida la referencia WAV como PCM mono, 24 kHz y 16-bit, además del texto y semilla.
 3. Ejecuta Qwen3-TTS Base con `--ref-wav`, `--ref-text`, `--lang Spanish` y `--seed`. No usa `--instruct`, porque Base no admite VoiceDesign.
 4. Comprueba el WAV generado y lo convierte a MP3 para la mezcla de episodio.
