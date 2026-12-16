@@ -15,6 +15,10 @@ from PIL import Image
 from .animation_actions import build_action_keyframes
 
 
+_MAX_TOTAL_RIG_PIXELS = 32 * 1024 * 1024
+_MAX_RIG_TRANSFORM_CACHE_BYTES = 64 * 1024 * 1024
+
+
 class RiggingError(ValueError):
     """Invalid 2D character rig or missing artwork."""
 
@@ -90,6 +94,7 @@ def prepare_rig(data: dict, base: Path) -> dict:
         raise RiggingError("El rig necesita entre 1 y 64 partes en nodes.")
     prepared: dict[str, dict] = {}
     root_ids = []
+    total_image_pixels = 0
     for index, node in enumerate(nodes):
         if not isinstance(node, dict):
             raise RiggingError(f"Parte rig[{index}] no válida.")
@@ -115,6 +120,9 @@ def prepare_rig(data: dict, base: Path) -> dict:
             raise RiggingError(f"No se pudo leer el PNG de {node_id}: {exc}") from exc
         if image.width > 4096 or image.height > 4096 or image.width * image.height > 16777216:
             raise RiggingError(f"El PNG de {node_id} supera el límite seguro de 4096 px / 16 MP.")
+        total_image_pixels += image.width * image.height
+        if total_image_pixels > _MAX_TOTAL_RIG_PIXELS:
+            raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
         variants_data = node.get("variants", {})
         if not isinstance(variants_data, dict):
             raise RiggingError(f"variants debe ser un mapa de estados a PNG en {node_id}.")
@@ -135,6 +143,9 @@ def prepare_rig(data: dict, base: Path) -> dict:
                 raise RiggingError(f"La variante {state} de {node_id} supera el límite seguro de 16 MP.")
             if variants[state].size != image.size:
                 raise RiggingError(f"Todas las variantes de {node_id} deben tener el mismo tamaño.")
+            total_image_pixels += variants[state].width * variants[state].height
+            if total_image_pixels > _MAX_TOTAL_RIG_PIXELS:
+                raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
         state_frames = node.get("state_keyframes", [])
         if not isinstance(state_frames, list):
             raise RiggingError(f"state_keyframes debe ser una lista en {node_id}.")
@@ -159,6 +170,12 @@ def prepare_rig(data: dict, base: Path) -> dict:
                     action["name"], cycles=action.get("cycles", 1),
                     amplitude=action.get("amplitude", 1.0),
                 )
+                # Action offsets are authored in local pixels. Root offsets are
+                # normalized fractions of the rig canvas, so convert them once.
+                if parent is None:
+                    for frame in keyframes:
+                        frame["x"] /= width
+                        frame["y"] /= height
             except ValueError as exc:
                 raise RiggingError(f"Acción no válida en {node_id}: {exc}") from exc
             if "keyframes" in node:
@@ -282,9 +299,16 @@ def render_rig_frame(
                 + cosine * (node["pivot"][1] - center_y)
                 + rotated.height / 2,
             )
-            if len(transform_cache) >= 128:
-                transform_cache.pop(next(iter(transform_cache)))
-            transform_cache[cache_key] = (rotated, rotated_pivot)
+            item_bytes = rotated.width * rotated.height * 4
+            cached_bytes = sum(
+                value[0].width * value[0].height * 4
+                for value in transform_cache.values()
+            )
+            while transform_cache and cached_bytes + item_bytes > _MAX_RIG_TRANSFORM_CACHE_BYTES:
+                _, evicted = transform_cache.popitem()
+                cached_bytes -= evicted[0].width * evicted[0].height * 4
+            if item_bytes <= _MAX_RIG_TRANSFORM_CACHE_BYTES:
+                transform_cache[cache_key] = (rotated, rotated_pivot)
         else:
             rotated = image
             rotated_pivot = node["pivot"]
