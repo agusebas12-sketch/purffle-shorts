@@ -204,9 +204,6 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
                     raise AudioProductionError("voice_reference_root debe ser la raíz de la serie o una carpeta superior autorizada.")
             reference = _safe_asset(reference_root, str(config.get("reference_audio", "")),
                                      f"audio de referencia de {character_id}")
-            model_name = config.get("model", "multilingual-v3")
-            if model_name != "multilingual-v3":
-                raise AudioProductionError(f"Modelo Chatterbox no compatible: {model_name}.")
             clean["reference_audio"] = reference
             if engine == "qwen3_tts_cpp":
                 reference_text = config.get("reference_text")
@@ -218,10 +215,13 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
                 clean["reference_text"] = reference_text.strip()
                 clean["seed"] = seed
             if engine == "chatterbox":
+                model_name = config.get("model", "multilingual-v3")
+                if model_name != "multilingual-v3":
+                    raise AudioProductionError(f"Modelo Chatterbox no compatible: {model_name}.")
                 for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
-                value = config.get(key, default)
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-                    raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
+                    value = config.get(key, default)
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                        raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
                     clean[key] = float(value)
         clean_configs[character_id] = clean
     if not isinstance(voice_profiles, dict):
