@@ -7,6 +7,7 @@ contacts a hosted provider, uploads or publishes.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -96,7 +97,7 @@ def _decode_rgb(payload: dict) -> Image.Image:
         raise VisualGenerationError("Local Dream devolvió dimensiones o formato RGB no admitidos.")
     try:
         raw = base64.b64decode(encoded, validate=True)
-    except (ValueError, base64.binascii.Error) as exc:
+    except (ValueError, binascii.Error) as exc:
         raise VisualGenerationError("La imagen base64 de Local Dream está dañada.") from exc
     if len(raw) != width * height * channels:
         raise VisualGenerationError("El tamaño de los píxeles RGB no coincide con las dimensiones declaradas.")
@@ -268,11 +269,17 @@ def generate_localdream_visual_assets(
     for asset in assets:
         prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])[:4096]
         seed = int.from_bytes(hashlib.sha256(asset["asset_id"].encode("utf-8")).digest()[:4], "big")
-        image, result = _request_image(
-            session, base_url, prompt=prompt, negative_prompt=negative_prompt,
-            seed=seed, width=width, height=height, steps=steps, cfg=cfg,
-            scheduler=scheduler, use_opencl=use_opencl, timeout=timeout,
-        )
+        try:
+            image, result = _request_image(
+                session, base_url, prompt=prompt, negative_prompt=negative_prompt,
+                seed=seed, width=width, height=height, steps=steps, cfg=cfg,
+                scheduler=scheduler, use_opencl=use_opencl, timeout=timeout,
+            )
+        except requests.RequestException as exc:
+            raise VisualGenerationError(
+                f"No se pudo conectar con Local Dream para {asset['asset_id']}: {exc}. "
+                "Abre la app y espera a que el modelo termine de cargar."
+            ) from exc
         output = outputs[asset["path"]]
         output.parent.mkdir(parents=True, exist_ok=True)
         try:
