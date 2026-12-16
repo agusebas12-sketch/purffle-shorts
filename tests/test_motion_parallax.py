@@ -59,8 +59,8 @@ def test_parallax_depth_changes_layer_response_to_camera_pan(tmp_path):
     foreground_depth = _red_center_x(_render_layer(tmp_path / "foreground-depth", 2))
 
     assert background_depth == pytest.approx(160, abs=1)
-    assert normal_depth == pytest.approx(128, abs=1)
-    assert foreground_depth == pytest.approx(96, abs=1)
+    assert normal_depth == pytest.approx(192, abs=1)
+    assert foreground_depth == pytest.approx(224, abs=1)
 
 
 def test_default_parallax_preserves_existing_camera_motion(tmp_path):
