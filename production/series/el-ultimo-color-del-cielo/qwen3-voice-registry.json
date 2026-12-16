@@ -5,7 +5,7 @@
   "approval_status": "approved_by_creator",
   "engine": "qwen3_tts_cpp",
   "mode": "base_icl",
-  "notes": "Cuatro identidades sintéticas originales diseñadas localmente con Qwen3-TTS VoiceDesign y aprobadas por el creador mediante audición. El render usa exclusivamente estas referencias sintéticas internas y sus transcripciones exactas; no usa grabaciones de terceros ni servicios remotos. Mantener el audio V2 aprobado de E001 sin cambios.",
+  "notes": "Cuatro identidades sintéticas originales diseñadas localmente con Qwen3-TTS VoiceDesign y aprobadas por el creador mediante audición. Toda nueva síntesis de personajes usa exclusivamente Qwen3-TTS Base ICL con estas referencias sintéticas internas y transcripciones exactas; no usa Edge TTS, Chatterbox ni servicios remotos. E001 se regenerará con estas voces; las versiones de audio anteriores no son la versión de producción.",
   "characters": {
     "mara": {
       "voice_id": "purffle-mara-qwen3-base-v1",
