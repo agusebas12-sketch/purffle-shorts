@@ -33,7 +33,6 @@ def build_audio_manifest(
     audio_plan_path: str | Path,
     motion_manifest_path: str | Path,
     output_path: str | Path,
-    *,
 ) -> Path:
     """Convert the production-pack audio plan using only the approved Qwen3 registry."""
     audio_plan_path = Path(audio_plan_path).expanduser().resolve()
