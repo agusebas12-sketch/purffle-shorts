@@ -7,6 +7,7 @@ from purffle_shorts.animation_actions import (
     AnimationActionError,
     build_action_keyframes,
     build_blink_keyframes,
+    build_facial_expression_tracks,
     build_spanish_viseme_keyframes,
 )
 from purffle_shorts.rigging import RiggingError, prepare_rig, render_rig_frame
