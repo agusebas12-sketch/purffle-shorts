@@ -381,3 +381,9 @@ A child rig part can optionally use `follow_through` to lag behind its parent's 
 ```
 
 `delay` is a normalized scene-time offset from 0 to 0.25 (default 0.06); `strength` ranges from 0 to 1 (default 0.5). The renderer samples the parent's earlier orientation and applies a bounded angular lag to the child part, while keeping its joint position attached to the parent's current pose. The calculation is deterministic, stateless and offline, so frames can be rendered independently or in sequence with identical results. Omit the property for the original rigid hierarchy. This is a lightweight follow-through approximation, not a full cloth or hair physics simulation.
+
+
+### Zoom y giro con profundidad en el fondo
+
+La propiedad `background_parallax` también modula ahora el zoom y el giro de cámara, además del paneo. El valor predeterminado `1` conserva la respuesta global anterior; `0` mantiene el fondo estable frente al zoom y al giro, y `2` acentúa ambos movimientos como un plano cercano. Los factores intermedios producen respuestas graduales. La compensación diferencial se aplica antes de la transformación global de cámara, por lo que se combina con el movimiento de personajes y mantiene el encuadre final. El cambio es determinista y no modifica manifiestos existentes.
+

@@ -423,6 +423,25 @@ def compose_frame(
             (1, 0, -background_shift_x, 0, 1, -background_shift_y),
             resample=Image.Resampling.BICUBIC, fillcolor=(0, 0, 0, 0),
         )
+    # Apply the background's differential zoom and roll before the global
+    # camera transform at the end of composition. The two transforms combine
+    # to an effective camera response of zoom**background_parallax and
+    # rotation*background_parallax. At the default factor 1 this is a no-op.
+    background_zoom = camera_sample["zoom"] ** (background_parallax - 1.0)
+    background_angle = math.radians(
+        camera_sample["rotation"] * (background_parallax - 1.0)
+    )
+    if abs(background_zoom - 1.0) > 1e-9 or abs(background_angle) > 1e-9:
+        cosine, sine = math.cos(background_angle), math.sin(background_angle)
+        center_x, center_y = width / 2, height / 2
+        a, b = cosine / background_zoom, sine / background_zoom
+        d, e = -sine / background_zoom, cosine / background_zoom
+        c = center_x - (cosine * center_x + sine * center_y) / background_zoom
+        f = center_y - (-sine * center_x + cosine * center_y) / background_zoom
+        canvas = canvas.transform(
+            size, Image.Transform.AFFINE, (a, b, c, d, e, f),
+            resample=Image.Resampling.BICUBIC, fillcolor=(0, 0, 0, 0),
+        )
 
     for layer in layers:
         is_rig = layer.get("rig") is not None
