@@ -94,8 +94,11 @@ def _load_rig_png(path: Path, label: str, remaining_pixels: int) -> tuple[Image.
     return image, pixels
 
 
-def prepare_rig(data: dict, base: Path) -> dict:
-    """Validate a rig and load its PNG parts once for the full render."""
+def prepare_rig(
+    data: dict, base: Path, *, image_cache: dict[Path, Image.Image] | None = None,
+    max_total_pixels: int = _MAX_TOTAL_RIG_PIXELS,
+) -> dict:
+    """Validate a rig and reuse decoded PNG parts across scenes when supplied."""
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise RiggingError("Se requiere rig schema_version=1.")
     width, height = data.get("width", 720), data.get("height", 1280)
@@ -105,6 +108,12 @@ def prepare_rig(data: dict, base: Path) -> dict:
         or not 64 <= width <= 2048 or not 64 <= height <= 2048
     ):
         raise RiggingError("El lienzo del rig debe medir entre 64 y 2048 px por lado.")
+    if (
+        isinstance(max_total_pixels, bool) or not isinstance(max_total_pixels, int)
+        or max_total_pixels < 1
+    ):
+        raise RiggingError("El presupuesto de píxeles del render debe ser un entero positivo.")
+    image_cache = image_cache if image_cache is not None else {}
     root_position = _point(data.get("root_position", [0.5, 0.72]), "root_position", 1.5)
     nodes = data.get("nodes")
     if not isinstance(nodes, list) or not nodes or len(nodes) > 64:
@@ -130,9 +139,15 @@ def prepare_rig(data: dict, base: Path) -> dict:
         path = (root / relative).resolve()
         if root not in path.parents or not path.is_file() or path.suffix.lower() != ".png":
             raise RiggingError(f"PNG inexistente o fuera del paquete para {node_id}: {relative}")
-        image, image_pixels = _load_rig_png(
-            path, f"el PNG de {node_id}", _MAX_TOTAL_RIG_PIXELS - total_image_pixels
-        )
+        if path in image_cache:
+            image = image_cache[path]
+            image_pixels = 0
+        else:
+            image, image_pixels = _load_rig_png(
+                path, f"el PNG de {node_id}",
+                min(_MAX_TOTAL_RIG_PIXELS, max_total_pixels) - total_image_pixels,
+            )
+            image_cache[path] = image
         total_image_pixels += image_pixels
         variants_data = node.get("variants", {})
         if not isinstance(variants_data, dict):
@@ -144,10 +159,15 @@ def prepare_rig(data: dict, base: Path) -> dict:
             variant_path = (root / variant_relative).resolve()
             if root not in variant_path.parents or not variant_path.is_file() or variant_path.suffix.lower() != ".png":
                 raise RiggingError(f"PNG de variante inexistente o fuera del paquete para {node_id}: {variant_relative}")
-            variants[state], variant_pixels = _load_rig_png(
-                variant_path, f"la variante {state} de {node_id}",
-                _MAX_TOTAL_RIG_PIXELS - total_image_pixels,
-            )
+            if variant_path in image_cache:
+                variants[state] = image_cache[variant_path]
+                variant_pixels = 0
+            else:
+                variants[state], variant_pixels = _load_rig_png(
+                    variant_path, f"la variante {state} de {node_id}",
+                    min(_MAX_TOTAL_RIG_PIXELS, max_total_pixels) - total_image_pixels,
+                )
+                image_cache[variant_path] = variants[state]
             if variants[state].size != image.size:
                 raise RiggingError(f"Todas las variantes de {node_id} deben tener el mismo tamaño.")
             total_image_pixels += variant_pixels
@@ -227,6 +247,7 @@ def prepare_rig(data: dict, base: Path) -> dict:
     return {
         "width": width, "height": height, "root_position": root_position,
         "root_id": root_id, "nodes": prepared,
+        "image_pixels": total_image_pixels,
     }
 
 
