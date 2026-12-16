@@ -43,8 +43,15 @@ def build_audio_manifest(
     output_path = Path(output_path).expanduser().resolve()
     plan = _read_json(audio_plan_path, "audio-plan.json")
     registry_path = find_voice_registry(audio_plan_path)
-    if registry_path is not None:
+    if registry_path is None:
+        raise SeriesProductionError(
+            "Falta qwen3-voice-registry.json de la serie. "
+            "No se asignarán voces Edge/Chatterbox ni valores predeterminados."
+        )
+    try:
         plan = apply_voice_registry(plan, load_voice_registry(registry_path))
+    except ValueError as exc:
+        raise SeriesProductionError(f"Registro Qwen3 de voces no válido: {exc}") from exc
     motion = _read_json(motion_manifest_path, "motion-manifest.json")
     voice_rows = plan.get("voices")
     scene_rows = plan.get("scene_cues")
@@ -53,8 +60,6 @@ def build_audio_manifest(
         raise SeriesProductionError("audio-plan.json no contiene personajes para asignar voces.")
     if not isinstance(scene_rows, list) or not isinstance(motion_scenes, list) or not motion_scenes:
         raise SeriesProductionError("Faltan escenas en el plan de audio o en el manifiesto de movimiento.")
-    if not default_voice.strip() or not alternate_voice.strip():
-        raise SeriesProductionError("Los nombres de las voces no pueden estar vacíos.")
 
     characters: dict[str, str] = {}
     voice_configs: dict[str, dict[str, Any]] = {}
@@ -64,14 +69,17 @@ def build_audio_manifest(
         character_id = row.get("character_id")
         if not isinstance(character_id, str) or not character_id.strip() or character_id in characters:
             raise SeriesProductionError("ID de personaje ausente o duplicado en el plan de audio.")
-        # An explicit voice assignment wins; otherwise alternate the two free Spanish voices.
         assigned = row.get("voice")
-        characters[character_id] = assigned.strip() if isinstance(assigned, str) and assigned.strip() else (
-            default_voice if index % 2 == 0 else alternate_voice
-        )
         identity = row.get("voice_identity")
-        if isinstance(identity, dict):
-            voice_configs[character_id] = dict(identity)
+        if not isinstance(assigned, str) or not assigned.strip() or not isinstance(identity, dict):
+            raise SeriesProductionError(
+                f"Falta una identidad Qwen3 aprobada para {character_id}; "
+                "no se asignarán voces predeterminadas."
+            )
+        if identity.get("engine") != "qwen3_tts_cpp":
+            raise SeriesProductionError(f"Motor no permitido para {character_id}: solo Qwen3-TTS local.")
+        characters[character_id] = assigned.strip()
+        voice_configs[character_id] = dict(identity)
 
     cues_by_number: dict[int, dict[str, Any]] = {}
     for cue in scene_rows:
@@ -144,7 +152,7 @@ def build_audio_manifest(
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
     if voice_configs:
         manifest["voice_configs"] = voice_configs
-        if any(config.get("engine") in {"chatterbox", "qwen3_tts_cpp"} for config in voice_configs.values()) and registry_path:
+        if registry_path:
             manifest["voice_reference_root"] = str(registry_path.parent.resolve())
     if voice_profiles:
         manifest["voice_profiles"] = voice_profiles
