@@ -393,7 +393,14 @@ def cmd_series_audio(args, settings: Settings) -> int:
 
 
 def cmd_series_visuals(args, settings: Settings) -> int:
-    """Preview by default; generation requires an explicit provider selection."""
+    """Preview by default; generation and creator approval are explicit actions."""
+    if getattr(args, "approve_asset_id", None):
+        if args.provider is not None or args.dry_run:
+            raise ValueError("--approve-asset-id no se combina con --provider ni --dry-run.")
+        from .localdream import approve_localdream_assets
+        approved = approve_localdream_assets(args.manifest, args.approve_asset_id)
+        print(f"✔ Recursos Local Dream aprobados explícitamente: {', '.join(approved)}")
+        return 0
     if args.dry_run or args.provider is None:
         from .visuals import preview_cloudflare_visual_assets
         assets = preview_cloudflare_visual_assets(args.manifest)
@@ -1200,6 +1207,7 @@ def build_parser() -> argparse.ArgumentParser:
     vis = series_sub.add_parser("visuals", help="preview pending artwork; generation requires an explicit provider")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
     vis.add_argument("--provider", choices=["localdream", "comfyui", "cloudflare"], help="explicit provider; omitted means offline preflight only")
+    vis.add_argument("--approve-asset-id", action="append", help="explicitly approve a reviewed Local Dream asset (repeat for multiple IDs)")
     vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
     vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
