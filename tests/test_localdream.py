@@ -259,7 +259,7 @@ def test_localdream_character_sprite_uses_approved_model_sheet_as_img2img_refere
 
     payload = session.prompt_payloads[-1]
     decoded = base64.b64decode(payload["image"], validate=True)
-    assert decoded.startswith(b"\\x89PNG")
+    assert decoded[:4] == bytes((137, 80, 78, 71))
     assert payload["denoise_strength"] == 0.58
     saved = json.loads(manifest_path.read_text(encoding="utf-8"))
     generation = saved["characters"][0]["generation"]
