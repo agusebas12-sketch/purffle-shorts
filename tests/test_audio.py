@@ -317,6 +317,7 @@ def test_qwen3_synthesis_uses_base_icl_without_design_instructions(tmp_path, mon
         wav.writeframes(b"\\x00\\x00" * 2400)
     destination = tmp_path / "dialogue.mp3"
     commands = []
+    reference_text_seen = []
 
     monkeypatch.setenv("PURFFLE_QWEN3_TTS_BIN", str(binary))
     monkeypatch.setenv("PURFFLE_QWEN3_TTS_MODEL", str(model))
@@ -326,6 +327,8 @@ def test_qwen3_synthesis_uses_base_icl_without_design_instructions(tmp_path, mon
     def fake_run(command, **kwargs):
         commands.append((command, kwargs))
         if "--model" in command:
+            ref_text_path = Path(command[command.index("--ref-text") + 1])
+            reference_text_seen.append(ref_text_path.read_text(encoding="utf-8"))
             wav_path = Path(command[command.index("-o") + 1])
             with wave.open(str(wav_path), "wb") as wav:
                 wav.setnchannels(1)
@@ -344,7 +347,9 @@ def test_qwen3_synthesis_uses_base_icl_without_design_instructions(tmp_path, mon
     qwen_command, qwen_kwargs = commands[0]
     assert qwen_kwargs["input"] == "Diálogo nuevo."
     assert "--ref-wav" in qwen_command and "--ref-text" in qwen_command
-    assert qwen_command[qwen_command.index("--ref-text") + 1] == "Texto exacto de referencia."
+    assert Path(qwen_command[qwen_command.index("--ref-text") + 1]).name == "dialogue.qwen3-ref.txt"
+    assert reference_text_seen == ["Texto exacto de referencia."]
+    assert not Path(qwen_command[qwen_command.index("--ref-text") + 1]).exists()
     assert "--instruct" not in qwen_command
     assert qwen_command[qwen_command.index("--seed") + 1] == "73"
     assert destination.read_bytes() == b"mock-mp3"
