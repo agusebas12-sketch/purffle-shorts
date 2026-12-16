@@ -1,5 +1,5 @@
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from purffle_shorts.camera_motion import (
     CameraMotionError,
@@ -49,7 +49,8 @@ def test_camera_transform_changes_frame_without_changing_dimensions():
             {"at": 1, "x": 0, "y": 0, "zoom": 1.4, "rotation": 3},
         ]
     })
-    frame = Image.new("RGB", (80, 120), "white")
+    frame = Image.new("RGB", (320, 320), "white")
+    ImageDraw.Draw(frame).rectangle((20, 20, 100, 100), fill="red")
     rendered = apply_camera(frame, camera, 1)
     assert rendered.size == frame.size
     assert rendered.tobytes() != frame.tobytes()
