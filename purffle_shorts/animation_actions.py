@@ -183,3 +183,72 @@ def build_spanish_viseme_keyframes(
     if len(frames) == 1:
         frames.append({"at": 1.0, "state": "closed"})
     return frames
+
+
+
+def build_facial_expression_tracks(
+    beats: list[dict[str, Any]],
+    *,
+    neutral_states: dict[str, str] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Build synchronized, per-part facial state timelines from expression beats.
+
+    Each beat is {"at": 0.4, "states": {"eyes": "wide", "brows": "raised"}}.
+    Channel names map directly to rig node IDs; state names map to that node's
+    authored PNG variants. Channels not mentioned in a beat keep their state.
+    The returned tracks always cover normalized progress 0..1 and hold the last
+    authored expression through the end of the scene.
+    """
+    if not isinstance(beats, list) or not 1 <= len(beats) <= 100:
+        raise AnimationActionError("beats debe contener entre 1 y 100 momentos.")
+    if neutral_states is None:
+        neutral_states = {}
+    if not isinstance(neutral_states, dict):
+        raise AnimationActionError("neutral_states debe ser un mapa de partes a estados.")
+    current: dict[str, str] = {}
+    for channel, state in neutral_states.items():
+        if (
+            not isinstance(channel, str) or not channel.strip() or len(channel) > 64
+            or not isinstance(state, str) or not state.strip() or len(state) > 64
+        ):
+            raise AnimationActionError("Cada estado neutral necesita parte y estado válidos.")
+        current[channel] = state
+
+    normalized_beats: list[tuple[float, dict[str, str]]] = []
+    previous_at = -1.0
+    for index, beat in enumerate(beats):
+        if not isinstance(beat, dict) or not isinstance(beat.get("states"), dict):
+            raise AnimationActionError(f"beats[{index}] necesita un mapa states.")
+        at = _number(beat.get("at"), f"beats[{index}].at", 0, 1)
+        if at <= previous_at:
+            raise AnimationActionError("Los momentos de expresión deben estar ordenados y no repetirse.")
+        previous_at = at
+        states = beat["states"]
+        if not 1 <= len(states) <= 16:
+            raise AnimationActionError(f"beats[{index}].states debe incluir entre 1 y 16 partes.")
+        clean: dict[str, str] = {}
+        for channel, state in states.items():
+            if (
+                not isinstance(channel, str) or not channel.strip() or len(channel) > 64
+                or not isinstance(state, str) or not state.strip() or len(state) > 64
+            ):
+                raise AnimationActionError(f"Parte o estado no válido en beats[{index}].")
+            clean[channel] = state
+            current.setdefault(channel, "neutral")
+        normalized_beats.append((at, clean))
+
+    tracks = {
+        channel: [{"at": 0.0, "state": state}]
+        for channel, state in current.items()
+    }
+    for at, states in normalized_beats:
+        for channel, state in states.items():
+            track = tracks[channel]
+            if track[-1]["at"] == at:
+                track[-1]["state"] = state
+            elif track[-1]["state"] != state:
+                track.append({"at": at, "state": state})
+    for track in tracks.values():
+        if track[-1]["at"] < 1.0:
+            track.append({"at": 1.0, "state": track[-1]["state"]})
+    return tracks
