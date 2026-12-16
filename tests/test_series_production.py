@@ -531,3 +531,44 @@ def test_qwen3_production_guard_preserves_episode_001_approved_audio_v2(tmp_path
     with pytest.raises(SeriesProductionError, match="E001 está protegido"):
         produce_episode(production_dir, output)
     assert not output.exists()
+
+
+
+@pytest.mark.parametrize("episode_number", [2, 3, 4, 5])
+def test_real_series_audio_plans_resolve_all_approved_qwen3_voices(episode_number, tmp_path: Path):
+    """Exercise the real E002-E005 plans against the series-wide Qwen3 registry."""
+    series = (
+        Path(__file__).resolve().parents[1]
+        / "production"
+        / "series"
+        / "el-ultimo-color-del-cielo"
+    )
+    episode = series / "episodes" / f"episode-{episode_number:03d}" / "production"
+    audio_plan = episode / "audio-plan.json"
+    motion_manifest = episode / "motion-manifest.json"
+    assert audio_plan.is_file()
+    assert motion_manifest.is_file()
+
+    output = build_audio_manifest(
+        audio_plan,
+        motion_manifest,
+        tmp_path / f"episode-{episode_number:03d}-audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+
+    expected = {
+        "mara": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
+        "teo": "voices/qwen3-tts/references/purffle-teo-qwen-test.wav",
+        "ines": "voices/qwen3-tts/references/purffle-ines-qwen-test.wav",
+        "madre": "voices/qwen3-tts/references/purffle-madre-qwen-test.wav",
+    }
+    assert set(manifest["characters"]) == set(expected)
+    assert manifest["voice_reference_root"] == str(series.resolve())
+    for character_id, reference in expected.items():
+        identity = manifest["voice_configs"][character_id]
+        assert identity["engine"] == "qwen3_tts_cpp"
+        assert identity["reference_audio"] == reference
+        assert identity["reference_text"].strip()
+        assert identity["seed"] in {42, 73, 91, 117}
+    assert manifest["scenes"]
+    assert sum(len(scene["dialogue"]) for scene in manifest["scenes"]) > 0
