@@ -181,6 +181,42 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
             raise VisualGenerationError(f"No se pudo leer motion-manifest.json: {exc}") from exc
     else:
         assets = [asset for asset in assets if asset["kind"] != "character_reference"]
+        required_paths = {asset["path"] for asset in assets}
+        entries_by_path = {
+            entry.get("suggested_path"): entry
+            for group in ("characters", "scenes")
+            for entry in manifest.get(group, [])
+            if isinstance(entry, dict) and isinstance(entry.get("suggested_path"), str)
+        }
+        changed = True
+        while changed:
+            changed = False
+            for relative in tuple(required_paths):
+                entry = entries_by_path.get(relative)
+                if entry is None:
+                    continue
+                reference = entry.get("reference_image")
+                if reference is None:
+                    continue
+                if not isinstance(reference, str) or not reference.strip():
+                    raise VisualGenerationError(
+                        f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
+                    )
+                _safe_output(root, reference)
+                if reference not in required_paths:
+                    required_paths.add(reference)
+                    changed = True
+        pending_paths = {asset["path"] for asset in assets}
+        missing_paths = [
+            relative for relative in required_paths
+            if not _safe_output(root, relative).is_file() and relative not in pending_paths
+        ]
+        if missing_paths:
+            sample = ", ".join(sorted(missing_paths)[:5])
+            raise VisualGenerationError(
+                "Faltan imágenes de referencia declaradas o archivos del paquete: " + sample
+            )
+        assets = [asset for asset in assets if asset["path"] in required_paths]
     preview = []
     for asset in assets:
         _safe_output(root, asset["path"])
