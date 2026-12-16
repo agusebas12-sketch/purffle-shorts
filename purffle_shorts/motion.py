@@ -367,7 +367,7 @@ def compose_frame(
     """Compose one frame, optionally reusing decoded and resized source assets."""
     width, height = size
     cache = asset_cache if asset_cache is not None else {}
-    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0}
+    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0, "zoom": 1.0, "rotation": 0.0}
     # Sprite assets are authored against an orientation-matched 720x1280
     # portrait or 1280x720 landscape canvas. Using portrait dimensions for
     # landscape output incorrectly shrinks every character to 56.25% at 16:9.
@@ -419,11 +419,22 @@ def compose_frame(
                 cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
             )
         pose = _pose(layer["keyframes"], progress)
-        target_width = max(1, round(sprite.width * pose["scale"] * layer_scale_factor))
-        target_height = max(1, round(sprite.height * pose["scale"] * layer_scale_factor))
+        parallax = layer.get("parallax", 1.0)
+        # Camera zoom and roll are global by default. The depth factor adds a
+        # differential response so distant layers move less and foreground
+        # layers move more, while parallax=1 remains pixel-identical.
+        depth_scale = camera_sample["zoom"] ** (parallax - 1.0)
+        target_width = max(1, round(
+            sprite.width * pose["scale"] * layer_scale_factor * depth_scale
+        ))
+        target_height = max(1, round(
+            sprite.height * pose["scale"] * layer_scale_factor * depth_scale
+        ))
         # Normalize floating-point interpolation noise so an unchanged pose
         # maps to the same cache entry on every frame.
-        rotation = round(float(pose["rotation"]), 6)
+        rotation = round(
+            float(pose["rotation"]) - camera_sample["rotation"] * (parallax - 1.0), 6
+        )
         if is_rig:
             # A rig is different at nearly every frame. Never retain full-canvas
             # RGBA poses in the sprite cache; cache only small rotated body-part PNGs.
@@ -453,7 +464,6 @@ def compose_frame(
                     transform_cache.pop(next(iter(transform_cache)))
                 transform_cache[transform_key] = transformed
             transformed = transform_cache[transform_key]
-        parallax = layer.get("parallax", 1.0)
         # The final camera transform moves every pixel by -camera offset. Apply
         # the differential offset here so each layer travels at its authored
         # depth while the default factor (1) remains unchanged.

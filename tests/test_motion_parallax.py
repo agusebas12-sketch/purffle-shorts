@@ -6,11 +6,11 @@ from PIL import Image
 from purffle_shorts.motion import MotionRenderError, compose_frame, validate_manifest
 
 
-def _render_layer(tmp_path: Path, parallax=None):
+def _render_layer(tmp_path: Path, parallax=None, camera=None, sprite_size=(80, 80)):
     background = tmp_path / "background.png"
     sprite = tmp_path / "sprite.png"
     Image.new("RGB", (320, 320), "navy").save(background)
-    Image.new("RGBA", (80, 80), (255, 0, 0, 255)).save(sprite)
+    Image.new("RGBA", sprite_size, (255, 0, 0, 255)).save(sprite)
     layer = {
         "sprite": "sprite.png",
         "keyframes": [
@@ -28,7 +28,7 @@ def _render_layer(tmp_path: Path, parallax=None):
         "scenes": [{
             "duration": 2,
             "background": "background.png",
-            "camera": {
+            "camera": camera or {
                 "keyframes": [
                     {"at": 0, "x": 0.1, "y": 0, "zoom": 1, "rotation": 0},
                     {"at": 1, "x": 0.1, "y": 0, "zoom": 1, "rotation": 0},
@@ -140,3 +140,55 @@ def test_background_parallax_rejects_invalid_values(tmp_path, value):
     }
     with pytest.raises(MotionRenderError, match="background_parallax"):
         validate_manifest(manifest, tmp_path)
+
+
+def test_layer_parallax_scales_camera_zoom_by_depth(tmp_path):
+    camera = {
+        "keyframes": [
+            {"at": 0, "x": 0, "y": 0, "zoom": 2, "rotation": 0},
+            {"at": 1, "x": 0, "y": 0, "zoom": 2, "rotation": 0},
+        ],
+    }
+    frames = {}
+    for depth in (0, 1, 2):
+        folder = tmp_path / f"zoom-{depth}"
+        folder.mkdir()
+        frames[depth] = _render_layer(folder, depth, camera=camera)
+    counts = {
+        depth: sum(1 for pixel in frame.getdata() if pixel[0] > 200 and pixel[1] < 30)
+        for depth, frame in frames.items()
+    }
+    assert counts[0] < counts[1] < counts[2]
+    assert counts[1] == pytest.approx(counts[0] * 4, rel=0.12)
+
+
+def test_layer_parallax_scales_camera_roll_by_depth(tmp_path):
+    import math
+
+    camera = {
+        "keyframes": [
+            {"at": 0, "x": 0, "y": 0, "zoom": 1, "rotation": 10},
+            {"at": 1, "x": 0, "y": 0, "zoom": 1, "rotation": 10},
+        ],
+    }
+    angles = {}
+    for depth in (0, 1, 2):
+        folder = tmp_path / f"roll-{depth}"
+        folder.mkdir()
+        frame = _render_layer(folder, depth, camera=camera, sprite_size=(80, 40))
+        pixels = [
+            (x, y)
+            for y in range(frame.height)
+            for x in range(frame.width)
+            if frame.getpixel((x, y))[0] > 200 and frame.getpixel((x, y))[1] < 30
+        ]
+        mean_x = sum(x for x, _ in pixels) / len(pixels)
+        mean_y = sum(y for _, y in pixels) / len(pixels)
+        xx = sum((x - mean_x) ** 2 for x, _ in pixels) / len(pixels)
+        yy = sum((y - mean_y) ** 2 for _, y in pixels) / len(pixels)
+        xy = sum((x - mean_x) * (y - mean_y) for x, y in pixels) / len(pixels)
+        angles[depth] = 0.5 * math.degrees(math.atan2(2 * xy, xx - yy))
+    assert abs(angles[0]) < 2
+    assert angles[0] < angles[1] < angles[2]
+    assert angles[1] == pytest.approx(10, abs=2)
+    assert angles[2] == pytest.approx(20, abs=2)
