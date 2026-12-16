@@ -21,7 +21,7 @@ PROFILE = (
     / "production"
     / "series"
     / "el-ultimo-color-del-cielo"
-    / "qwen3-tts-voice-profiles.json"
+    / "qwen3-tts-production-voice-profiles.json"
 )
 
 
