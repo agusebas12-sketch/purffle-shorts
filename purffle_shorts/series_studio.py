@@ -210,19 +210,69 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
                 "provenance": "prompt_only_no_image_generated",
             },
         ])
+    # Build two reference-conditioned acting drawings per character and scene.
+    # The base sprite remains the neutral pose; generated poses become held anime cuts.
+    pose_assets = []
+    for scene in episode.scenes:
+        for character_id in scene.characters:
+            character = next((item for item in project.characters if item.id == character_id), None)
+            if character is None:
+                continue
+            base_sprite = f"assets/characters/{character_id}-sprite.png"
+            action_text = scene.action.strip()[:220]
+            for pose_role, pose_instruction in (
+                ("anticipation", "Anticipation pose immediately before this action"),
+                ("action", "Peak expressive action pose showing this action"),
+            ):
+                pose_path = (
+                    f"assets/characters/{character_id}/poses/"
+                    f"scene-{scene.number:03d}-{pose_role}.png"
+                )
+                pose_assets.append({
+                    "asset_id": f"character-{character_id}-scene-{scene.number:03d}-{pose_role}",
+                    "kind": "transparent_character_pose",
+                    "character_id": character_id,
+                    "scene_number": scene.number,
+                    "pose_role": pose_role,
+                    "status": "needed",
+                    "prompt": " ".join(filter(None, [
+                        character.visual_description,
+                        f"{pose_instruction}: {action_text}.",
+                        f"Scene emotion and visual cue: {scene.visual_prompt[:120]}" if scene.visual_prompt else "",
+                    ])),
+                    "suggested_path": pose_path,
+                    "reference_image": base_sprite,
+                    "denoise_strength": 0.58,
+                    "provenance": "prompt_only_no_image_generated",
+                })
+    character_assets.extend(pose_assets)
+
     motion_scenes = []
     for scene in episode.scenes:
         layers = []
         for index, character_id in enumerate(scene.characters):
             x = round((index + 1) / (len(scene.characters) + 1), 3)
+            base_sprite = f"assets/characters/{character_id}-sprite.png"
+            anticipation = (
+                f"assets/characters/{character_id}/poses/scene-{scene.number:03d}-anticipation.png"
+            )
+            action_pose = f"assets/characters/{character_id}/poses/scene-{scene.number:03d}-action.png"
             layers.append({
                 "character_id": character_id,
-                "sprite": f"assets/characters/{character_id}-sprite.png",
+                "sprite": base_sprite,
+                "variants": {"base": base_sprite, "anticipation": anticipation, "action": action_pose},
+                "state_keyframes": [
+                    {"at": 0.0, "state": "base"},
+                    {"at": 0.24, "state": "anticipation"},
+                    {"at": 0.48, "state": "action"},
+                    {"at": 0.82, "state": "base"},
+                    {"at": 1.0, "state": "base"},
+                ],
                 "keyframes": [
                     {"at": 0, "x": x, "y": 0.72, "scale": 1, "rotation": 0},
                     {"at": 1, "x": min(0.95, x + 0.04), "y": 0.72, "scale": 1.03, "rotation": 0},
                 ],
-                "status": "needs_sprite_and_motion_review",
+                "status": "needs_pose_art_and_motion_review",
             })
         motion_scenes.append({
             "scene_number": scene.number,
@@ -240,7 +290,9 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
             "Plantilla editable; no se han generado imágenes.",
             "Los fondos deben ser PNG/JPG y los sprites de personajes PNG transparentes.",
             "Revisa las posiciones, escalas y keyframes antes del render.",
-            "La animación actual mueve capas 2D; no incluye rigging, expresiones ni lip-sync.",
+            "Las capas admiten poses de anticipación/acción generadas como dibujos independientes y cortes temporizados.",
+            "Las poses son key art discreto, no interpolación corporal ni animación generativa continua.",
+            "La aprobación humana de cada sprite, pose y fondo sigue siendo obligatoria.",
         ],
     }
     audio = {
