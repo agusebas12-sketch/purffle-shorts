@@ -58,9 +58,13 @@ def prepare_camera(data: Any = None) -> dict:
     for index, event in enumerate(raw_events):
         if not isinstance(event, dict):
             raise CameraMotionError(f"camera.shake_events[{index}] no es un objeto.")
+        event_at = _finite(event.get("at"), f"shake[{index}].at", 0, 1)
+        event_duration = _finite(event.get("duration"), f"shake[{index}].duration", 0.01, 0.5)
+        if event_at + event_duration > 1:
+            raise CameraMotionError(f"shake[{index}] termina fuera de la escena.")
         events.append({
-            "at": _finite(event.get("at"), f"shake[{index}].at", 0, 1),
-            "duration": _finite(event.get("duration"), f"shake[{index}].duration", 0.01, 0.5),
+            "at": event_at,
+            "duration": event_duration,
             "amplitude": _finite(event.get("amplitude"), f"shake[{index}].amplitude", 0, 40),
             "frequency": _finite(event.get("frequency", 12), f"shake[{index}].frequency", 1, 30),
         })
@@ -85,7 +89,7 @@ def camera_pose(camera: dict, progress: float, size: tuple[int, int]) -> dict[st
     shake_x = shake_y = 0.0
     for event in camera["shake_events"]:
         local = (progress - event["at"]) / event["duration"]
-        if 0 <= local <= 1 and event["amplitude"]:
+        if 0 < local < 1 and event["amplitude"]:
             envelope = math.sin(math.pi * local) ** 2
             phase = 2 * math.pi * event["frequency"] * local
             shake_x += event["amplitude"] * envelope * math.sin(phase)
