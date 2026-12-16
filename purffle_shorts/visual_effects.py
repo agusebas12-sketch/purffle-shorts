@@ -42,7 +42,7 @@ def prepare_effects(data: Any = None) -> list[dict]:
         if not isinstance(raw, dict):
             raise VisualEffectsError(f"{label} debe ser un objeto.")
         kind = raw.get("type")
-        if kind not in _TYPES:
+        if not isinstance(kind, str) or kind not in _TYPES:
             raise VisualEffectsError(f"{label}.type no es un efecto compatible.")
         at = _number(raw.get("at", 0), f"{label}.at", 0, 1)
         duration = _number(raw.get("duration", 1), f"{label}.duration", 0.01, 1)
