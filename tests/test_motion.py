@@ -559,3 +559,46 @@ def test_apply_audio_timing_rejects_non_object_motion_scene():
     }
     with pytest.raises(MotionRenderError, match="Cada escena"):
         apply_audio_timing(manifest, timing)
+
+
+def test_manifest_camera_is_validated_and_composed(tmp_path: Path):
+    Image.new("RGB", (64, 64), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 64, "height": 64, "fps": 12,
+        "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "camera": {
+                "keyframes": [
+                    {"at": 0, "zoom": 1},
+                    {"at": 1, "zoom": 1.5, "x": 0.05},
+                ],
+                "shake_events": [
+                    {"at": 0.4, "duration": 0.2, "amplitude": 8, "frequency": 12}
+                ],
+            },
+            "layers": [],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    assert scenes[0]["camera"]["keyframes"][-1]["zoom"] == 1.5
+    static = compose_frame(scenes[0]["background"], [], 1, (width, height))
+    moving = compose_frame(
+        scenes[0]["background"], [], 1, (width, height), camera=scenes[0]["camera"]
+    )
+    assert moving.size == static.size
+    assert moving.tobytes() != static.tobytes()
+
+
+def test_manifest_rejects_camera_shake_that_runs_past_scene_end(tmp_path: Path):
+    Image.new("RGB", (64, 64), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "camera": {"shake_events": [
+                {"at": 0.9, "duration": 0.2, "amplitude": 8}
+            ]},
+            "layers": [],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="Cámara no válida"):
+        validate_manifest(data, tmp_path)
