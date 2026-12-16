@@ -9,6 +9,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13"]
@@ -33,7 +34,8 @@ jobs:
       - name: Studio JS syntax
         run: node --check purffle_shorts/web/app.js && node --check purffle_shorts/web/series-studio.js
       - name: Tests (includes an offline end-to-end render)
-        run: pytest -q
+        timeout-minutes: 20
+        run: pytest -vv -ra -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
   docker:
     runs-on: ubuntu-latest
@@ -49,7 +51,6 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
