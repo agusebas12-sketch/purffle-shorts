@@ -1,10 +1,10 @@
+import json
 from pathlib import Path
 
 import pytest
 
 from purffle_shorts.animation_demo import build_demo_package
 from purffle_shorts.motion import validate_manifest
-import json
 
 
 def test_synthetic_animation_demo_builds_valid_moving_rig(tmp_path: Path):
