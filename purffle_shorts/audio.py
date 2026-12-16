@@ -501,6 +501,8 @@ def render_dialogue_audio(
         inputs += ["-i", str(path)]
     music_index = None
     if prepared["music"]:
+        if not probe_binary:
+            raise AudioProductionError("FFprobe es necesario para medir la duración de la música.")
         music_index = len(clips)
         # Use a finite demuxer loop count. An infinite -stream_loop can keep
         # the input alive after atrim has produced the requested audio window,
