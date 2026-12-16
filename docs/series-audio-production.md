@@ -37,7 +37,7 @@ use samples, network access, pretrained models or external music packages.
 To create and mix the first E001 soundtrack on the creator's device:
 
 ```bash
-python scripts/create_e001_original_soundtrack.py
+.venv/bin/python scripts/create_e001_original_soundtrack.py
 ```
 
 The script writes new files under `original-soundtrack-e001-v1/`, creates a
