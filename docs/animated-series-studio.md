@@ -154,7 +154,7 @@ The renderer rejects asset paths that escape the production directory. It is con
 
 ## Character dialogue soundtrack (new)
 
-The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS or optional Chatterbox voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Stable character IDs map to persistent voice identities in the series-level registry. Edge TTS requires network access to its free service; Chatterbox runs locally and requires its optional model dependencies and a per-character reference recording. Neither backend uploads audio. Music and effects must be files the creator is entitled to use.
+The `series audio` stage synthesizes each dialogue line using its assigned Edge TTS, optional Chatterbox or local Qwen3-TTS Base ICL voice, places lines on the episode timeline, then mixes optional local music and timed sound effects. Stable character IDs map to persistent voice identities in the series-level registry. Edge TTS requires network access to its free service; Chatterbox and Qwen3-TTS run locally. Qwen3-TTS requires the Base GGUF, matching codec/tokenizer GGUF, executable and one approved synthetic WAV reference plus its exact transcript per character. It does not download models or call a remote service. None of these backends uploads audio. Music and effects must be files the creator is entitled to use.
 
 Create an `audio-manifest.json` beside the episode assets:
 
@@ -193,7 +193,7 @@ Run:
 purffle-shorts series audio --manifest audio-manifest.json --output renders/episode-audio.mp3
 ```
 
-The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs; choose them from the existing `purffle-shorts voices --lang es` command. The first implementation uses evenly spaced dialogue starts within each scene; precise word-level acting, emotional performance, lip-sync and locally hosted neural voices remain future improvements. It never publishes or touches platform credentials.
+The renderer applies per-line delays, mixes tracks, normalises the final level and trims/pads to the exact episode duration. Omit `music` and `effects` for dialogue-only output. Voice names are Edge TTS voice IDs for the default backend; a series registry can instead select a local reference-based engine. The renderer never publishes or touches platform credentials.
 
 
 ## Visual generation: Cloudflare free allowance or local ComfyUI
@@ -257,7 +257,7 @@ Example layer:
 
 ## Persistent character voice identities
 
-Each series can keep a `voice-registry.json` at its series root (the same directory that contains `episodes/`). The registry is independent of episode audio plans, so a character's casting and prosody can be reused across every episode and season. The episode audio builder discovers this file automatically and applies matching stable character IDs; characters not listed keep their episode-level assignment.
+Each series can keep a legacy `voice-registry.json` at its series root (the same directory that contains `episodes/`). For Purffle's approved Qwen3 cast, use `qwen3-voice-registry.json`; the resolver checks this Qwen3-specific file first and falls back to the legacy name. This keeps older local registry files intact during migration. The registry is independent of episode audio plans, so a character's casting and prosody can be reused across every episode and season. The episode audio builder discovers the registry automatically and applies matching stable character IDs; characters not listed keep their episode-level assignment.
 
 Start from `docs/voice-registry.example.json`, copy it to the series root as `voice-registry.json`, then edit each character's `voice_id`, `locale`, `style` and `prosody`. The example contains the previous Edge TTS assignments only as compatibility placeholders, not as approved final casting. Existing MP3s are never regenerated or overwritten by editing the registry.
 
@@ -265,4 +265,4 @@ The registry also records the engine, model, locale, style, relative reference-a
 
 For Chatterbox, install the optional extra in a compatible Python environment with `pip install -e ".[chatterbox]"`. This downloads a large PyTorch/model dependency stack and model weights on first use; it is not part of the default install and is not guaranteed to fit or run on Android/Termux/proot. Do not install it on the phone until the hardware and wheel compatibility have been checked. The current Android workflow should continue using Edge TTS while the Chatterbox backend is validated on a capable computer or hosted inference environment. Chatterbox is an archived, unmaintained research project; pin and test the exact dependency set before production use.
 
-For every character, place a clean WAV reference recording (ideally 6–12 seconds of clear speech, no music, one speaker) under `voice-references/` at the series root. Use only a voice recording you own or have explicit permission to use. Copy `docs/voice-registry.chatterbox.example.json` to the series root as `voice-registry.json`, then adjust each character's reference path and stable voice ID. The registry validates that references remain within the series tree. Each character keeps its own reference and casting across episodes; emotion intensity is controlled with `exaggeration` and `cfg_weight`, not by changing the stable voice ID. This is expressive synthesis, not a guarantee of exact acting, professional Mexican dubbing, or perfect accent fidelity. Existing MP3s are not touched unless a new render is explicitly requested.
+For Chatterbox, place an authorized clean WAV reference under `voice-references/` and use its example registry. For Purffle's Qwen3-TTS production cast, the active registry is `production/series/el-ultimo-color-del-cielo/qwen3-voice-registry.json`, with the production profile in `qwen3-tts-production-voice-profiles.json`. The four approved synthetic references and their exact transcripts live under `voices/qwen3-tts/references/` at the series root. The registry validates that references remain within the series tree. Each character keeps its own reference, seed and casting across episodes. The Qwen3-specific registry takes precedence over any older `voice-registry.json` so the legacy file is not overwritten. Existing MP3s are not touched unless a new render is explicitly requested.
