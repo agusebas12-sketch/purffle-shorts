@@ -194,7 +194,6 @@ def test_cloudflare_generation_is_idempotent_when_no_artwork_is_pending(tmp_path
     assert generate_cloudflare_visual_assets(manifest, account_id="account", api_token="token") == []
 
 
-
 def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(tmp_path: Path):
     manifest = {
         "schema_version": 1,
@@ -415,7 +414,6 @@ def test_cloudflare_rejects_undeclared_facial_variant_before_quota_or_api(tmp_pa
 
     assert not session.called
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
-
 
 
 def test_comfyui_refuses_to_overwrite_an_existing_asset_before_network(tmp_path: Path):
