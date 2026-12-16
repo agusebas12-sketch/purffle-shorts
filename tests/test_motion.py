@@ -562,9 +562,9 @@ def test_apply_audio_timing_rejects_non_object_motion_scene():
 
 
 def test_manifest_camera_is_validated_and_composed(tmp_path: Path):
-    Image.new("RGB", (64, 64), "navy").save(tmp_path / "bg.png")
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
     data = {
-        "schema_version": 1, "width": 64, "height": 64, "fps": 12,
+        "schema_version": 1, "width": 160, "height": 160, "fps": 12,
         "scenes": [{
             "duration": 2, "background": "bg.png",
             "camera": {
@@ -590,9 +590,9 @@ def test_manifest_camera_is_validated_and_composed(tmp_path: Path):
 
 
 def test_manifest_rejects_camera_shake_that_runs_past_scene_end(tmp_path: Path):
-    Image.new("RGB", (64, 64), "navy").save(tmp_path / "bg.png")
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
     data = {
-        "schema_version": 1, "scenes": [{
+        "schema_version": 1, "width": 160, "height": 160, "scenes": [{
             "duration": 2, "background": "bg.png",
             "camera": {"shake_events": [
                 {"at": 0.9, "duration": 0.2, "amplitude": 8}
