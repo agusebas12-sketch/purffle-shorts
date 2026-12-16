@@ -165,7 +165,8 @@ def _request_image(
     timeout: int,
 ) -> tuple[Image.Image, dict]:
     token_response = session.post(
-        f"{base_url}/tokenize", json={"prompt": prompt}, timeout=30
+        f"{base_url}/tokenize", json={"prompt": prompt}, timeout=30,
+        proxies={"http": None, "https": None},
     )
     token_response.raise_for_status()
     token_data = token_response.json()
@@ -194,6 +195,7 @@ def _request_image(
         },
         timeout=timeout,
         stream=True,
+        proxies={"http": None, "https": None},
     )
     response.raise_for_status()
     completed = None
