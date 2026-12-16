@@ -181,7 +181,7 @@ def test_rig_enforces_total_decoded_image_budget(tmp_path: Path, monkeypatch):
             "keyframes": [{"at": 0}, {"at": 1}],
         }],
     }
-    with pytest.raises(RiggingError, match="presupuesto total de 32 MP"):
+    with pytest.raises(RiggingError, match="presupuesto total de píxeles"):
         prepare_rig(data, tmp_path)
 
 
@@ -226,3 +226,28 @@ def test_rig_rejects_oversized_png_before_rgba_decode(tmp_path: Path, monkeypatc
     }
     with pytest.raises(RiggingError, match="límite seguro"):
         prepare_rig(data, tmp_path)
+
+
+def test_rig_reuses_decoded_artwork_across_scenes(tmp_path: Path):
+    data = _rig(tmp_path)
+    shared_images = {}
+    first = prepare_rig(data, tmp_path, image_cache=shared_images)
+    second = prepare_rig(data, tmp_path, image_cache=shared_images)
+
+    assert first["image_pixels"] == 40 * 80 + 20 * 60
+    assert second["image_pixels"] == 0
+    assert (
+        first["nodes"]["torso"]["image"]
+        is second["nodes"]["torso"]["image"]
+    )
+    assert (
+        first["nodes"]["arm"]["image"]
+        is second["nodes"]["arm"]["image"]
+    )
+
+
+def test_rig_honors_remaining_manifest_pixel_budget(tmp_path: Path):
+    data = _rig(tmp_path)
+    with pytest.raises(RiggingError, match="presupuesto total de píxeles"):
+        prepare_rig(data, tmp_path, max_total_pixels=100)
+
