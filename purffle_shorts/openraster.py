@@ -34,7 +34,13 @@ def _safe_member(name: str) -> str:
     if not name or "\\" in name or "\x00" in name:
         raise OpenRasterImportError("El archivo ORA contiene una ruta interna no segura.")
     path = PurePosixPath(name)
-    if path.is_absolute() or (path.parts and ":" in path.parts[0]) or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+    if (
+        path.is_absolute()
+        or (path.parts and ":" in path.parts[0])
+        or not path.parts
+        or any(part in {"", ".", ".."} for part in path.parts)
+        or str(path) != name
+    ):
         raise OpenRasterImportError("El archivo ORA contiene una ruta interna no segura.")
     return str(path)
 
@@ -74,9 +80,10 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                 raise OpenRasterImportError("El contenido descomprimido supera 256 MiB.")
             by_name = {}
             for info in infos:
+                raw_name = info.filename.rstrip("/") if info.is_dir() else info.filename
+                name = _safe_member(raw_name)
                 if info.is_dir():
                     continue
-                name = _safe_member(info.filename)
                 if name in by_name:
                     raise OpenRasterImportError("El archivo ORA contiene nombres internos duplicados.")
                 if info.file_size < 0 or info.file_size > _MAX_UNPACKED_BYTES:
@@ -225,9 +232,22 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                     json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
-                if target.exists() or target.is_symlink():
-                    raise OpenRasterImportError("El destino apareció durante la importación; no se ha sobrescrito.")
-                os.replace(staging, target)
+                try:
+                    # mkdir is atomic: a path created after the initial preflight
+                    # cannot be replaced by this import.
+                    target.mkdir()
+                except FileExistsError as exc:
+                    raise OpenRasterImportError(
+                        "El destino apareció durante la importación; no se ha sobrescrito."
+                    ) from exc
+                try:
+                    os.replace(staging / "parts", target / "parts")
+                    os.replace(staging / "artwork-inventory.json", target / "artwork-inventory.json")
+                except Exception:
+                    shutil.rmtree(target, ignore_errors=True)
+                    raise
+                else:
+                    shutil.rmtree(staging, ignore_errors=True)
             except Exception:
                 shutil.rmtree(staging, ignore_errors=True)
                 raise
