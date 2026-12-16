@@ -1,0 +1,94 @@
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from purffle_shorts.rigging import RiggingError, prepare_rig, render_rig_frame
+
+
+def _part(path: Path, color: str, size=(40, 80)):
+    Image.new("RGBA", size, color).save(path)
+
+
+def _rig(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    _part(tmp_path / "arm.png", "blue", (20, 60))
+    return {
+        "schema_version": 1,
+        "width": 200,
+        "height": 240,
+        "root_position": [0.5, 0.55],
+        "nodes": [
+            {
+                "id": "torso", "parent": None, "image": "torso.png",
+                "pivot": [20, 40], "z": 0,
+                "keyframes": [
+                    {"at": 0, "rotation": 0},
+                    {"at": 1, "rotation": 0},
+                ],
+            },
+            {
+                "id": "arm", "parent": "torso", "image": "arm.png",
+                "pivot": [10, 5], "attach": [35, 18], "z": 1,
+                "keyframes": [
+                    {"at": 0, "rotation": -35},
+                    {"at": 1, "rotation": 35},
+                ],
+            },
+        ],
+    }
+
+
+def test_rig_composes_hierarchical_parts_on_transparent_canvas(tmp_path: Path):
+    rig = prepare_rig(_rig(tmp_path), tmp_path)
+    frame = render_rig_frame(rig, 0.5)
+    assert frame.size == (200, 240)
+    assert frame.mode == "RGBA"
+    assert frame.getbbox() is not None
+    assert frame.getpixel((100, 132))[3] > 0
+
+
+def test_child_part_follows_parent_rotation(tmp_path: Path):
+    rig_data = _rig(tmp_path)
+    rig_data["nodes"][0]["keyframes"] = [
+        {"at": 0, "rotation": 0}, {"at": 1, "rotation": 90},
+    ]
+    rig = prepare_rig(rig_data, tmp_path)
+    first = render_rig_frame(rig, 0)
+    last = render_rig_frame(rig, 1)
+    assert first.getbbox() != last.getbbox()
+
+
+def test_rig_rejects_missing_parent_and_cycles(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    data = _rig(tmp_path)
+    data["nodes"][1]["parent"] = "missing"
+    with pytest.raises(RiggingError, match="padre inexistente"):
+        prepare_rig(data, tmp_path)
+    data = _rig(tmp_path)
+    data["nodes"][0]["parent"] = "arm"
+    data["nodes"][0]["attach"] = [20, 40]
+    with pytest.raises(RiggingError, match="exactamente una parte raíz"):
+        prepare_rig(data, tmp_path)
+
+
+def test_rig_rejects_unsafe_paths_and_incomplete_keyframes(tmp_path: Path):
+    data = _rig(tmp_path)
+    data["nodes"][0]["image"] = "../outside.png"
+    with pytest.raises(RiggingError, match="PNG inexistente o fuera"):
+        prepare_rig(data, tmp_path)
+    data = _rig(tmp_path)
+    data["nodes"][0]["keyframes"] = [{"at": 0.2}, {"at": 1}]
+    with pytest.raises(RiggingError, match="cubrir at=0"):
+        prepare_rig(data, tmp_path)
+
+
+def test_rig_rejects_duplicate_ids_and_out_of_bounds_pivots(tmp_path: Path):
+    data = _rig(tmp_path)
+    data["nodes"][1]["id"] = "torso"
+    with pytest.raises(RiggingError, match="id único"):
+        prepare_rig(data, tmp_path)
+    data = _rig(tmp_path)
+    data["nodes"][0]["pivot"] = [500, 500]
+    with pytest.raises(RiggingError, match="pivote"):
+        prepare_rig(data, tmp_path)
