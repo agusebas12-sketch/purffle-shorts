@@ -7,6 +7,7 @@ from PIL import Image
 
 from purffle_shorts.localdream import (
     DEFAULT_HEIGHT,
+    LocalDreamError,
     DEFAULT_WIDTH,
     _compact_localdream_prompt,
     _localdream_server,
@@ -14,23 +15,22 @@ from purffle_shorts.localdream import (
     approve_localdream_assets,
     generate_localdream_visual_assets,
 )
-from purffle_shorts.visuals import VisualGenerationError
 
 
 def test_localdream_server_is_loopback_only():
     assert _localdream_server("http://127.0.0.1:8081") == "http://127.0.0.1:8081"
     assert _localdream_server("http://localhost:8081") == "http://127.0.0.1:8081"
-    with pytest.raises(VisualGenerationError, match="servidores remotos"):
+    with pytest.raises(LocalDreamError, match="servidores remotos"):
         _localdream_server("https://example.com:8081")
-    with pytest.raises(VisualGenerationError, match="puerto 8081"):
+    with pytest.raises(LocalDreamError, match="puerto 8081"):
         _localdream_server("http://127.0.0.1:8188")
 
 
 def test_localdream_settings_validate_sd15_dimensions_and_scheduler():
     _validate_settings(DEFAULT_WIDTH, DEFAULT_HEIGHT, 20, 7.0, "dpm_karras")
-    with pytest.raises(VisualGenerationError, match="múltiplos de 8"):
+    with pytest.raises(LocalDreamError, match="múltiplos de 8"):
         _validate_settings(385, 672, 20, 7.0, "dpm_karras")
-    with pytest.raises(VisualGenerationError, match="Scheduler"):
+    with pytest.raises(LocalDreamError, match="Scheduler"):
         _validate_settings(384, 672, 20, 7.0, "unknown")
 
 
@@ -129,7 +129,7 @@ def test_localdream_generation_decodes_sse_rgb_and_records_pending_approval(tmp_
 def test_localdream_rejects_overlong_prompt_before_generation(tmp_path: Path):
     manifest_path = make_manifest(tmp_path)
     session = Session(token_count=78)
-    with pytest.raises(VisualGenerationError, match="78/77"):
+    with pytest.raises(LocalDreamError, match="78/77"):
         generate_localdream_visual_assets(manifest_path, session=session)
     assert session.calls == ["http://127.0.0.1:8081/tokenize"]
     assert not (tmp_path / "assets/scene-001.png").exists()
@@ -138,7 +138,7 @@ def test_localdream_rejects_overlong_prompt_before_generation(tmp_path: Path):
 def test_localdream_reports_sse_runtime_errors_and_preserves_manifest(tmp_path: Path):
     manifest_path = make_manifest(tmp_path)
     original = manifest_path.read_text(encoding="utf-8")
-    with pytest.raises(VisualGenerationError, match="runtime unavailable"):
+    with pytest.raises(LocalDreamError, match="runtime unavailable"):
         generate_localdream_visual_assets(manifest_path, session=Session(fail=True))
     assert manifest_path.read_text(encoding="utf-8") == original
     assert not (tmp_path / "assets/scene-001.png").exists()
@@ -149,7 +149,7 @@ def test_localdream_refuses_to_overwrite_existing_art(tmp_path: Path):
     output = tmp_path / "assets/scene-001.png"
     output.parent.mkdir()
     Image.new("RGB", (8, 8), "red").save(output)
-    with pytest.raises(VisualGenerationError, match="protegido contra sobrescritura"):
+    with pytest.raises(LocalDreamError, match="protegido contra sobrescritura"):
         generate_localdream_visual_assets(manifest_path, session=Session())
 
 
@@ -192,7 +192,7 @@ def test_localdream_asset_approval_rejects_modified_file(tmp_path: Path):
     })
     manifest_path.write_text(json.dumps(data), encoding="utf-8")
 
-    with pytest.raises(VisualGenerationError, match="hash"):
+    with pytest.raises(LocalDreamError, match="hash"):
         approve_localdream_assets(manifest_path, ["scene-001"])
 
 
