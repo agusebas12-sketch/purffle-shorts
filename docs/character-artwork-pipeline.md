@@ -94,3 +94,23 @@ El comando exporta tres archivos dentro de una carpeta nueva o vacía:
 El fondo y las imágenes del rig deben permanecer dentro del paquete de arte. La carpeta de revisión también debe estar dentro de ese paquete. No se sobrescriben resultados existentes; el manifiesto temporal se elimina al terminar. No se toca ningún episodio ni se realiza ninguna llamada de red.
 
 **Importante:** `motion_detected` solo indica si las cinco muestras son distintas. No evalúa anatomía, uniones, consistencia del personaje, estilo anime ni calidad artística. Esas comprobaciones requieren revisar el MP4 y la hoja de poses visualmente. Un resultado estático no se considera prueba de animación.
+
+
+## Personaje anime de diagnóstico por capas
+
+Para probar el renderer sin esperar a recibir un ORA de producción, existe un generador local de un personaje original anime-inspirado. Dibuja piezas transparentes independientes (torso, piernas, brazos articulados, manos, cabeza, cabello, ojos y boca), con variantes faciales y movimiento secundario. No utiliza APIs ni modelos remotos y no modifica las series existentes.
+
+```bash
+python scripts/create_anime_character_sample.py \
+  --output-dir /tmp/purffle-anime-character-sample
+```
+
+El comando genera `rig.json`, las piezas PNG y una carpeta `review/` con MP4, hoja de poses e informe, usando el renderer 2D real. Para generar solo los recursos y validar el manifiesto sin FFmpeg:
+
+```bash
+python scripts/create_anime_character_sample.py \
+  --output-dir /tmp/purffle-anime-character-sample \
+  --no-render
+```
+
+Este recurso es un **prototipo técnico de arte original**, no un personaje de la serie ni una demostración de acabado comercial anime. Sirve para comprobar que las partes, jerarquía, expresiones, movimiento y exportación funcionan de extremo a extremo. La calidad artística y la deformación visual deben revisarse a ojo; el informe no las certifica. La carpeta de salida debe estar vacía y no se sobrescriben archivos.
