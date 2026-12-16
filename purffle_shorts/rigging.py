@@ -87,7 +87,7 @@ def _load_rig_png(path: Path, label: str, remaining_pixels: int) -> tuple[Image.
             if width > 4096 or height > 4096 or pixels > 16777216:
                 raise RiggingError(f"{label} supera el límite seguro de 4096 px / 16 MP.")
             if pixels > remaining_pixels:
-                raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
+                raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de píxeles permitido.")
             image = source.convert("RGBA")
     except (OSError, Image.DecompressionBombError) as exc:
         raise RiggingError(f"No se pudo leer {label}: {exc}") from exc
