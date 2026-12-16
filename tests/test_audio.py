@@ -477,13 +477,15 @@ def test_music_ducking_reduces_score_only_during_measured_dialogue(tmp_path):
     )
     timing = json.loads((tmp_path / "ducking-timing.json").read_text(encoding="utf-8"))
     line = timing["dialogue"][0]
-    assert 0.6 < line["start"] < 1.0
-    assert 2.6 < line["end"] < 3.0
+    # A 2-second clip in a 4-second scene is centered by the scheduler:
+    # one second of lead-in, then the complete spoken interval.
+    assert 0.9 <= line["start"] <= 1.1
+    assert 2.9 <= line["end"] <= 3.1
 
-    def segment_rms(start):
+    def segment_rms(start, duration=0.25):
         decoded = subprocess.run(
             [ffmpeg.ffmpeg_bin(), "-v", "error", "-i", str(output),
-             "-ss", str(start), "-t", "0.35", "-f", "s16le",
+             "-ss", str(start), "-t", str(duration), "-f", "s16le",
              "-acodec", "pcm_s16le", "-ac", "1", "-ar", "48000", "pipe:1"],
             check=True, capture_output=True,
         ).stdout
@@ -492,9 +494,11 @@ def test_music_ducking_reduces_score_only_during_measured_dialogue(tmp_path):
         assert samples
         return math.sqrt(sum(sample * sample for sample in samples) / len(samples))
 
-    before = segment_rms(0.2)
-    during = segment_rms(1.2)
-    after = segment_rms(3.3)
+    # Measure clearly outside and inside the actual interval rather than
+    # assuming hard-coded offsets that can drift with encoder padding.
+    before = segment_rms(max(0.0, line["start"] - 0.5))
+    during = segment_rms((line["start"] + line["end"]) / 2 - 0.125)
+    after = segment_rms(line["end"] + 0.2)
     assert before > 0 and after > 0
     assert during < before * 0.5
     assert during < after * 0.5
