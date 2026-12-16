@@ -477,6 +477,8 @@ def test_music_ducking_reduces_score_only_during_measured_dialogue(tmp_path):
     )
     timing = json.loads((tmp_path / "ducking-timing.json").read_text(encoding="utf-8"))
     line = timing["dialogue"][0]
+    assert line["character_id"] == "mara"
+    assert line["text"] == "No respondas."
     # A 2-second clip in a 4-second scene is centered by the scheduler:
     # one second of lead-in, then the complete spoken interval.
     assert 0.9 <= line["start"] <= 1.1
