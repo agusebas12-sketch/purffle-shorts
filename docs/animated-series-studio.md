@@ -290,3 +290,25 @@ The registry also records the engine, model, locale, style, relative reference-a
 For Chatterbox, install the optional extra in a compatible Python environment with `pip install -e ".[chatterbox]"`. This downloads a large PyTorch/model dependency stack and model weights on first use; it is not part of the default install and is not guaranteed to fit or run on Android/Termux/proot. Do not install it on the phone until the hardware and wheel compatibility have been checked. The current Android workflow should continue using Edge TTS while the Chatterbox backend is validated on a capable computer or hosted inference environment. Chatterbox is an archived, unmaintained research project; pin and test the exact dependency set before production use.
 
 For Chatterbox, place an authorized clean WAV reference under `voice-references/` and use its example registry. For Purffle's Qwen3-TTS production cast, the active registry is `production/series/el-ultimo-color-del-cielo/qwen3-voice-registry.json`, with the production profile in `qwen3-tts-production-voice-profiles.json`. The four approved synthetic references and their exact transcripts live under `voices/qwen3-tts/references/` at the series root. The registry validates that references remain within the series tree. Each character keeps its own reference, seed and casting across episodes. The Qwen3-specific registry takes precedence over any older `voice-registry.json` so the legacy file is not overwritten. Existing MP3s are not touched unless a new render is explicitly requested.
+
+
+### Coordinated facial acting timelines
+
+The offline helper `build_facial_expression_tracks` turns timed expression beats into synchronized state tracks for separate rig parts such as eyes, brows and mouth. Supply the actual variant names exported with the character artwork; the helper does not assume a universal expression vocabulary or generate face images.
+
+```python
+from purffle_shorts.animation_actions import build_facial_expression_tracks
+
+tracks = build_facial_expression_tracks(
+    [
+        {"at": 0.18, "states": {"eyes": "wide", "brows": "raised"}},
+        {"at": 0.42, "states": {"mouth": "open", "eyes": "focused"}},
+        {"at": 0.76, "states": {"brows": "furrowed", "mouth": "closed"}},
+    ],
+    neutral_states={"eyes": "neutral", "brows": "relaxed", "mouth": "closed"},
+)
+# Assign tracks["eyes"], tracks["brows"] and tracks["mouth"] to the
+# corresponding rig nodes' state_keyframes.
+```
+
+Every generated track covers 0..1, keeps its previous state when a beat omits that part, and holds its final state to the end of the scene. The resulting tracks can be combined with independent blinking and dialogue mouth-viseme timing. Variant names must exist in each node's `variants` map; rig validation checks that contract before rendering. This is deterministic timeline authoring, not emotion recognition or automatic acting direction.
