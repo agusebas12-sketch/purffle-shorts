@@ -203,8 +203,10 @@ def prepare_rig(data: dict, base: Path) -> dict:
     }
 
 
-def render_rig_frame(rig: dict, progress: float) -> Image.Image:
-    """Render one transparent character pose at normalized scene progress 0..1."""
+def render_rig_frame(
+    rig: dict, progress: float, asset_cache: dict | None = None
+) -> Image.Image:
+    """Render one transparent character pose, rotating only each small cut-out PNG."""
     progress = _finite(progress, "progress", 0, 1)
     width, height = rig["width"], rig["height"]
     world: dict[str, tuple[float, float, float]] = {}
@@ -218,7 +220,11 @@ def render_rig_frame(rig: dict, progress: float) -> Image.Image:
         pose = _sample(node["keyframes"], progress)
         parent_id = node["parent"]
         if parent_id is None:
-            result = (root_x + pose["x"] * width, root_y + pose["y"] * height, pose["rotation"])
+            result = (
+                root_x + pose["x"] * width,
+                root_y + pose["y"] * height,
+                pose["rotation"],
+            )
         else:
             parent_x, parent_y, parent_angle = resolve(parent_id)
             parent = rig["nodes"][parent_id]
@@ -229,11 +235,17 @@ def render_rig_frame(rig: dict, progress: float) -> Image.Image:
             attach_y = parent_y + math.sin(angle) * dx + math.cos(angle) * dy
             offset_x = math.cos(angle) * pose["x"] - math.sin(angle) * pose["y"]
             offset_y = math.sin(angle) * pose["x"] + math.cos(angle) * pose["y"]
-            result = (attach_x + offset_x, attach_y + offset_y, parent_angle + pose["rotation"])
+            result = (
+                attach_x + offset_x,
+                attach_y + offset_y,
+                parent_angle + pose["rotation"],
+            )
         world[node_id] = result
         return result
 
     canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    cache = asset_cache if asset_cache is not None else {}
+    transform_cache = cache.setdefault("rig-transforms", {})
     for node in sorted(rig["nodes"].values(), key=lambda item: (item["z"], item["id"])):
         pivot_x, pivot_y, angle = resolve(node["id"])
         image = node["image"]
@@ -244,17 +256,37 @@ def render_rig_frame(rig: dict, progress: float) -> Image.Image:
                     break
                 active_state = state_frame["state"]
             image = node["variants"][active_state]
-        radians = math.radians(angle)
-        cosine, sine = math.cos(radians), math.sin(radians)
-        local_x, local_y = node["pivot"]
-        # Inverse mapping from output canvas coordinates to the source PNG.
-        affine = (
-            cosine, sine, local_x - cosine * pivot_x - sine * pivot_y,
-            -sine, cosine, local_y + sine * pivot_x - cosine * pivot_y,
+
+        normalized_angle = round(float(angle), 3)
+        cache_key = (id(node), id(image), normalized_angle)
+        if normalized_angle and cache_key in transform_cache:
+            rotated, rotated_pivot = transform_cache[cache_key]
+        elif normalized_angle:
+            # Rotate only the small transparent part, not a full 720x1280 canvas.
+            rotated = image.rotate(
+                -normalized_angle, resample=Image.Resampling.BICUBIC, expand=True
+            )
+            radians = math.radians(normalized_angle)
+            cosine, sine = math.cos(radians), math.sin(radians)
+            center_x, center_y = image.width / 2, image.height / 2
+            rotated_pivot = (
+                cosine * (node["pivot"][0] - center_x)
+                - sine * (node["pivot"][1] - center_y)
+                + rotated.width / 2,
+                sine * (node["pivot"][0] - center_x)
+                + cosine * (node["pivot"][1] - center_y)
+                + rotated.height / 2,
+            )
+            if len(transform_cache) >= 128:
+                transform_cache.pop(next(iter(transform_cache)))
+            transform_cache[cache_key] = (rotated, rotated_pivot)
+        else:
+            rotated = image
+            rotated_pivot = node["pivot"]
+
+        position = (
+            round(pivot_x - rotated_pivot[0]),
+            round(pivot_y - rotated_pivot[1]),
         )
-        transformed = image.transform(
-            (width, height), Image.Transform.AFFINE, affine,
-            resample=Image.Resampling.BICUBIC,
-        )
-        canvas.alpha_composite(transformed)
+        canvas.alpha_composite(rotated, position)
     return canvas
