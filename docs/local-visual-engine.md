@@ -158,3 +158,33 @@ eye_states = build_blink_keyframes([0.22, 0.64])
 ```
 
 **Límite de precisión:** el generador de visemas actual estima la duración de sonidos a partir de la ortografía española y de los límites temporales de cada frase. No conoce el instante real de cada fonema, por lo que la boca se mueve de forma aproximada y no debe anunciarse como lip-sync fonético exacto. Para sincronización precisa se necesita un alineador fonético/forzado que produzca timestamps por fonema; ese componente aún no está integrado ni se ha descargado ningún modelo para ello.
+
+
+### Conexión automática al manifiesto de movimiento
+
+El renderer puede generar los estados de boca durante `validate_manifest` sin que un operador copie manualmente las pistas. Cada escena puede incluir `dialogue` con intervenciones y tiempos absolutos en segundos. La capa del personaje indica el nodo facial con `lip_sync_node` y, opcionalmente, filtra por `lip_sync_speaker`:
+
+```json
+{
+  "duration": 15,
+  "dialogue": [
+    {"speaker": "mara", "text": "Esa frecuencia llevaba diez años muerta.",
+     "start": 0.311, "end": 3.815},
+    {"speaker": "teo", "text": "Entonces, ¿por qué ha pronunciado tu nombre?",
+     "start": 11.353, "end": 14.689}
+  ],
+  "layers": [
+    {
+      "lip_sync_node": "mouth",
+      "lip_sync_speaker": "mara",
+      "rig": {"schema_version": 1, "nodes": ["..."]},
+      "keyframes": [
+        {"at": 0, "x": 0.5, "y": 0.72},
+        {"at": 1, "x": 0.5, "y": 0.72}
+      ]
+    }
+  ]
+}
+```
+
+El ejemplo de `nodes` es esquemático: el rig real debe contener el nodo `mouth` y sus cinco variantes PNG alineadas. Las intervenciones se filtran por personaje y se convierten al tiempo relativo de cada escena. Las escenas sin diálogo mantienen la boca cerrada.
