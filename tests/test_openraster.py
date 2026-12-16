@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 import pytest
 from PIL import Image, ImageDraw
