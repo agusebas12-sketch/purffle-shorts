@@ -15,6 +15,8 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from .rigging import RiggingError, prepare_rig, render_rig_frame
+
 
 class MotionRenderError(ValueError):
     """Invalid motion manifest or unavailable local rendering dependency."""
@@ -94,6 +96,19 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         for layer in layers:
             if not isinstance(layer, dict):
                 raise MotionRenderError("Capa de personaje no válida.")
+            rig_data = layer.get("rig")
+            if rig_data is not None:
+                if "sprite" in layer or layer.get("variants") or layer.get("state_keyframes"):
+                    raise MotionRenderError("Una capa rig no puede combinarse con sprite ni variantes clásicas.")
+                try:
+                    rig = prepare_rig(rig_data, base)
+                except RiggingError as exc:
+                    raise MotionRenderError(f"Rig 2D no válido: {exc}") from exc
+                clean_layers.append({
+                    "sprite": None, "rig": rig, "keyframes": _keyframes(layer),
+                    "variants": {}, "state_keyframes": [],
+                })
+                continue
             sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
             if not sprite.is_file() or sprite.suffix.lower() != ".png":
                 raise MotionRenderError(f"Sprite PNG inexistente: {sprite}")
@@ -124,7 +139,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
                 raise MotionRenderError("Los estados faciales deben cubrir la escena: at=0 y at=1.")
             clean_layers.append({
-                "sprite": sprite, "keyframes": _keyframes(layer),
+                "sprite": sprite, "rig": None, "keyframes": _keyframes(layer),
                 "variants": variants, "state_keyframes": clean_states,
             })
         animation_duration = _number(
@@ -189,18 +204,21 @@ def compose_frame(
     canvas = cache[background_key].copy()
 
     for layer in layers:
-        sprite_path = layer["sprite"]
-        if layer.get("state_keyframes"):
-            active_state = layer["state_keyframes"][0]["state"]
-            for state_frame in layer["state_keyframes"]:
-                if state_frame["at"] > progress:
-                    break
-                active_state = state_frame["state"]
-            sprite_path = layer["variants"][active_state]
-
-        sprite = _cached_image(
-            cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
-        )
+        if layer.get("rig") is not None:
+            sprite_path = None
+            sprite = render_rig_frame(layer["rig"], progress)
+        else:
+            sprite_path = layer["sprite"]
+            if layer.get("state_keyframes"):
+                active_state = layer["state_keyframes"][0]["state"]
+                for state_frame in layer["state_keyframes"]:
+                    if state_frame["at"] > progress:
+                        break
+                    active_state = state_frame["state"]
+                sprite_path = layer["variants"][active_state]
+            sprite = _cached_image(
+                cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
+            )
         pose = _pose(layer["keyframes"], progress)
         target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
         target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
@@ -208,7 +226,8 @@ def compose_frame(
         # maps to the same cache entry on every frame.
         rotation = round(float(pose["rotation"]), 6)
         transform_key = (
-            str(sprite_path.resolve()), target_width, target_height, rotation,
+            ("rig", id(layer), round(progress, 6)) if sprite_path is None else str(sprite_path.resolve()),
+            target_width, target_height, rotation,
         )
         transform_cache = cache.setdefault("sprite-transforms", {})
         if transform_key not in transform_cache:
