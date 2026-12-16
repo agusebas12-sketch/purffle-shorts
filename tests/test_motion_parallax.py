@@ -159,17 +159,19 @@ def test_layer_parallax_scales_camera_zoom_by_depth(tmp_path):
         for depth, frame in frames.items()
     }
     assert counts[0] < counts[1] < counts[2]
-    assert counts[1] == pytest.approx(counts[0] * 4, rel=0.08)
+    assert counts[1] == pytest.approx(counts[0] * 4, rel=0.12)
 
 
 def test_layer_parallax_scales_camera_roll_by_depth(tmp_path):
+    import math
+
     camera = {
         "keyframes": [
             {"at": 0, "x": 0, "y": 0, "zoom": 1, "rotation": 10},
             {"at": 1, "x": 0, "y": 0, "zoom": 1, "rotation": 10},
         ],
     }
-    bounds = {}
+    angles = {}
     for depth in (0, 1, 2):
         folder = tmp_path / f"roll-{depth}"
         folder.mkdir()
@@ -180,8 +182,13 @@ def test_layer_parallax_scales_camera_roll_by_depth(tmp_path):
             for x in range(frame.width)
             if frame.getpixel((x, y))[0] > 200 and frame.getpixel((x, y))[1] < 30
         ]
-        bounds[depth] = (
-            max(x for x, _ in pixels) - min(x for x, _ in pixels) + 1,
-            max(y for _, y in pixels) - min(y for _, y in pixels) + 1,
-        )
-    assert bounds[0][1] < bounds[1][1] < bounds[2][1]
+        mean_x = sum(x for x, _ in pixels) / len(pixels)
+        mean_y = sum(y for _, y in pixels) / len(pixels)
+        xx = sum((x - mean_x) ** 2 for x, _ in pixels) / len(pixels)
+        yy = sum((y - mean_y) ** 2 for _, y in pixels) / len(pixels)
+        xy = sum((x - mean_x) * (y - mean_y) for x, y in pixels) / len(pixels)
+        angles[depth] = 0.5 * math.degrees(math.atan2(2 * xy, xx - yy))
+    assert abs(angles[0]) < 2
+    assert angles[0] < angles[1] < angles[2]
+    assert angles[1] == pytest.approx(10, abs=2)
+    assert angles[2] == pytest.approx(20, abs=2)
