@@ -1,0 +1,163 @@
+"""Reusable deterministic character actions and approximate Spanish viseme cues.
+
+Viseme timing is estimated from text within supplied dialogue intervals. It is
+not phoneme-level forced alignment; callers should replace it with measured
+phoneme timestamps when those become available.
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+
+class AnimationActionError(ValueError):
+    """Invalid reusable action or dialogue timing."""
+
+
+def _number(value: Any, label: str, low: float, high: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise AnimationActionError(f"{label} debe ser numérico.")
+    result = float(value)
+    if not math.isfinite(result) or not low <= result <= high:
+        raise AnimationActionError(f"{label} fuera de rango ({low}–{high}).")
+    return result
+
+
+def build_action_keyframes(
+    name: str, *, cycles: int = 1, amplitude: float = 1.0
+) -> list[dict[str, float]]:
+    """Build normalized transform keyframes for a reusable body action."""
+    if isinstance(cycles, bool) or not isinstance(cycles, int) or not 1 <= cycles <= 20:
+        raise AnimationActionError("cycles debe ser un entero entre 1 y 20.")
+    amplitude = _number(amplitude, "amplitude", 0.05, 2.0)
+    patterns = {
+        "breathing": [(0, 0, 0), (0.25, 0, -0.7), (0.5, 0, -1.0), (0.75, 0, -0.7), (1, 0, 0)],
+        "head_nod": [(0, 0, 0), (0.28, 8, 0), (0.55, -3, 0), (0.78, 2, 0), (1, 0, 0)],
+        "look_left": [(0, 0, 0), (0.3, -18, 0), (0.72, -18, 0), (1, 0, 0)],
+        "look_right": [(0, 0, 0), (0.3, 18, 0), (0.72, 18, 0), (1, 0, 0)],
+        "wave": [(0, -18, 0), (0.2, 42, 0), (0.4, -28, 0), (0.6, 42, 0), (0.8, -28, 0), (1, -18, 0)],
+        "idle_sway": [(0, -1.5, 0), (0.25, 0, 0), (0.5, 1.5, 0), (0.75, 0, 0), (1, -1.5, 0)],
+    }
+    if name not in patterns:
+        raise AnimationActionError(f"Acción desconocida: {name}")
+    pattern = patterns[name]
+    result = []
+    for cycle in range(cycles):
+        for index, (local_at, rotation, y) in enumerate(pattern):
+            if cycle and index == 0:
+                continue
+            result.append({
+                "at": (cycle + local_at) / cycles,
+                "rotation": rotation * amplitude,
+                "x": 0.0,
+                "y": y * amplitude,
+            })
+    result[0]["at"] = 0.0
+    result[-1]["at"] = 1.0
+    return result
+
+
+def build_blink_keyframes(
+    blink_at: list[float], *, closed_duration: float = 0.045
+) -> list[dict[str, Any]]:
+    """Create eye-state changes at normalized scene positions."""
+    closed_duration = _number(closed_duration, "closed_duration", 0.005, 0.2)
+    if not isinstance(blink_at, list):
+        raise AnimationActionError("blink_at debe ser una lista.")
+    moments = sorted(_number(item, "blink_at", 0, 1) for item in blink_at)
+    if len(set(moments)) != len(moments):
+        raise AnimationActionError("Los parpadeos no pueden repetirse en el mismo instante.")
+    frames = [{"at": 0.0, "state": "open"}]
+    for moment in moments:
+        if moment <= 0 or moment + closed_duration >= 1:
+            raise AnimationActionError("Cada parpadeo debe quedar dentro de la escena.")
+        if frames[-1]["at"] >= moment:
+            raise AnimationActionError("Los parpadeos se solapan.")
+        frames.append({"at": moment, "state": "closed"})
+        frames.append({"at": moment + closed_duration, "state": "open"})
+    if frames[-1]["at"] < 1:
+        frames.append({"at": 1.0, "state": "open"})
+    return frames
+
+
+_VOWELS = {
+    "a": "open", "á": "open",
+    "e": "wide", "é": "wide", "i": "wide", "í": "wide", "y": "wide",
+    "o": "round", "ó": "round", "u": "round", "ú": "round", "ü": "round",
+}
+_CLOSED = set("bmp")
+_TEETH = set("fv")
+
+
+def _grapheme_visemes(text: str) -> list[tuple[str, float]]:
+    """Approximate viseme sequence from Spanish spelling, weighted by duration."""
+    sequence: list[tuple[str, float]] = []
+    for char in text.lower():
+        if char in _VOWELS:
+            state, weight = _VOWELS[char], 1.0
+        elif char in _CLOSED:
+            state, weight = "closed", 0.55
+        elif char in _TEETH:
+            state, weight = "teeth", 0.6
+        elif char.isalpha() or char in "ñ":
+            state, weight = "open", 0.45
+        elif char.isspace():
+            state, weight = "closed", 0.3
+        else:
+            continue
+        if sequence and sequence[-1][0] == state:
+            previous, old_weight = sequence[-1]
+            sequence[-1] = (previous, old_weight + weight)
+        else:
+            sequence.append((state, weight))
+    return sequence or [("closed", 1.0)]
+
+
+def build_spanish_viseme_keyframes(
+    dialogue_lines: list[dict[str, Any]],
+    *,
+    scene_start: float,
+    scene_duration: float,
+) -> list[dict[str, Any]]:
+    """Map line-level audio timings to approximate mouth states for one scene.
+
+    Each line must contain text, start, and end in absolute seconds. Times are
+    clipped to the scene. The result always covers normalized progress 0..1.
+    """
+    scene_start = _number(scene_start, "scene_start", 0, 86400)
+    scene_duration = _number(scene_duration, "scene_duration", 0.05, 900)
+    if not isinstance(dialogue_lines, list):
+        raise AnimationActionError("dialogue_lines debe ser una lista.")
+    scene_end = scene_start + scene_duration
+    cues: list[tuple[float, str]] = [(0.0, "closed"), (1.0, "closed")]
+    for index, line in enumerate(dialogue_lines):
+        if not isinstance(line, dict) or not isinstance(line.get("text"), str):
+            raise AnimationActionError(f"Diálogo {index} necesita texto.")
+        start = _number(line.get("start"), f"dialogue[{index}].start", 0, 86400)
+        end = _number(line.get("end"), f"dialogue[{index}].end", 0, 86400)
+        if end <= start:
+            raise AnimationActionError(f"Diálogo {index}: end debe ser posterior a start.")
+        clipped_start, clipped_end = max(start, scene_start), min(end, scene_end)
+        if clipped_end <= clipped_start:
+            continue
+        sequence = _grapheme_visemes(line["text"])
+        total_weight = sum(weight for _, weight in sequence)
+        cursor = clipped_start
+        span = clipped_end - clipped_start
+        for state, weight in sequence:
+            cues.append(((cursor - scene_start) / scene_duration, state))
+            cursor += span * weight / total_weight
+            cues.append(((min(cursor, clipped_end) - scene_start) / scene_duration, "closed"))
+    # Sort and collapse duplicate timestamps deterministically; the last state wins.
+    collapsed: dict[float, str] = {}
+    for at, state in sorted(cues, key=lambda item: item[0]):
+        collapsed[round(min(1.0, max(0.0, at)), 6)] = state
+    frames = [{"at": at, "state": state} for at, state in sorted(collapsed.items())]
+    if frames[0]["at"] != 0:
+        frames.insert(0, {"at": 0.0, "state": "closed"})
+    if frames[-1]["at"] != 1:
+        frames.append({"at": 1.0, "state": "closed"})
+    if len(frames) == 1:
+        frames.append({"at": 1.0, "state": "closed"})
+    return frames
