@@ -409,7 +409,7 @@ def cmd_series_visuals(args, settings: Settings) -> int:
             print(f"  [{asset['kind']}] {asset['asset_id']}: {asset['path']}")
         print("No se ha contactado con ningún proveedor ni se ha consumido cuota.")
         if args.provider is None and not args.dry_run:
-            print("Modo seguro: solo inspección. Para generar, elige explícitamente --provider comfyui o --provider cloudflare.")
+            print("Modo seguro: solo inspección. Para generar localmente, elige explícitamente --provider localdream.")
         return 0
     if args.provider == "localdream":
         from .localdream import generate_localdream_visual_assets
