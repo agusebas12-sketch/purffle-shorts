@@ -69,3 +69,37 @@ def test_registry_is_found_at_series_root(tmp_path):
         encoding="utf-8",
     )
     assert find_voice_registry(episode / "audio-plan.json") == series / "voice-registry.json"
+
+
+def test_registry_accepts_and_applies_creator_approved_qwen3_voice_identity():
+    registry = {"schema_version": 1, "characters": {
+        "mara": {
+            "voice_id": "purffle-mara-qwen3-base-v1",
+            "engine": "qwen3_tts_cpp",
+            "locale": "es-419",
+            "reference_audio": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
+            "reference_text": "¿Por eso aparecen símbolos cuando llueve? Nunca había visto algo así.",
+            "seed": 42,
+        },
+    }}
+    result = apply_voice_registry({"voices": [{"character_id": "mara"}]}, registry)
+    identity = result["voices"][0]["voice_identity"]
+    assert identity["engine"] == "qwen3_tts_cpp"
+    assert identity["reference_audio"] == registry["characters"]["mara"]["reference_audio"]
+    assert identity["reference_text"] == registry["characters"]["mara"]["reference_text"]
+    assert identity["seed"] == 42
+
+
+def test_qwen3_registry_requires_reference_text_and_fixed_seed():
+    base = {
+        "voice_id": "mara-v1",
+        "engine": "qwen3_tts_cpp",
+        "reference_audio": "voices/mara.wav",
+        "reference_text": "Una referencia sintética.",
+        "seed": 42,
+    }
+    for key in ("reference_text", "seed"):
+        invalid = dict(base)
+        invalid.pop(key)
+        with pytest.raises(VoiceRegistryError):
+            validate_voice_registry({"schema_version": 1, "characters": {"mara": invalid}})
