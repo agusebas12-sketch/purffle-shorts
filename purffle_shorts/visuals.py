@@ -160,6 +160,7 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
             }
             # Include reference-image dependencies recursively. A sprite may depend on
             # a model sheet, while an acting pose depends on that sprite.
+            reference_paths = set()
             changed = True
             while changed:
                 changed = False
@@ -175,6 +176,7 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                             f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
                         )
                     _safe_reference(root, reference)
+                    reference_paths.add(reference)
                     if reference not in required_paths:
                         required_paths.add(reference)
                         changed = True
@@ -204,6 +206,7 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
             for entry in manifest.get(group, [])
             if isinstance(entry, dict) and isinstance(entry.get("suggested_path"), str)
         }
+        reference_paths = set()
         changed = True
         while changed:
             changed = False
@@ -219,13 +222,17 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                         f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
                     )
                 _safe_reference(root, reference)
+                reference_paths.add(reference)
                 if reference not in required_paths:
                     required_paths.add(reference)
                     changed = True
         pending_paths = {asset["path"] for asset in assets}
         missing_paths = [
             relative for relative in required_paths
-            if not ( _safe_reference(root, relative) if entries_by_path.get(relative, {}).get("reference_image") else _safe_output(root, relative) ).is_file() and relative not in pending_paths
+            if not (
+                _safe_reference(root, relative) if relative in reference_paths
+                else _safe_output(root, relative)
+            ).is_file() and relative not in pending_paths
         ]
         if missing_paths:
             sample = ", ".join(sorted(missing_paths)[:5])
