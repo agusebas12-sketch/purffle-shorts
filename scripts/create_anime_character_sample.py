@@ -159,7 +159,7 @@ def build_sample_package(output_dir: str | Path, *, render: bool = True) -> Path
     neutral = _track(0, 0, 0)
     rig = {
         "schema_version": 1, "width": WIDTH, "height": HEIGHT,
-        "root_position": [0.5, 0.42],
+        "root_position": [0.5, 0.4],
         "nodes": [
             {"id": "legs", "parent": "torso", "image": "legs.png", "pivot": [75, 12], "attach": [90, 218], "z": 1,
              "keyframes": _track(-2, 3, -2)},
