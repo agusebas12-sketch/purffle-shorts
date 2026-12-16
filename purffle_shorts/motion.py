@@ -433,7 +433,7 @@ def compose_frame(
         # Normalize floating-point interpolation noise so an unchanged pose
         # maps to the same cache entry on every frame.
         rotation = round(
-            float(pose["rotation"]) - camera_sample["rotation"] * (parallax - 1.0), 6
+            float(pose["rotation"]) + camera_sample["rotation"] * (parallax - 1.0), 6
         )
         if is_rig:
             # A rig is different at nearly every frame. Never retain full-canvas
