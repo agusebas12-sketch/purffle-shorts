@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from purffle_shorts.rigging import prepare_rig, render_rig_frame
 from scripts.create_anime_character_sample import build_sample_package
 from scripts.render_character_rig_review import build_character_review
-from purffle_shorts.rigging import prepare_rig, render_rig_frame
 
 
 def test_anime_sample_generates_separate_transparent_parts_and_expression_variants(tmp_path: Path):
