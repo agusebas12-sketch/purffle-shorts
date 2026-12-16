@@ -71,7 +71,7 @@ def mix_approved_dialogue(
     music_index = None
     if prepared["music"] is not None:
         music_index = 1
-        inputs += ["-stream_loop", "-1", "-i", str(prepared["music"])]
+        inputs += ["-i", str(prepared["music"])]
     effect_indices = []
     for effect in prepared["effects"]:
         effect_indices.append(1 + (1 if music_index is not None else 0) + len(effect_indices))
@@ -84,7 +84,7 @@ def mix_approved_dialogue(
     if music_index is not None:
         filters.append(
             f"[{music_index}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
-            f"volume={prepared['music_volume']},atrim=0:{mix_duration:.6f},"
+            f"volume={prepared['music_volume']},apad,atrim=0:{mix_duration:.6f},"
             "asetpts=PTS-STARTPTS[music]"
         )
         if prepared["music_ducking"]:
