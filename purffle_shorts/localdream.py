@@ -71,12 +71,12 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
     if kind == "transparent_character_sprite":
         value = re.sub(
             r"Full-body isolated character cut-out,?|neutral standing pose,?|solid magenta background,?|"
-            r"clean silhouette,?|no text,?|preserve exact model-sheet design\\.?",
+            r"clean silhouette,?|no text,?|preserve exact model-sheet design\.?",
             "",
             value,
             flags=re.IGNORECASE,
         )
-        value = re.sub(r"\\s+", " ", value).strip(" ,.")
+        value = re.sub(r"\s+", " ", value).strip(" ,.")
         suffix = (
             "Full-body anime character, centered neutral standing pose, complete silhouette, "
             "flat pure magenta background RGB 255 0 255, no shadows, no scenery, no text."
