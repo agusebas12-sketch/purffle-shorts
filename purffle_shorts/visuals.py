@@ -55,6 +55,22 @@ def _safe_output(root: Path, relative: str) -> Path:
     return target
 
 
+def _safe_reference(root: Path, relative: str) -> Path:
+    """Resolve an in-package PNG/JPEG reference without treating it as an output file."""
+    if not isinstance(relative, str) or not relative.strip():
+        raise VisualGenerationError("La ruta de referencia debe ser una cadena relativa no vacía.")
+    base = root.resolve()
+    candidate = base / relative
+    if candidate.is_symlink():
+        raise VisualGenerationError("La imagen de referencia no puede ser un enlace simbólico.")
+    target = candidate.resolve()
+    if target == base or base not in target.parents:
+        raise VisualGenerationError("La imagen de referencia escapa de la carpeta de producción.")
+    if target.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
+        raise VisualGenerationError("La imagen de referencia debe ser PNG o JPEG.")
+    return target
+
+
 def _new_output(root: Path, relative: str) -> Path:
     """Return a safe destination only when it does not already contain an asset."""
     target = _safe_output(root, relative)
@@ -158,7 +174,7 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                         raise VisualGenerationError(
                             f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
                         )
-                    _safe_output(root, reference)
+                    _safe_reference(root, reference)
                     if reference not in required_paths:
                         required_paths.add(reference)
                         changed = True
@@ -202,14 +218,14 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                     raise VisualGenerationError(
                         f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
                     )
-                _safe_output(root, reference)
+                _safe_reference(root, reference)
                 if reference not in required_paths:
                     required_paths.add(reference)
                     changed = True
         pending_paths = {asset["path"] for asset in assets}
         missing_paths = [
             relative for relative in required_paths
-            if not _safe_output(root, relative).is_file() and relative not in pending_paths
+            if not ( _safe_reference(root, relative) if entries_by_path.get(relative, {}).get("reference_image") else _safe_output(root, relative) ).is_file() and relative not in pending_paths
         ]
         if missing_paths:
             sample = ", ".join(sorted(missing_paths)[:5])
