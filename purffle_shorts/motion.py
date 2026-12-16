@@ -149,7 +149,7 @@ def _keyframes(layer: dict) -> list[dict]:
         raise MotionRenderError("Cada personaje necesita al menos dos keyframes.")
     previous = -1.0
     clean = []
-    for frame in frames:
+    for index, frame in enumerate(frames):
         if not isinstance(frame, dict):
             raise MotionRenderError("Keyframe no válido.")
         at = _number(frame.get("at"), "keyframe.at", 0, 1)
