@@ -17,7 +17,7 @@ from typing import Any
 from PIL import Image, ImageOps
 
 from .animation_actions import build_spanish_viseme_keyframes
-from .camera_motion import CameraMotionError, apply_camera, prepare_camera
+from .camera_motion import CameraMotionError, apply_camera, camera_pose, prepare_camera
 from .motion_easing import ease_progress, validate_easing
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 from .visual_effects import VisualEffectsError, prepare_effects, render_effects
@@ -275,6 +275,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                 clean_layers.append({
                     "sprite": None, "rig": rig, "keyframes": _keyframes(layer),
                     "variants": {}, "state_keyframes": [],
+                    "parallax": _number(layer.get("parallax", 1), "layer.parallax", 0, 2),
                 })
                 continue
             sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
@@ -309,10 +310,15 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             clean_layers.append({
                 "sprite": sprite, "rig": None, "keyframes": _keyframes(layer),
                 "variants": variants, "state_keyframes": clean_states,
+                "parallax": _number(layer.get("parallax", 1), "layer.parallax", 0, 2),
             })
         animation_duration = _number(
             scene.get("animation_duration", duration),
             f"scene[{index}].animation_duration", 0.5, duration,
+        )
+        background_parallax = _number(
+            scene.get("background_parallax", 1),
+            f"scene[{index}].background_parallax", 0, 2,
         )
         try:
             camera = prepare_camera(scene.get("camera"))
@@ -324,8 +330,8 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             raise MotionRenderError(f"Efectos no válidos en escena {index}: {exc}") from exc
         prepared.append({
             "duration": duration, "animation_duration": animation_duration,
-            "background": background, "layers": clean_layers,
-            "camera": camera, "effects": effects,
+            "background": background, "background_parallax": background_parallax,
+            "layers": clean_layers, "camera": camera, "effects": effects,
         })
     return width, height, fps, prepared
 
@@ -356,10 +362,12 @@ def compose_frame(
     asset_cache: dict | None = None,
     camera: dict | None = None,
     effects: list[dict] | None = None,
+    background_parallax: float = 1.0,
 ) -> Image.Image:
     """Compose one frame, optionally reusing decoded and resized source assets."""
     width, height = size
     cache = asset_cache if asset_cache is not None else {}
+    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0}
     # Sprite assets are authored against an orientation-matched 720x1280
     # portrait or 1280x720 landscape canvas. Using portrait dimensions for
     # landscape output incorrectly shrinks every character to 56.25% at 16:9.
@@ -380,6 +388,14 @@ def compose_frame(
             centering=(0.5, 0.5),
         ).convert("RGBA")
     canvas = cache[background_key].copy()
+    background_shift_x = (background_parallax - 1.0) * camera_sample["x"] * width
+    background_shift_y = (background_parallax - 1.0) * camera_sample["y"] * height
+    if background_shift_x or background_shift_y:
+        canvas = canvas.transform(
+            size, Image.Transform.AFFINE,
+            (1, 0, -background_shift_x, 0, 1, -background_shift_y),
+            resample=Image.Resampling.BICUBIC, fillcolor=(0, 0, 0, 0),
+        )
 
     for layer in layers:
         is_rig = layer.get("rig") is not None
@@ -437,8 +453,12 @@ def compose_frame(
                     transform_cache.pop(next(iter(transform_cache)))
                 transform_cache[transform_key] = transformed
             transformed = transform_cache[transform_key]
-        center_x = round(pose["x"] * width)
-        center_y = round(pose["y"] * height)
+        parallax = layer.get("parallax", 1.0)
+        # The final camera transform moves every pixel by -camera offset. Apply
+        # the differential offset here so each layer travels at its authored
+        # depth while the default factor (1) remains unchanged.
+        center_x = round(pose["x"] * width + (parallax - 1.0) * camera_sample["x"] * width)
+        center_y = round(pose["y"] * height + (parallax - 1.0) * camera_sample["y"] * height)
         canvas.alpha_composite(
             transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
         )
@@ -495,6 +515,7 @@ def render_motion_manifest(
                 frame = compose_frame(
                     scene["background"], scene["layers"], progress,
                     (width, height), asset_cache, scene["camera"], scene["effects"],
+                    background_parallax=scene["background_parallax"],
                 )
                 process.stdin.write(frame.tobytes())
         process.stdin.close()
