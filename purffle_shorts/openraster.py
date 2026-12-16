@@ -12,6 +12,7 @@ import re
 import shutil
 import tempfile
 import zipfile
+from io import BytesIO
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
@@ -83,7 +84,10 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                 raise OpenRasterImportError("El archivo no declara el formato OpenRaster.")
             if "stack.xml" not in by_name:
                 raise OpenRasterImportError("Falta stack.xml en el archivo ORA.")
-            root = ElementTree.fromstring(archive.read("stack.xml"))
+            stack_xml = archive.read("stack.xml")
+            if len(stack_xml) > 4 * 1024 * 1024:
+                raise OpenRasterImportError("stack.xml supera el límite de 4 MiB.")
+            root = ElementTree.fromstring(stack_xml)
             image_node = root if root.tag.endswith("image") else root.find(".//{*}image")
             if image_node is None:
                 raise OpenRasterImportError("stack.xml no contiene el lienzo image.")
@@ -96,28 +100,43 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                 raise OpenRasterImportError("stack.xml no contiene la pila de capas.")
             layers = []
 
-            def visit(parent, groups=()):
+            def visit(parent, groups=(), group_visible=True, group_opacity=1.0):
                 for child in parent:
                     tag = child.tag.rsplit("}", 1)[-1]
                     if tag == "stack":
                         group_name = child.get("name", "group")
-                        visit(child, groups + (_slug(group_name, "group"),))
+                        visible = child.get("visibility", "visible") == "visible"
+                        try:
+                            opacity = float(child.get("opacity", "1"))
+                        except ValueError as exc:
+                            raise OpenRasterImportError("La opacidad de un grupo no es válida.") from exc
+                        if not 0 <= opacity <= 1:
+                            raise OpenRasterImportError("La opacidad de un grupo debe estar entre 0 y 1.")
+                        visit(
+                            child, groups + (_slug(group_name, "group"),),
+                            group_visible and visible, group_opacity * opacity,
+                        )
                     elif tag == "layer":
                         src = _safe_member(child.get("src", ""))
                         if src not in by_name:
                             raise OpenRasterImportError(f"Falta el PNG de la capa {src}.")
-                        x = int(child.get("x", "0"))
-                        y = int(child.get("y", "0"))
-                        opacity = float(child.get("opacity", "1"))
+                        try:
+                            x = int(child.get("x", "0"))
+                            y = int(child.get("y", "0"))
+                            opacity = float(child.get("opacity", "1"))
+                        except ValueError as exc:
+                            raise OpenRasterImportError("Posición u opacidad de capa no válida.") from exc
+                        if not -8192 <= x <= 8192 or not -8192 <= y <= 8192:
+                            raise OpenRasterImportError("La posición de una capa está fuera del rango permitido.")
                         if not 0 <= opacity <= 1:
                             raise OpenRasterImportError("La opacidad de una capa debe estar entre 0 y 1.")
                         visible = child.get("visibility", "visible") == "visible"
                         layers.append({
                             "name": child.get("name", f"layer-{len(layers)+1}"),
                             "src": src, "x": x, "y": y,
-                            "opacity": opacity, "visible": visible,
+                            "opacity": opacity * group_opacity, "visible": visible and group_visible,
                             "composite_op": child.get("composite-op", "svg:src-over"),
-                            "groups": list(groups),
+                            "groups": list(groups), "stack_order": len(layers),
                         })
                         if len(layers) > _MAX_LAYERS:
                             raise OpenRasterImportError("El paquete supera el máximo de 64 capas.")
@@ -133,7 +152,6 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
             for index, layer in enumerate(layers):
                 raw = archive.read(layer["src"])
                 try:
-                    from io import BytesIO
                     with Image.open(BytesIO(raw)) as opened:
                         if opened.format != "PNG":
                             raise OpenRasterImportError(f"La capa {layer['name']} no es PNG.")
