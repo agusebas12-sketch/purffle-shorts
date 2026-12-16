@@ -469,3 +469,41 @@ def test_ffprobe_rejects_unusable_stream_duration_metadata(monkeypatch):
 
     assert info["video_duration"] == 0.0
     assert info["audio_duration"] == 0.0
+
+
+def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Path):
+    import wave
+
+    _package(tmp_path)
+    references = tmp_path / "voices" / "qwen3-tts" / "references"
+    references.mkdir(parents=True)
+    reference = references / "lira.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\\x00\\x00" * 2400)
+    registry = {
+        "schema_version": 1,
+        "characters": {
+            "lira": {
+                "voice_id": "purffle-lira-qwen3-base-v1",
+                "engine": "qwen3_tts_cpp",
+                "locale": "es-419",
+                "reference_audio": "voices/qwen3-tts/references/lira.wav",
+                "reference_text": "Texto exacto de la referencia sintética.",
+                "seed": 42,
+            }
+        },
+    }
+    (tmp_path / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
+    output = build_audio_manifest(
+        tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+        tmp_path / "audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+    identity = manifest["voice_configs"]["lira"]
+    assert identity["engine"] == "qwen3_tts_cpp"
+    assert identity["reference_text"] == "Texto exacto de la referencia sintética."
+    assert identity["seed"] == 42
+    assert manifest["voice_reference_root"] == str(tmp_path.resolve())
