@@ -1,0 +1,103 @@
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from purffle_shorts.animation_actions import (
+    AnimationActionError,
+    build_action_keyframes,
+    build_blink_keyframes,
+    build_spanish_viseme_keyframes,
+)
+from purffle_shorts.rigging import RiggingError, prepare_rig, render_rig_frame
+
+
+def test_reusable_actions_produce_normalized_keyframes():
+    for name in ("breathing", "head_nod", "look_left", "look_right", "wave", "idle_sway"):
+        frames = build_action_keyframes(name, cycles=2, amplitude=0.8)
+        assert frames[0]["at"] == 0
+        assert frames[-1]["at"] == 1
+        assert all(a["at"] < b["at"] for a, b in zip(frames, frames[1:]))
+    with pytest.raises(AnimationActionError):
+        build_action_keyframes("unknown")
+
+
+def test_blink_track_returns_to_open_eyes():
+    frames = build_blink_keyframes([0.2, 0.7])
+    assert frames[0] == {"at": 0.0, "state": "open"}
+    assert frames[1]["state"] == "closed"
+    assert frames[-1] == {"at": 1.0, "state": "open"}
+
+
+def test_spanish_visemes_are_clipped_and_cover_scene():
+    frames = build_spanish_viseme_keyframes(
+        [{"text": "Mara mira la radio", "start": 2.0, "end": 3.5}],
+        scene_start=1.0,
+        scene_duration=4.0,
+    )
+    assert frames[0] == {"at": 0.0, "state": "closed"}
+    assert frames[-1] == {"at": 1.0, "state": "closed"}
+    assert any(frame["state"] == "wide" for frame in frames)
+    assert any(frame["state"] == "round" for frame in frames)
+    assert all(a["at"] < b["at"] for a, b in zip(frames, frames[1:]))
+
+
+def test_viseme_builder_rejects_bad_dialogue_intervals():
+    with pytest.raises(AnimationActionError):
+        build_spanish_viseme_keyframes(
+            [{"text": "hola", "start": 2, "end": 1}],
+            scene_start=0, scene_duration=3,
+        )
+
+
+def test_rig_supports_reusable_action_without_manual_keyframes(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40], "action": {"name": "breathing", "cycles": 2},
+        }],
+    }
+    rig = prepare_rig(data, tmp_path)
+    assert len(rig["nodes"]["torso"]["keyframes"]) > 2
+    assert render_rig_frame(rig, 0.5).getbbox() is not None
+
+
+def test_rig_viseme_variants_render_the_selected_mouth_state(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "mouth-closed.png")
+    Image.new("RGBA", (40, 80), "blue").save(tmp_path / "mouth-open.png")
+    data = {
+        "schema_version": 1, "width": 100, "height": 120,
+        "nodes": [{
+            "id": "mouth", "parent": None, "image": "mouth-closed.png",
+            "pivot": [20, 40], "z": 0,
+            "variants": {"closed": "mouth-closed.png", "open": "mouth-open.png"},
+            "state_keyframes": [
+                {"at": 0, "state": "closed"}, {"at": 0.5, "state": "open"},
+                {"at": 1, "state": "closed"},
+            ],
+            "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    rig = prepare_rig(data, tmp_path)
+    closed = render_rig_frame(rig, 0.2)
+    opened = render_rig_frame(rig, 0.7)
+    assert closed.getpixel((50, 86)) == (255, 0, 0, 255)
+    assert opened.getpixel((50, 86)) == (0, 0, 255, 255)
+
+
+def test_rig_rejects_variant_with_mismatched_dimensions(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "base.png")
+    Image.new("RGBA", (41, 80), "blue").save(tmp_path / "variant.png")
+    data = {
+        "schema_version": 1, "width": 100, "height": 120,
+        "nodes": [{
+            "id": "mouth", "parent": None, "image": "base.png",
+            "pivot": [20, 40], "variants": {"open": "variant.png"},
+            "state_keyframes": [{"at": 0, "state": "open"}, {"at": 1, "state": "open"}],
+            "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    with pytest.raises(RiggingError, match="mismo tamaño"):
+        prepare_rig(data, tmp_path)
