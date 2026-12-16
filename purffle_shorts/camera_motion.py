@@ -72,7 +72,7 @@ def camera_pose(camera: dict, progress: float, size: tuple[int, int]) -> dict[st
     progress = _finite(progress, "progress", 0, 1)
     width, height = size
     frames = camera["keyframes"]
-    pose = dict(frames[-1])
+    pose = {key: frames[-1][key] for key in ("x", "y", "zoom", "rotation")}
     for left, right in zip(frames, frames[1:]):
         if left["at"] <= progress <= right["at"]:
             t = (progress - left["at"]) / (right["at"] - left["at"])
