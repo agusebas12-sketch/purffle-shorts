@@ -390,6 +390,8 @@ def cmd_series_audio(args, settings: Settings) -> int:
     print(f"Motor de voz: {engine_label}. Música y efectos proceden de archivos locales. Sin publicación.")
     return 0
 
+
+
 def cmd_series_visuals(args, settings: Settings) -> int:
     """Preview by default; generation requires an explicit provider selection."""
     if args.dry_run or args.provider is None:
