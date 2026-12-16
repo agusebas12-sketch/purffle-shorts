@@ -17,9 +17,11 @@ An episode audio manifest may declare:
 - `music`: a path to an original, licensed, or public-domain score, relative to the
   manifest directory (or an explicitly permitted series-root reference).
 - `music_volume`: linear gain from `0.0` to `1.0`; default `0.16`.
-- `music_ducking`: boolean; default `true`. When dialogue is present, FFmpeg
-  side-chain compression automatically lowers the music under speech and lets it
-  recover between lines.
+- `music_ducking`: boolean; default `true`. When dialogue is present, the renderer
+  attenuates the score to 25% of its configured level (about -12 dB) only during
+  measured dialogue intervals. The score returns to its configured level between
+  lines. This uses timestamp-gated volume automation rather than FFmpeg
+  side-chain compression, avoiding filter-graph framesync stalls.
 - `effects`: timed sound-effect assets with an `at` offset in seconds and a
   linear `volume` from `0.0` to `2.0`.
 
