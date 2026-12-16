@@ -311,3 +311,59 @@ def test_compose_frame_reuses_decoded_assets_across_frames(tmp_path: Path, monke
     assert first.getpixel((128, 160)) == (255, 0, 0)
     assert second.getpixel((192, 160)) == (255, 0, 0)
     assert len(opened) == 2
+
+
+def test_motion_manifest_connects_dialogue_to_character_mouth_visemes(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    for state, color in {
+        "closed": "red", "open": "blue", "wide": "green",
+        "round": "yellow", "teeth": "white",
+    }.items():
+        Image.new("RGBA", (40, 20), color).save(tmp_path / f"mouth-{state}.png")
+    data = {
+        "schema_version": 1,
+        "width": 200,
+        "height": 240,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "Mara mira la radio", "start": 0.2, "end": 1.2},
+                {"speaker": "teo", "text": "Adiós", "start": 1.3, "end": 1.8},
+            ],
+            "layers": [{
+                "lip_sync_node": "mouth",
+                "lip_sync_speaker": "mara",
+                "rig": {
+                    "schema_version": 1,
+                    "width": 200,
+                    "height": 240,
+                    "nodes": [{
+                        "id": "mouth", "parent": None,
+                        "image": "mouth-closed.png", "pivot": [20, 10],
+                        "variants": {
+                            state: f"mouth-{state}.png"
+                            for state in ("closed", "open", "wide", "round", "teeth")
+                        },
+                        "keyframes": [{"at": 0}, {"at": 1}],
+                    }],
+                },
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    mouth = scenes[0]["layers"][0]["rig"]["nodes"]["mouth"]
+    frames = mouth["state_keyframes"]
+    assert frames[0] == {"at": 0.0, "state": "closed"}
+    assert frames[-1] == {"at": 1.0, "state": "closed"}
+    assert any(frame["state"] == "wide" for frame in frames)
+    assert max(frame["at"] for frame in frames if frame["at"] < 1) <= 0.6
+    frame = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.4, (200, 240)
+    )
+    assert frame.size == (200, 240)
