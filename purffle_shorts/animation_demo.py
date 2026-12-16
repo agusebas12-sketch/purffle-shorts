@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from .motion import render_motion_manifest, validate_manifest, compose_frame
+from .motion import compose_frame, render_motion_manifest, validate_manifest
 
 WIDTH, HEIGHT = 320, 480
 FPS = 12
@@ -66,14 +66,14 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     targets = [root / "background.png", root / "torso.png", root / "head.png",
                root / "upper_arm.png", root / "forearm.png", root / "leg.png",
-               root / "hair.png", root / "motion.json"]
+               root / "hair.png", root / "motion.json", root / "preview.mp4"]
     if any(path.exists() or path.is_symlink() for path in targets):
         raise FileExistsError("La carpeta de demo ya contiene archivos de salida; no se sobrescribirá.")
     _make_art(root)
     neutral = _track(0, 0, 0)
     rig = {
         "schema_version": 1, "width": WIDTH, "height": HEIGHT,
-        "root_position": [0.5, 0.73],
+        "root_position": [0.5, 0.54],
         "nodes": [
             {"id": "torso", "parent": None, "image": "torso.png",
              "pivot": [50, 20], "z": 2, "keyframes": neutral},
@@ -114,8 +114,8 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
             "layers": [{
                 "rig": rig,
                 "keyframes": [
-                    {"at": 0, "x": 0.5, "y": 0.73, "scale": 1, "rotation": 0},
-                    {"at": 1, "x": 0.5, "y": 0.73, "scale": 1, "rotation": 0},
+                    {"at": 0, "x": 0.5, "y": 0.5, "scale": 1, "rotation": 0},
+                    {"at": 1, "x": 0.5, "y": 0.5, "scale": 1, "rotation": 0},
                 ],
             }],
         }],
@@ -123,7 +123,7 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
     manifest_path = root / "motion.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     # Validate immediately so generated packages cannot silently be malformed.
-    width, height, fps, scenes = validate_manifest(manifest, root)
+    width, height, _, scenes = validate_manifest(manifest, root)
     cache: dict = {}
     frames = [
         compose_frame(scenes[0]["background"], scenes[0]["layers"], progress,
