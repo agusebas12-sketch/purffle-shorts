@@ -224,3 +224,56 @@ def test_rig_rejects_ambiguous_or_excessive_action_composition(tmp_path: Path):
     node["actions"] = [{"name": "breathing"}] * 9
     with pytest.raises(RiggingError, match="entre 1 y 8"):
         prepare_rig({"schema_version": 1, "nodes": [node]}, tmp_path)
+
+
+
+def test_facial_expression_tracks_coordinate_independent_parts_and_hold_states():
+    tracks = build_facial_expression_tracks(
+        [
+            {"at": 0.25, "states": {"eyes": "wide", "brows": "raised"}},
+            {"at": 0.55, "states": {"mouth": "open", "eyes": "soft"}},
+            {"at": 0.8, "states": {"brows": "furrowed"}},
+        ],
+        neutral_states={"eyes": "neutral", "mouth": "closed"},
+    )
+    assert tracks["eyes"] == [
+        {"at": 0.0, "state": "neutral"},
+        {"at": 0.25, "state": "wide"},
+        {"at": 0.55, "state": "soft"},
+        {"at": 1.0, "state": "soft"},
+    ]
+    assert tracks["brows"] == [
+        {"at": 0.0, "state": "neutral"},
+        {"at": 0.25, "state": "raised"},
+        {"at": 0.8, "state": "furrowed"},
+        {"at": 1.0, "state": "furrowed"},
+    ]
+    assert tracks["mouth"] == [
+        {"at": 0.0, "state": "closed"},
+        {"at": 0.55, "state": "open"},
+        {"at": 1.0, "state": "open"},
+    ]
+
+
+def test_facial_expression_tracks_accept_scene_boundary_beats():
+    tracks = build_facial_expression_tracks([
+        {"at": 0.0, "states": {"eyes": "blink"}},
+        {"at": 1.0, "states": {"eyes": "open"}},
+    ])
+    assert tracks["eyes"] == [
+        {"at": 0.0, "state": "blink"},
+        {"at": 1.0, "state": "open"},
+    ]
+
+
+@pytest.mark.parametrize("beats", [
+    [],
+    [{"at": 0.5, "states": {}}],
+    [{"at": 0.7, "states": {"eyes": "wide"}}, {"at": 0.6, "states": {"eyes": "soft"}}],
+    [{"at": 0.5, "states": {"eyes": "wide"}}, {"at": 0.5, "states": {"eyes": "soft"}}],
+    [{"at": 1.1, "states": {"eyes": "wide"}}],
+    [{"at": 0.5, "states": {"eyes": ""}}],
+])
+def test_facial_expression_tracks_reject_invalid_beats(beats):
+    with pytest.raises(AnimationActionError):
+        build_facial_expression_tracks(beats)
