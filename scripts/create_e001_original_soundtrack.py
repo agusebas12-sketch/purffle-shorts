@@ -46,12 +46,12 @@ def main() -> int:
     assets = generate_e001_soundtrack(asset_dir)
     manifest = json.loads(source_manifest.read_text(encoding="utf-8"))
     manifest["music"] = assets["music"].relative_to(episode).as_posix()
-    manifest["music_volume"] = 0.16
+    manifest["music_volume"] = 0.42
     manifest["music_ducking"] = True
     manifest["effects"] = [
         {"file": assets["radio_tuning"].relative_to(episode).as_posix(), "at": 0.65, "volume": 0.45},
         {"file": assets["radio_lock"].relative_to(episode).as_posix(), "at": 10.85, "volume": 0.38},
-        {"file": assets["photo_reveal"].relative_to(episode).as_posix(), "at": 16.45, "volume": 0.52},
+        {"file": assets["photo_reveal"].relative_to(episode).as_posix(), "at": 25.75, "volume": 0.52},
         {"file": assets["coordinate_pulse"].relative_to(episode).as_posix(), "at": 39.55, "volume": 0.42},
         {"file": assets["threshold_whoosh"].relative_to(episode).as_posix(), "at": 42.55, "volume": 0.32},
     ]
