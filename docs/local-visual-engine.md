@@ -197,3 +197,8 @@ El ejemplo de `nodes` es esquemático: el rig real debe contener el nodo `mouth`
 ### Presupuesto de memoria del rig
 
 La preparación del rig limita cada PNG a 16 megapíxeles y el conjunto de imágenes base y variantes a 32 megapíxeles decodificados (aproximadamente 128 MiB de píxeles RGBA, sin contar el lienzo ni estructuras auxiliares). El caché de rotaciones de partes tiene un presupuesto aproximado de 64 MiB y no conserva una copia RGBA del personaje completo para cada fotograma. Las capas planas mantienen un caché acotado de transformaciones reutilizables. Estos límites reducen el riesgo de agotar la memoria, pero no garantizan que cualquier rig funcione en todos los móviles: el tamaño de salida, la cantidad de escenas y la memoria disponible siguen importando.
+
+### Protección de vídeos existentes
+
+El renderizador de movimiento rechaza cualquier destino MP4 que ya exista (incluidos enlaces simbólicos) y FFmpeg se ejecuta en modo de no sobrescritura. Si un vídeo anterior ya está en la ruta elegida, se debe seleccionar una ruta nueva; el render no reemplaza ni modifica el archivo existente.
+
