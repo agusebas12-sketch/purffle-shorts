@@ -9,6 +9,7 @@ from purffle_shorts.localdream import (
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
     _localdream_server,
+    approve_localdream_assets,
     _validate_settings,
     generate_localdream_visual_assets,
 )
@@ -149,3 +150,46 @@ def test_localdream_refuses_to_overwrite_existing_art(tmp_path: Path):
     Image.new("RGB", (8, 8), "red").save(output)
     with pytest.raises(VisualGenerationError, match="protegido contra sobrescritura"):
         generate_localdream_visual_assets(manifest_path, session=Session())
+
+
+def test_localdream_asset_approval_verifies_hash_and_marks_approved(tmp_path: Path):
+    manifest_path = make_manifest(tmp_path)
+    output = tmp_path / "assets/scene-001.png"
+    output.parent.mkdir()
+    Image.new("RGB", (720, 1280), "navy").save(output)
+    import hashlib
+
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data["scenes"][0].update({
+        "status": "generated",
+        "generated_path": "assets/scene-001.png",
+        "provenance": "generated_with_localdream_android",
+        "approval_status": "pending_review",
+        "sha256": digest,
+    })
+    manifest_path.write_text(json.dumps(data), encoding="utf-8")
+
+    assert approve_localdream_assets(manifest_path, ["scene-001"]) == ["scene-001"]
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert saved["scenes"][0]["approval_status"] == "approved"
+    assert saved["scenes"][0]["approved_at"]
+
+
+def test_localdream_asset_approval_rejects_modified_file(tmp_path: Path):
+    manifest_path = make_manifest(tmp_path)
+    output = tmp_path / "assets/scene-001.png"
+    output.parent.mkdir()
+    Image.new("RGB", (16, 16), "navy").save(output)
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data["scenes"][0].update({
+        "status": "generated",
+        "generated_path": "assets/scene-001.png",
+        "provenance": "generated_with_localdream_android",
+        "approval_status": "pending_review",
+        "sha256": "0" * 64,
+    })
+    manifest_path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(VisualGenerationError, match="hash"):
+        approve_localdream_assets(manifest_path, ["scene-001"])
