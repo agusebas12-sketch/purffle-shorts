@@ -562,7 +562,9 @@ def test_apply_audio_timing_rejects_non_object_motion_scene():
 
 
 def test_manifest_camera_is_validated_and_composed(tmp_path: Path):
-    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    background = Image.new("RGB", (160, 160), "navy")
+    ImageDraw.Draw(background).rectangle((8, 8, 48, 48), fill="red")
+    background.save(tmp_path / "bg.png")
     data = {
         "schema_version": 1, "width": 160, "height": 160, "fps": 12,
         "scenes": [{
