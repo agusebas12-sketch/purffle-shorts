@@ -5,7 +5,7 @@ This guide covers the character-dialogue and soundtrack pipeline for original ep
 ## Voice engine
 
 Production dialogue uses only the locally installed Qwen3-TTS Base ICL engine
-(\`qwen3_tts_cpp\`) with the creator-approved character registry and reference WAVs.
+(`qwen3_tts_cpp`) with the creator-approved character registry and reference WAVs.
 Edge TTS and Chatterbox manifests are historical inputs for inspection only; they
 are not production fallbacks. Voice reference WAVs and generated episode media stay
 on the creator's device and are not uploaded by CI.
@@ -14,14 +14,14 @@ on the creator's device and are not uploaded by CI.
 
 An episode audio manifest may declare:
 
-- \`music\`: a path to an original, licensed, or public-domain score, relative to the
+- `music`: a path to an original, licensed, or public-domain score, relative to the
   manifest directory (or an explicitly permitted series-root reference).
-- \`music_volume\`: linear gain from \`0.0\` to \`1.0\`; default \`0.16\`.
-- \`music_ducking\`: boolean; default \`true\`. When dialogue is present, FFmpeg
+- `music_volume`: linear gain from `0.0` to `1.0`; default `0.16`.
+- `music_ducking`: boolean; default `true`. When dialogue is present, FFmpeg
   side-chain compression automatically lowers the music under speech and lets it
   recover between lines.
-- \`effects\`: timed sound-effect assets with an \`at\` offset in seconds and a
-  linear \`volume\` from \`0.0\` to \`2.0\`.
+- `effects`: timed sound-effect assets with an `at` offset in seconds and a
+  linear `volume` from `0.0` to `2.0`.
 
 Keep dialogue intelligible: music should support suspense and emotion without
 competing with consonants or character performances. Place effects at authored
@@ -30,19 +30,19 @@ manifest's permitted asset root.
 
 ## Original offline score
 
-\`purffle_shorts.original_score\` creates a deterministic, original 45-second
+`purffle_shorts.original_score` creates a deterministic, original 45-second
 stereo score and five effects using only Python's standard library. It does not
 use samples, network access, pretrained models or external music packages.
 
 To create and mix the first E001 soundtrack on the creator's device:
 
-\`\`\`bash
+```bash
 python scripts/create_e001_original_soundtrack.py
-\`\`\`
+```
 
-The script writes new files under \`original-soundtrack-e001-v1/\`, creates a
-separate \`audio-manifest-qwen3-soundtrack-v1.json\`, and renders
-\`audio-qwen3-e001-fullmix-v1.mp3\`. It reuses the already-approved Qwen3 dialogue
+The script writes new files under `original-soundtrack-e001-v1/`, creates a
+separate `audio-manifest-qwen3-soundtrack-v1.json`, and renders
+`audio-qwen3-e001-fullmix-v1.mp3`. It reuses the already-approved Qwen3 dialogue
 master and timing file. It does not call Qwen3-TTS, modify either approved dialogue
 file, or overwrite any existing output. If an output already exists, stop and
 choose a new versioned name rather than deleting or replacing it.
@@ -54,7 +54,7 @@ result by listening; procedural synthesis is not a substitute for creator approv
 
 ## Mixing an approved dialogue master
 
-Use \`mix_approved_dialogue(dialogue, timing, manifest, output)\` when the spoken
+Use `mix_approved_dialogue(dialogue, timing, manifest, output)` when the spoken
 master has already been approved. It validates the timing and assets, ducks music
 under the existing voice track, mixes timed effects, normalizes to -16 LUFS / -1.5
 dBTP, and verifies that the output duration matches the approved timing. It never
