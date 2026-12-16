@@ -1,0 +1,64 @@
+# Motor visual local de Purffle — Local Dream + animación 2D
+
+## Estado y alcance
+
+Purffle sigue siendo la automatización que produce capítulos de anime verticales; Local Dream es solo un proveedor local de imágenes. Esta integración no convierte Local Dream en el producto ni añade una interfaz manual de producción.
+
+El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en \`127.0.0.1:8081\`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
+
+El renderer \`motion.py\` existente sigue siendo el motor determinista de composición y movimiento por capas: interpola posición, escala y rotación, cambia variantes faciales y produce fotogramas reales. Esto no debe describirse como animación generativa completa ni como un rig esquelético avanzado. La siguiente etapa del motor 2D añadirá jerarquías de huesos/pivotes y acciones reutilizables; el vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
+
+## Requisitos en Android
+
+1. Abrir Local Dream.
+2. Seleccionar el modelo SD1.5 ya descargado y esperar a que termine de cargar.
+3. Mantener Local Dream abierto mientras Purffle genera.
+4. Ejecutar el comando desde Termux/Debian en el mismo teléfono. No se necesita ADB ni un servidor externo.
+
+La API solo arranca después de cargar un modelo. Si Purffle recibe conexión rechazada, comprobar primero que Local Dream sigue abierto y el modelo está cargado. No descargar otro modelo para resolverlo.
+
+## Preflight sin generar
+
+\`\`\`bash
+purffle-shorts series visuals --manifest path/to/asset-manifest.json --dry-run
+\`\`\`
+
+## Generación local explícita
+
+\`\`\`bash
+purffle-shorts series visuals \\
+  --manifest path/to/asset-manifest.json \\
+  --provider localdream
+\`\`\`
+
+Valores predeterminados conservadores para SD1.5:
+- 384 × 672 (ambos múltiplos de 8; aproximadamente la misma cantidad de píxeles que 512 × 512).
+- 20 pasos.
+- CFG 7.0.
+- DPM++ 2M + Karras (\`dpm_karras\`).
+- OpenCL desactivado por defecto. Solo activar \`--use-opencl\` después de comprobar estabilidad y temperatura en el teléfono.
+
+Se pueden ajustar con \`--width\`, \`--height\`, \`--steps\`, \`--cfg\` y \`--scheduler\`. El tamaño solicitado es para SD1.5 CPU/OpenCL; no se debe cambiar a NPU sin seleccionar primero en Local Dream la resolución exacta que exige ese modo.
+
+La integración cuenta tokens antes de cada generación y rechaza prompts que superen el límite CLIP informado por el backend. El flujo SSE se interpreta y el resultado RGB crudo se decodifica según las dimensiones devueltas por Local Dream. Los fondos se adaptan al lienzo 720×1280. Los sprites transparentes usan la clave magenta ya prevista por los prompts del proyecto; se debe revisar el recorte de bordes.
+
+## Trazabilidad y aprobación
+
+Cada imagen nueva se guarda en una ruta que debe estar libre. No se sobrescriben imágenes existentes. El manifiesto registra proveedor, modelo seleccionado en la app (el nombre exacto aún no se expone por el endpoint), prompt positivo/negativo, seed determinista, pasos, CFG, scheduler, resolución, tiempo informado, fecha, dimensiones y SHA-256.
+
+Las imágenes nuevas quedan con \`approval_status: pending_review\`. Que el archivo se haya generado no significa que el creador haya aprobado su diseño o continuidad. Solo después de revisar el recurso debe cambiarse su estado de aprobación mediante el flujo de revisión previsto. Las pruebas usan un servidor simulado: CI nunca llama Local Dream ni genera imágenes reales.
+
+## Límites conocidos
+
+- La API del modelo no garantiza identidad consistente entre vistas, expresiones o episodios. La estrategia de consistencia requiere referencias aprobadas, prompts canónicos, seeds y revisión; no se afirma que esto equivalga a entrenar un LoRA.
+- Una imagen de personaje no es automáticamente un sprite con transparencia limpia. El chroma key puede necesitar revisión.
+- El proveedor produce imágenes, no movimiento. El motor 2D compone capas y anima transformaciones; no inventa por sí solo caminatas, actuación corporal compleja o movimiento de cámara generativo.
+- La compatibilidad de GPU/NPU depende del backend real de Local Dream. La integración usa CPU/OpenCL según configuración explícita; no asume acceso a Adreno ni a Hexagon.
+- No se genera ningún recurso de E001–E005 durante tests o CI. No se renderiza un episodio completo ni se publica nada.
+
+## Próxima etapa
+
+1. Validar la conexión API y una sola imagen de prueba en el Redmi, después de que el creador lo autorice.
+2. Ampliar el renderer 2D con jerarquías de huesos/pivotes, ciclos de movimiento y poses reutilizables, manteniendo FFmpeg/Pillow como renderizador offline.
+3. Añadir sincronización labial por visemas a partir del timing Qwen3 y variantes de boca aprobadas.
+4. Evaluar un proveedor de vídeo generativo opcional solo cuando existan datos reales de compatibilidad y coste. No descargar modelos grandes ni habilitar inferencia remota por defecto.
