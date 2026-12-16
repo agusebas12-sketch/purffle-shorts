@@ -46,7 +46,7 @@ def _author_performance(rig: dict) -> dict:
         {"at": 0.86, "x": 0.01, "y": 0.00, "rotation": 0},
         {"at": 1.00, "x": -0.03, "y": 0.00, "rotation": 0},
     ]
-    nodes["legs"]["actions"] = [
+    # A rig node uses either authored keyframes or composed actions, never both.\n    for node_id in ("legs", "left_upper_arm", "right_upper_arm", "left_forearm", "right_forearm", "head"):\n        nodes[node_id].pop("keyframes", None)\n\n    nodes["legs"]["actions"] = [
         _action("walk", 0.00, 0.42, cycles=2, amplitude=0.55),
         _action("turn", 0.48, 0.68, amplitude=0.35),
     ]
