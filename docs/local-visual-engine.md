@@ -280,3 +280,23 @@ La biblioteca determinista incluye ahora pistas reutilizables para beats de actu
 Cada acción genera keyframes normalizados con rotación y desplazamientos locales X/Y. Asigna cada pista a la parte adecuada del rig: por ejemplo, jump/land al torso o raíz, reach/point a un brazo, turn a cabeza o torso, y walk/run a las piernas con amplitudes opuestas. Los desplazamientos de una parte hija se expresan en píxeles locales; los de la raíz se convierten a fracciones del lienzo. amplitude negativo permite invertir una pista y cycles repetirla.
 
 Estas pistas son bloques de movimiento editables, no comprensión automática del guion, física simulada ni una coreografía completa. La actuación final requiere combinar acciones de varias partes, ajustar tiempos y revisar el resultado con arte real. Las acciones no están asociadas a ningún género: pueden servir para drama, comedia, aventura, fantasía o acción.
+
+
+## Composición de actuación por capas
+
+Una parte del rig puede combinar hasta ocho acciones reutilizables con la propiedad `actions`. Purffle alinea los instantes de todas las pistas e interpola cada una antes de sumar rotación y desplazamientos locales. Esto permite superponer respiración y balanceo, o combinar un gesto con un movimiento secundario, sin escribir manualmente todos los keyframes. La forma anterior `action` sigue siendo compatible; no se deben declarar ambas propiedades en la misma parte ni mezclarlas con `keyframes`.
+
+```json
+{
+  "id": "torso",
+  "parent": null,
+  "image": "torso.png",
+  "pivot": [120, 180],
+  "actions": [
+    {"name": "breathing", "cycles": 2, "amplitude": 0.7},
+    {"name": "idle_sway", "cycles": 1, "amplitude": 0.35}
+  ]
+}
+```
+
+Cada pista conserva su ciclo y amplitud; las traslaciones de partes raíz se normalizan al lienzo y las de partes hijas permanecen en píxeles locales. El límite es de ocho acciones y 512 instantes compuestos por parte para mantener acotado el coste. La composición es determinista y local: no añade llamadas de red, generación de recursos ni publicación.
