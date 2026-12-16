@@ -423,7 +423,6 @@ def cmd_series_visuals(args, settings: Settings) -> int:
     return 0
 
 
-
 def cmd_series_produce(args, settings: Settings) -> int:
     """Produce an episode, register it in the shared history and optionally publish it."""
     from . import ffmpeg
