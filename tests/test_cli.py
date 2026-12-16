@@ -87,3 +87,35 @@ def test_series_produce_season_requires_explicit_upload_opt_in():
         "--season", "1", "--upload",
     ])
     assert args.upload is True
+
+
+
+def test_series_visuals_defaults_to_offline_preflight(monkeypatch, capsys):
+    from purffle_shorts import cli
+
+    called = []
+    monkeypatch.setattr(
+        "purffle_shorts.visuals.preview_cloudflare_visual_assets",
+        lambda manifest: called.append(manifest) or [{
+            "kind": "scene_keyframe", "asset_id": "scene-1", "path": "assets/scene.png",
+        }],
+    )
+    args = build_parser().parse_args([
+        "series", "visuals", "--manifest", "asset-manifest.json",
+    ])
+
+    assert args.provider is None
+    assert cli.cmd_series_visuals(args, None) == 0
+    output = capsys.readouterr().out
+    assert called == ["asset-manifest.json"]
+    assert "Modo seguro: solo inspección" in output
+    assert "No se ha contactado con ningún proveedor" in output
+
+
+def test_series_visuals_provider_requires_explicit_selection():
+    args = build_parser().parse_args([
+        "series", "visuals", "--manifest", "asset-manifest.json",
+        "--provider", "comfyui", "--workflow", "workflow-api.json",
+    ])
+    assert args.provider == "comfyui"
+    assert args.workflow == "workflow-api.json"
