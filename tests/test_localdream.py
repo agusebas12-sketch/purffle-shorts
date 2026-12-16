@@ -124,6 +124,7 @@ def test_localdream_generation_decodes_sse_rgb_and_records_pending_approval(tmp_
     ]
     assert session.prompt_payloads[-1]["width"] == DEFAULT_WIDTH
     assert session.prompt_payloads[-1]["height"] == DEFAULT_HEIGHT
+    assert "image" not in session.prompt_payloads[-1]
 
 
 def test_localdream_rejects_overlong_prompt_before_generation(tmp_path: Path):
@@ -227,3 +228,61 @@ def test_localdream_sprite_prompt_keeps_character_identity_and_magenta_key():
     assert "ojos color ámbar" in compact
     assert "pure magenta background RGB 255 0 255" in compact
     assert len(compact.split()) < 65
+
+
+
+def test_localdream_character_sprite_uses_approved_model_sheet_as_img2img_reference(tmp_path: Path):
+    reference = tmp_path / "assets/characters/mara-reference.png"
+    reference.parent.mkdir(parents=True)
+    Image.new("RGB", (96, 128), "#d8c4ad").save(reference)
+    manifest = {
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "character-mara-sprite",
+            "kind": "transparent_character_sprite",
+            "prompt": "Mara, short black hair with one blue streak, amber eyes, dark blue work jacket, full-body standing pose.",
+            "suggested_path": "assets/characters/mara-sprite.png",
+            "reference_image": "assets/characters/mara-reference.png",
+            "denoise_strength": 0.58,
+        }],
+        "scenes": [],
+    }
+    manifest_path = tmp_path / "asset-manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    session = Session(rgb=(20, 40, 60))
+
+    # Use a non-sprite asset in this focused transport test so the fake RGB result
+    # does not need to emulate a magenta-keyed character silhouette.
+    manifest["characters"][0]["kind"] = "scene_keyframe"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    generate_localdream_visual_assets(manifest_path, session=session)
+
+    payload = session.prompt_payloads[-1]
+    decoded = base64.b64decode(payload["image"], validate=True)
+    assert decoded.startswith(b"\\x89PNG")
+    assert payload["denoise_strength"] == 0.58
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    generation = saved["characters"][0]["generation"]
+    assert generation["generation_mode"] == "img2img"
+    assert generation["reference_image"] == "assets/characters/mara-reference.png"
+    assert generation["denoise_strength"] == 0.58
+
+
+def test_localdream_reference_image_must_exist_inside_package_before_request(tmp_path: Path):
+    manifest_path = make_manifest(tmp_path)
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data["scenes"][0]["reference_image"] = "../outside.png"
+    manifest_path.write_text(json.dumps(data), encoding="utf-8")
+    session = Session()
+    with pytest.raises(LocalDreamError, match="no existe o sale del paquete"):
+        generate_localdream_visual_assets(manifest_path, session=session)
+    assert session.calls == []
+
+
+def test_localdream_reference_image_rejects_invalid_denoise_strength(tmp_path: Path):
+    reference = tmp_path / "reference.png"
+    Image.new("RGB", (8, 8), "white").save(reference)
+    from purffle_shorts.localdream import _validate_denoise_strength
+
+    with pytest.raises(LocalDreamError, match="entre 0.1 y 1.0"):
+        _validate_denoise_strength(1.2)
