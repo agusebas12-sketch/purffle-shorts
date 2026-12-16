@@ -40,6 +40,17 @@ def _rig(tmp_path: Path):
     }
 
 
+def test_rig_keyframes_support_linear_easing(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    data = {"schema_version": 1, "width": 200, "height": 240, "nodes": [{"id": "torso", "parent": None, "image": "torso.png", "pivot": [20, 40], "keyframes": [{"at": 0, "rotation": 0, "easing": "linear"}, {"at": 1, "rotation": 80}]}]}
+    rig = prepare_rig(data, tmp_path)
+    from purffle_shorts.rigging import _sample
+    assert _sample(rig["nodes"]["torso"]["keyframes"], 0.25)["rotation"] == pytest.approx(20)
+    data["nodes"][0]["keyframes"][0]["easing"] = "bounce"
+    with pytest.raises(RiggingError, match="easing"):
+        prepare_rig(data, tmp_path)
+
+
 def test_rig_composes_hierarchical_parts_on_transparent_canvas(tmp_path: Path):
     rig = prepare_rig(_rig(tmp_path), tmp_path)
     frame = render_rig_frame(rig, 0.5)

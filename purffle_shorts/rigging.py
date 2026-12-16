@@ -13,6 +13,7 @@ from typing import Any
 from PIL import Image
 
 from .animation_actions import build_action_keyframes
+from .motion_easing import ease_progress, validate_easing
 
 _MAX_TOTAL_RIG_PIXELS = 32 * 1024 * 1024
 _MAX_RIG_TRANSFORM_CACHE_BYTES = 64 * 1024 * 1024
@@ -40,6 +41,13 @@ def _point(value: Any, label: str, limit: float) -> tuple[float, float]:
     )
 
 
+def _rig_easing(value: Any, label: str) -> str:
+    try:
+        return validate_easing(value)
+    except ValueError as exc:
+        raise RiggingError(f"{label}.easing: {exc}") from exc
+
+
 def _keyframes(value: Any, label: str) -> list[dict[str, float]]:
     if not isinstance(value, list) or len(value) < 2:
         raise RiggingError(f"{label} necesita al menos dos keyframes.")
@@ -54,6 +62,7 @@ def _keyframes(value: Any, label: str) -> list[dict[str, float]]:
         previous = at
         frames.append({
             "at": at,
+            "easing": _rig_easing(frame.get("easing", "smooth"), label),
             "rotation": _finite(frame.get("rotation", 0), f"{label}.rotation", -180, 180),
             "x": _finite(frame.get("x", 0), f"{label}.x", -4096, 4096),
             "y": _finite(frame.get("y", 0), f"{label}.y", -4096, 4096),
@@ -67,8 +76,7 @@ def _sample(frames: list[dict[str, float]], progress: float) -> dict[str, float]
     for left, right in zip(frames, frames[1:]):
         if left["at"] <= progress <= right["at"]:
             t = (progress - left["at"]) / (right["at"] - left["at"])
-            # Smoothstep avoids abrupt starts/stops at authored poses.
-            t = t * t * (3 - 2 * t)
+            t = ease_progress(t, left.get("easing", "smooth"))
             return {
                 key: left[key] + (right[key] - left[key]) * t
                 for key in ("rotation", "x", "y")
