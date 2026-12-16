@@ -353,3 +353,95 @@ def test_qwen3_synthesis_uses_base_icl_without_design_instructions(tmp_path, mon
     assert "--instruct" not in qwen_command
     assert qwen_command[qwen_command.index("--seed") + 1] == "73"
     assert destination.read_bytes() == b"mock-mp3"
+
+
+def test_audio_manifest_validates_music_mix_controls(tmp_path):
+    music = tmp_path / "score.wav"
+    music.write_bytes(b"original-score")
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{"duration": 5, "dialogue": []}],
+        "music": "score.wav",
+        "music_volume": 0.12,
+        "music_ducking": True,
+    }
+    prepared = validate_audio_manifest(data, tmp_path)[0]
+    assert prepared["music"] == music
+    assert prepared["music_volume"] == pytest.approx(0.12)
+    assert prepared["music_ducking"] is True
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.01, True, "quiet"])
+def test_audio_manifest_rejects_invalid_music_volume(tmp_path, value):
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{"duration": 5, "dialogue": []}],
+        "music_volume": value,
+    }
+    with pytest.raises(AudioProductionError, match="music_volume"):
+        validate_audio_manifest(data, tmp_path)[0]
+
+
+def test_audio_manifest_rejects_non_boolean_music_ducking(tmp_path):
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{"duration": 5, "dialogue": []}],
+        "music_ducking": "yes",
+    }
+    with pytest.raises(AudioProductionError, match="music_ducking"):
+        validate_audio_manifest(data, tmp_path)[0]
+
+
+@needs_ffmpeg
+def test_dialogue_mixes_with_ducked_music_and_preserves_exact_duration(tmp_path):
+    from purffle_shorts.audio import render_dialogue_audio
+
+    voice = _tone(tmp_path / "voice-source.wav", 0.2, seconds=2.0)
+    music = tmp_path / "score.wav"
+    subprocess.run(
+        [ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i",
+         "sine=frequency=110:sample_rate=48000:duration=2", str(music)],
+        check=True,
+    )
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{"duration": 4, "dialogue": [{"character_id": "mara", "text": "No respondas."}]}],
+        "music": "score.wav",
+        "music_volume": 0.12,
+        "music_ducking": True,
+    }), encoding="utf-8")
+
+    async def fake_synthesize(text, voice_id, destination):
+        subprocess.run(
+            [ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-i", str(voice),
+             "-codec:a", "libmp3lame", str(destination)],
+            check=True,
+        )
+
+    output = render_dialogue_audio(
+        manifest, tmp_path / "mixed.mp3", synthesize=fake_synthesize,
+        timing_output=tmp_path / "timing.json",
+    )
+    assert output.is_file() and output.stat().st_size > 0
+    assert abs(ffmpeg.duration(output) - 4.0) < 0.03
+
+
+def test_renderer_refuses_to_overwrite_existing_outputs_or_workdir(tmp_path):
+    from purffle_shorts.audio import render_dialogue_audio
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{"duration": 5, "dialogue": []}],
+    }), encoding="utf-8")
+    output = tmp_path / "existing.mp3"
+    output.write_bytes(b"approved")
+    with pytest.raises(AudioProductionError, match="no se sobrescribirá"):
+        render_dialogue_audio(manifest, output)
+    assert output.read_bytes() == b"approved"

@@ -270,6 +270,13 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
             clean.append({"character_id": character_id, "text": text.strip()})
         prepared.append({"duration": float(duration), "dialogue": clean})
     music = _safe_asset(root, str(data.get("music", "")), "música", required=False)
+    music_volume = data.get("music_volume", 0.16)
+    if (isinstance(music_volume, bool) or not isinstance(music_volume, (int, float))
+            or not 0 <= music_volume <= 1):
+        raise AudioProductionError("music_volume debe ser un número entre 0 y 1.")
+    music_ducking = data.get("music_ducking", True)
+    if not isinstance(music_ducking, bool):
+        raise AudioProductionError("music_ducking debe ser true o false.")
     effects = []
     for effect in data.get("effects", []):
         if not isinstance(effect, dict):
@@ -282,7 +289,8 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
         if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0 <= volume <= 2:
             raise AudioProductionError("Volumen de efecto fuera de rango.")
         effects.append({"file": path, "at": float(at), "volume": float(volume)})
-    return [{"duration": total, "scenes": prepared, "music": music, "effects": effects,
+    return [{"duration": total, "scenes": prepared, "music": music, "music_volume": float(music_volume),
+              "music_ducking": music_ducking, "effects": effects,
               "voice_profiles": clean_profiles, "voice_configs": clean_configs}]
 
 
@@ -357,6 +365,13 @@ def render_dialogue_audio(
     """Synthesize each character line and mix a timed episode soundtrack to MP3."""
     manifest_path = Path(manifest_path).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
+    timing_path = Path(timing_output).expanduser().resolve() if timing_output is not None else None
+    work = output_path.parent / (output_path.stem + "-audio-work")
+    for candidate in (output_path, timing_path, work):
+        if candidate is not None and candidate.exists():
+            raise AudioProductionError(
+                f"Producción protegida: la ruta ya existe y no se sobrescribirá: {candidate}"
+            )
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -382,8 +397,7 @@ def render_dialogue_audio(
     probe_binary = ffprobe or shutil.which("ffprobe")
     if any(scene["dialogue"] for scene in prepared["scenes"]) and not probe_binary:
         raise AudioProductionError("FFprobe es necesario para medir la duración real de cada diálogo.")
-    work = output_path.parent / (output_path.stem + "-audio-work")
-    work.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=False)
     clips: list[tuple[Path, float]] = []
     scene_cursor = 0.0
     scene_timing: list[dict[str, float]] = []
@@ -470,8 +484,7 @@ def render_dialogue_audio(
             accumulated_extension += timing["duration"] - timing["original_duration"]
             original_cursor = original_end
         effect["at"] = original_at + accumulated_extension
-    if timing_output is not None:
-        timing_path = Path(timing_output).expanduser().resolve()
+    if timing_path is not None:
         timing_path.parent.mkdir(parents=True, exist_ok=True)
         timing_path.write_text(
             json.dumps({
@@ -494,22 +507,49 @@ def render_dialogue_audio(
     for effect in prepared["effects"]:
         effect_indices.append(len(clips) + (1 if music_index is not None else 0) + len(effect_indices))
         inputs += ["-i", str(effect["file"])]
+
     filters = []
-    labels = []
+    voice_labels = []
     for index, (_, start) in enumerate(clips):
         delay = round(start * 1000)
-        filters.append(f"[{index}:a]adelay={delay}|{delay},volume=1.0[a{index}]")
-        labels.append(f"[a{index}]")
+        filters.append(f"[{index}:a]adelay={delay}|{delay},volume=1.0[v{index}]")
+        voice_labels.append(f"[v{index}]")
+
+    final_labels = []
+    if voice_labels:
+        filters.append(
+            "".join(voice_labels)
+            + f"amix=inputs={len(voice_labels)}:duration=longest:dropout_transition=0[voicebus]"
+        )
+        final_labels.append("[voicebus]")
+
     if music_index is not None:
-        filters.append(f"[{music_index}:a]volume=0.16,atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[music]")
-        labels.append("[music]")
+        filters.append(
+            f"[{music_index}:a]volume={prepared['music_volume']},"
+            f"atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[music]"
+        )
+        if voice_labels and prepared["music_ducking"]:
+            filters.append(
+                "[music][voicebus]sidechaincompress=threshold=0.025:ratio=8:"
+                "attack=20:release=450:makeup=1[ducked]"
+            )
+            final_labels.append("[ducked]")
+        else:
+            final_labels.append("[music]")
+
     for index, effect in zip(effect_indices, prepared["effects"]):
         delay = round(effect["at"] * 1000)
         filters.append(f"[{index}:a]adelay={delay}|{delay},volume={effect['volume']}[fx{index}]")
-        labels.append(f"[fx{index}]")
-    if not labels:
+        final_labels.append(f"[fx{index}]")
+
+    if not final_labels:
         raise AudioProductionError("No hay pistas de audio utilizables.")
-    filters.append("".join(labels) + f"amix=inputs={len(labels)}:duration=longest:dropout_transition=2,apad,atrim=0:{prepared['duration']},loudnorm=I=-16:TP=-1.5:LRA=11[out]")
+    filters.append(
+        "".join(final_labels)
+        + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2,"
+          f"apad,atrim=0:{prepared['duration']},"
+          "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = [binary, "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
                "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
