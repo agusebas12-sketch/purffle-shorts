@@ -551,9 +551,24 @@ def render_dialogue_audio(
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    command = [binary, "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
-               "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    # Bound both the encoded duration and the process lifetime. In particular,
+    # looping music inputs must never keep an offline render alive indefinitely.
+    render_timeout = max(30.0, min(180.0, prepared["duration"] * 4 + 30))
+    command = [
+        binary, "-y", "-loglevel", "error", *inputs,
+        "-filter_complex", ";".join(filters),
+        "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k",
+        "-t", f"{prepared['duration']:.6f}", str(output_path),
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False,
+            timeout=render_timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AudioProductionError(
+            f"FFmpeg excedió el límite de {render_timeout:.0f} segundos al mezclar el audio."
+        ) from exc
     if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
         raise AudioProductionError("FFmpeg no pudo mezclar el audio: " + result.stderr[-1000:])
     return output_path
