@@ -26,8 +26,8 @@ purffle-shorts series visuals --manifest path/to/asset-manifest.json --dry-run
 ## Generación local explícita
 
 ```bash
-purffle-shorts series visuals \\
-  --manifest path/to/asset-manifest.json \\
+purffle-shorts series visuals \
+  --manifest path/to/asset-manifest.json \
   --provider localdream
 ```
 
