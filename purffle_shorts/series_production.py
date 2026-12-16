@@ -296,6 +296,17 @@ def produce_episode(
     if missing:
         raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
 
+    # E001 already has creator-approved V2 audio; never regenerate it with the new voice engine.
+    if root.parent.name.lower() in {"episode-001", "e001"}:
+        registry_path = find_voice_registry(required["audio"])
+        if registry_path is not None:
+            registry = load_voice_registry(registry_path)
+            if any(row.get("engine") == "qwen3_tts_cpp" for row in registry["characters"].values()):
+                raise SeriesProductionError(
+                    "E001 está protegido: conserva su audio V2 aprobado. Qwen3-TTS solo se habilita "
+                    "para episodios posteriores; no se ha iniciado ningún render."
+                )
+
     motion_data = _read_json(required["motion"], "motion-manifest.json")
     planned_scenes = motion_data.get("scenes")
     if not isinstance(planned_scenes, list) or not planned_scenes:
