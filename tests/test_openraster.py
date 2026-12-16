@@ -146,3 +146,30 @@ def test_import_inherits_hidden_group_visibility_and_group_opacity(tmp_path: Pat
     part = inventory["layers"][0]
     assert part["visible"] is False
     assert part["opacity"] == pytest.approx(0.2)
+
+
+
+def test_import_rejects_windows_style_archive_path(tmp_path: Path):
+    source = tmp_path / "windows-path.ora"
+    stack = (
+        '<image version="0.0.1" w="64" h="64"><stack>'
+        '<layer name="bad" src="data\\\\..\\\\outside.png"/>'
+        '</stack></image>'
+    )
+    make_ora(source, stack=stack, layers={"data\\..\\outside.png": Image.new("RGBA", (2, 2), "red")})
+
+    with pytest.raises(OpenRasterImportError, match="ruta interna no segura"):
+        import_openraster(source, tmp_path / "output")
+
+
+def test_import_rejects_oversized_layer_before_rgba_decode(tmp_path: Path):
+    source = tmp_path / "oversized-layer.ora"
+    stack = (
+        '<image version="0.0.1" w="64" h="64"><stack>'
+        '<layer name="huge" src="data/huge.png"/>'
+        '</stack></image>'
+    )
+    make_ora(source, stack=stack, layers={"data/huge.png": Image.new("RGBA", (4097, 1), "red")})
+
+    with pytest.raises(OpenRasterImportError, match="supera 16 megapíxeles"):
+        import_openraster(source, tmp_path / "output")
