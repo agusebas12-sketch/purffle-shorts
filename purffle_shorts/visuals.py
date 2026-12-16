@@ -185,7 +185,10 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
             # A path marked generated but missing on disk must not silently skip generation.
             missing_paths = []
             for relative in required_paths:
-                output = _safe_output(root, relative)
+                output = (
+                    _safe_reference(root, relative)
+                    if relative in reference_paths else _safe_output(root, relative)
+                )
                 if not output.is_file() and relative not in pending_paths:
                     missing_paths.append(relative)
             if missing_paths:
