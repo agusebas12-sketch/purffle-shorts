@@ -54,22 +54,22 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
     """Remove redundant production-pack boilerplate while retaining shot/character specifics."""
     value = prompt.strip()
     value = re.sub(
-        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\\s*",
+        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\s*",
         "",
         value,
         flags=re.IGNORECASE,
     )
     value = re.sub(
-        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\\.?",
+        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\.?",
         "",
         value,
         flags=re.IGNORECASE,
     )
-    value = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Maintain original character model consistency\\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Diseño anime original\\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+", " ", value).strip(" .")
+    value = re.sub(r"\s+Characters:\s*[^.]*?\s+Location:\s*", " Location: ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Maintain original character model consistency\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Diseño anime original\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+", " ", value).strip(" .")
     if kind == "transparent_character_sprite":
         value = value.replace("transparent background", "solid magenta background")
         suffix = (
