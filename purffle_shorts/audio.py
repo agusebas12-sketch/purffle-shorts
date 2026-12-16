@@ -569,7 +569,7 @@ def render_dialogue_audio(
     filters.append(
         "".join(final_labels)
         + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2,"
-          f"apad=pad_dur={prepared['duration']},atrim=0:{prepared['duration']},"
+          f"apad,atrim=0:{prepared['duration']},"
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
