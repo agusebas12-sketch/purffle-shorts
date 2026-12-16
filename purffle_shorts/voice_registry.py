@@ -73,9 +73,12 @@ def find_voice_registry(audio_plan_path: str | Path) -> Path | None:
     """Find the series registry above an episode's production directory."""
     current = Path(audio_plan_path).expanduser().resolve().parent
     for parent in (current, *current.parents):
-        candidate = parent / "voice-registry.json"
-        if candidate.is_file():
-            return candidate
+        # Prefer the Qwen3-specific registry so an older local voice-registry.json
+        # can remain untouched during migration and coexist as a legacy fallback.
+        for filename in ("qwen3-voice-registry.json", "voice-registry.json"):
+            candidate = parent / filename
+            if candidate.is_file():
+                return candidate
     return None
 
 
