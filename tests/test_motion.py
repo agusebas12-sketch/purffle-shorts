@@ -492,3 +492,57 @@ def test_lip_sync_requires_explicit_speaker_identity(tmp_path: Path):
     with pytest.raises(MotionRenderError, match="necesita lip_sync_speaker"):
         validate_manifest(manifest, tmp_path)
 
+
+
+def test_apply_audio_timing_maps_measured_dialogue_to_motion_scenes():
+    from purffle_shorts.motion import apply_audio_timing
+
+    manifest = {
+        "schema_version": 1,
+        "scenes": [
+            {"duration": 10, "layers": []},
+            {"duration": 10, "layers": []},
+        ],
+    }
+    timing = {
+        "duration": 5.5,
+        "scenes": [
+            {"scene_index": 0, "start": 0.0, "duration": 2.5},
+            {"scene_index": 1, "start": 2.5, "duration": 3.0},
+        ],
+        "dialogue": [
+            {"scene_index": 0, "character_id": "mara", "text": "¿Me oyes?",
+             "start": 0.3, "end": 1.1},
+            {"scene_index": 1, "character_id": "teo", "text": "Sí, perfectamente.",
+             "start": 2.8, "end": 4.2},
+        ],
+    }
+
+    aligned = apply_audio_timing(manifest, timing)
+
+    assert [scene["duration"] for scene in aligned["scenes"]] == [2.5, 3.0]
+    assert aligned["scenes"][0]["dialogue"] == [
+        {"speaker": "mara", "text": "¿Me oyes?", "start": 0.3, "end": 1.1}
+    ]
+    assert aligned["scenes"][1]["dialogue"][0]["speaker"] == "teo"
+    assert manifest["scenes"][0]["duration"] == 10  # input is not mutated
+
+
+@pytest.mark.parametrize("broken", [
+    {"duration": 2, "scenes": [{"scene_index": 0, "start": 0, "duration": 2}]},
+    {"duration": 2, "scenes": [{"scene_index": 1, "start": 0, "duration": 2}], "dialogue": []},
+    {"duration": 2, "scenes": [{"scene_index": 0, "start": 0, "duration": 2}],
+     "dialogue": [{"scene_index": 0, "character_id": "mara", "text": "hola",
+                   "start": 1.5, "end": 2.1}]},
+    {"duration": 2, "scenes": [{"scene_index": 0, "start": 0, "duration": 2}],
+     "dialogue": [
+         {"scene_index": 0, "character_id": "mara", "text": "hola", "start": 0.2, "end": 1.2},
+         {"scene_index": 0, "character_id": "mara", "text": "adiós", "start": 1.0, "end": 1.5},
+     ]},
+])
+def test_apply_audio_timing_rejects_stale_or_invalid_timing(broken):
+    from purffle_shorts.motion import apply_audio_timing
+
+    manifest = {"schema_version": 1, "scenes": [{"duration": 2, "layers": []}]}
+    with pytest.raises(MotionRenderError):
+        apply_audio_timing(manifest, broken)
