@@ -434,3 +434,26 @@ def test_lip_sync_rejects_malformed_dialogue_and_same_speaker_overlap(tmp_path: 
     }
     with pytest.raises(MotionRenderError, match="se solapan"):
         validate_manifest(overlap, tmp_path)
+
+@pytest.mark.parametrize("use_symlink", [False, True])
+def test_motion_renderer_refuses_to_overwrite_existing_output(
+    tmp_path: Path, monkeypatch, use_symlink: bool,
+):
+    from purffle_shorts.motion import render_motion_manifest
+
+    protected = tmp_path / "approved-video.mp4"
+    protected.write_bytes(b"previously approved video")
+    output = protected
+    if use_symlink:
+        output = tmp_path / "video-alias.mp4"
+        output.symlink_to(protected)
+
+    def unexpected_ffmpeg_lookup(_):
+        pytest.fail("No debe iniciarse FFmpeg si el destino ya existe.")
+
+    monkeypatch.setattr("purffle_shorts.motion.shutil.which", unexpected_ffmpeg_lookup)
+    with pytest.raises(MotionRenderError, match="ya existe; no se sobrescribirá"):
+        render_motion_manifest(tmp_path / "missing-manifest.json", output)
+
+    assert protected.read_bytes() == b"previously approved video"
+
