@@ -120,6 +120,17 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                         _number(line.get("end"), f"dialogue[{line_index}].end", 0, 86400)
                         if line["end"] <= line["start"]:
                             raise MotionRenderError(f"dialogue[{line_index}].end debe ser posterior a start.")
+                    intervals_by_speaker: dict[str, list[tuple[float, float]]] = {}
+                    for line in dialogue:
+                        intervals_by_speaker.setdefault(line["speaker"], []).append(
+                            (float(line["start"]), float(line["end"]))
+                        )
+                    for speaker_id, intervals in intervals_by_speaker.items():
+                        intervals.sort()
+                        if any(current[0] < previous[1] for previous, current in zip(intervals, intervals[1:])):
+                            raise MotionRenderError(
+                                f"Las intervenciones de {speaker_id} se solapan; no se puede sincronizar una sola boca."
+                            )
                     speaker = layer.get("lip_sync_speaker")
                     if speaker is not None:
                         if not isinstance(speaker, str) or not speaker.strip():
