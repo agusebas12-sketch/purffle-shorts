@@ -602,7 +602,9 @@ def cmd_series_animate(args, settings: Settings) -> int:
     from .motion import render_motion_manifest
 
     output = Path(args.output) if args.output else Path(args.manifest).with_suffix(".mp4")
-    result = render_motion_manifest(args.manifest, output)
+    result = render_motion_manifest(
+        args.manifest, output, audio_timing_path=getattr(args, "audio_timing", None)
+    )
     print(f"✔ Animación 2D renderizada: {result}")
     print("Movimiento por fotogramas de capas PNG. Sin IA externa, sin publicación y sin subida.")
     return 0
@@ -1285,6 +1287,7 @@ def build_parser() -> argparse.ArgumentParser:
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
     sa.add_argument("--output", help="output MP4 path (default: manifest path with .mp4)")
+    sa.add_argument("--audio-timing", help="Qwen3 audio timing JSON; aligns scene durations and dialogue automatically")
     sa.add_argument("--env-file")
     sa.set_defaults(func=cmd_series_animate)
 
