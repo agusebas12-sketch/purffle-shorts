@@ -13,7 +13,7 @@ from purffle_shorts.rigging import RiggingError, prepare_rig, render_rig_frame
 
 
 def test_reusable_actions_produce_normalized_keyframes():
-    for name in ("breathing", "head_nod", "look_left", "look_right", "wave", "idle_sway"):
+    for name in ("breathing", "head_nod", "look_left", "look_right", "wave", "idle_sway", "walk", "run", "gesture"):
         frames = build_action_keyframes(name, cycles=2, amplitude=0.8)
         assert frames[0]["at"] == 0
         assert frames[-1]["at"] == 1
@@ -101,3 +101,28 @@ def test_rig_rejects_variant_with_mismatched_dimensions(tmp_path: Path):
     }
     with pytest.raises(RiggingError, match="mismo tamaño"):
         prepare_rig(data, tmp_path)
+
+
+
+def test_breathing_and_locomotion_actions_have_expected_motion():
+    breathing = build_action_keyframes("breathing")
+    assert all(frame["rotation"] == 0 for frame in breathing)
+    assert min(frame["y"] for frame in breathing) < 0
+    walk = build_action_keyframes("walk")
+    run = build_action_keyframes("run")
+    assert max(abs(frame["rotation"]) for frame in run) > max(
+        abs(frame["rotation"]) for frame in walk
+    )
+
+
+def test_viseme_builder_rejects_excessive_dialogue_payloads():
+    with pytest.raises(AnimationActionError, match="500 intervenciones"):
+        build_spanish_viseme_keyframes(
+            [{"text": "hola", "start": 0, "end": 0.1}] * 501,
+            scene_start=0, scene_duration=1,
+        )
+    with pytest.raises(AnimationActionError, match="2000 caracteres"):
+        build_spanish_viseme_keyframes(
+            [{"text": "a" * 2001, "start": 0, "end": 0.1}],
+            scene_start=0, scene_duration=1,
+        )
