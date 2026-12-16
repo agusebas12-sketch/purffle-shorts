@@ -6,6 +6,7 @@ generative AI animation. All assets are user-supplied; no network, API, or publi
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import shutil
@@ -15,6 +16,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from .animation_actions import build_spanish_viseme_keyframes
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 
 
@@ -83,6 +85,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         if not isinstance(scene, dict):
             raise MotionRenderError(f"Escena {index} no válida.")
         duration = _number(scene.get("duration"), f"scene[{index}].duration", 0.5, 900)
+        scene_start = total
         total += duration
         if total > 900:
             raise MotionRenderError("La duración total supera 15 minutos.")
@@ -100,6 +103,28 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             if rig_data is not None:
                 if "sprite" in layer or layer.get("variants") or layer.get("state_keyframes"):
                     raise MotionRenderError("Una capa rig no puede combinarse con sprite ni variantes clásicas.")
+                rig_data = copy.deepcopy(rig_data)
+                lip_sync_node = layer.get("lip_sync_node")
+                if lip_sync_node is not None:
+                    if not isinstance(lip_sync_node, str) or not lip_sync_node.strip():
+                        raise MotionRenderError("lip_sync_node debe ser el id de una parte de la boca.")
+                    dialogue = scene.get("dialogue", [])
+                    if not isinstance(dialogue, list):
+                        raise MotionRenderError("dialogue debe ser una lista de intervenciones temporizadas.")
+                    speaker = layer.get("lip_sync_speaker")
+                    if speaker is not None:
+                        if not isinstance(speaker, str) or not speaker.strip():
+                            raise MotionRenderError("lip_sync_speaker debe ser un identificador de personaje.")
+                        dialogue = [line for line in dialogue if isinstance(line, dict) and line.get("speaker") == speaker]
+                    mouth_nodes = [node for node in rig_data.get("nodes", []) if isinstance(node, dict) and node.get("id") == lip_sync_node]
+                    if len(mouth_nodes) != 1:
+                        raise MotionRenderError(f"lip_sync_node inexistente o ambiguo: {lip_sync_node}")
+                    try:
+                        mouth_nodes[0]["state_keyframes"] = build_spanish_viseme_keyframes(
+                            dialogue, scene_start=scene_start, scene_duration=duration
+                        )
+                    except ValueError as exc:
+                        raise MotionRenderError(f"No se pudo preparar el lip-sync aproximado: {exc}") from exc
                 try:
                     rig = prepare_rig(rig_data, base)
                 except RiggingError as exc:
