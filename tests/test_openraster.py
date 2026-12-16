@@ -54,6 +54,7 @@ def test_import_preserves_layer_positions_visibility_and_groups(tmp_path: Path):
     assert eyes["group_path"] == ["face"]
     assert eyes["visible"] is False
     assert eyes["opacity"] == pytest.approx(0.8)
+    assert eyes["stack_order"] == 1
     with Image.open(result / torso["image"]) as image:
         assert image.mode == "RGBA"
         assert image.size == (20, 28)
@@ -127,3 +128,21 @@ def test_import_rejects_duplicate_layer_names_without_colliding_files(tmp_path: 
     assert inventory["layers"][1]["id"] == "same-2"
     assert (result / inventory["layers"][0]["image"]).is_file()
     assert (result / inventory["layers"][1]["image"]).is_file()
+
+
+
+def test_import_inherits_hidden_group_visibility_and_group_opacity(tmp_path: Path):
+    source = tmp_path / "hidden-group.ora"
+    stack = (
+        '<image version="0.0.1" w="64" h="64"><stack>'
+        '<stack name="hidden" visibility="hidden" opacity="0.5">'
+        '<layer name="part" src="data/part.png" opacity="0.4"/>'
+        '</stack></stack></image>'
+    )
+    make_ora(source, stack=stack, layers={"data/part.png": Image.new("RGBA", (8, 8), "red")})
+
+    result = import_openraster(source, tmp_path / "output")
+    inventory = json.loads((result / "artwork-inventory.json").read_text(encoding="utf-8"))
+    part = inventory["layers"][0]
+    assert part["visible"] is False
+    assert part["opacity"] == pytest.approx(0.2)
