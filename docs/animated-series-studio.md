@@ -120,7 +120,8 @@ Example `motion.json` (paths are relative to the manifest file):
         {
           "sprite": "characters/lira.png",
           "keyframes": [
-            {"at": 0, "x": 0.2, "y": 0.72, "scale": 1},
+            {"at": 0, "x": 0.2, "y": 0.72, "scale": 1,
+             "path": {"type": "quadratic", "control": [0.48, 0.28]}},
             {"at": 1, "x": 0.72, "y": 0.72, "scale": 1.08, "rotation": 3}
           ]
         }
@@ -136,7 +137,7 @@ Run:
 purffle-shorts series animate --manifest path/to/motion.json --output renders/scene-motion.mp4
 ```
 
-The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. Every body-part, character-layer and camera keyframe can optionally set an `easing` value that controls the segment leading to the next pose: `smooth` (default, backward compatible), `linear`, `ease_in`, `ease_out`, `ease_in_out` or `hold`. `hold` keeps the current pose until the next keyframe; `ease_in` accelerates, `ease_out` decelerates, and `ease_in_out` eases both ends. The setting is shared by flat sprites, hierarchical rigs and camera tracks so character and camera timing can be authored consistently. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
+A starting keyframe may optionally define `path: {"type": "quadratic", "control": [x, y]}`. The control point uses normalized canvas coordinates and bends only that segment's position along a quadratic Bézier arc; scale and rotation keep their normal eased interpolation. The last keyframe cannot define a path because it has no following segment. Omit `path` for the original straight-line movement. This is useful for jumps, leaps, dodges, falls, entrances and camera-like character blocking without adding genre-specific logic.\n\nThe renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. Every body-part, character-layer and camera keyframe can optionally set an `easing` value that controls the segment leading to the next pose: `smooth` (default, backward compatible), `linear`, `ease_in`, `ease_out`, `ease_in_out` or `hold`. `hold` keeps the current pose until the next keyframe; `ease_in` accelerates, `ease_out` decelerates, and `ease_in_out` eases both ends. The setting is shared by flat sprites, hierarchical rigs and camera tracks so character and camera timing can be authored consistently. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
 
 
 ### Integrated production handoff
