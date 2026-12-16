@@ -18,8 +18,10 @@ from typing import Any
 import requests
 from PIL import Image, ImageOps
 
+
 class LocalDreamError(ValueError):
     """Raised when the on-device Local Dream provider cannot complete safely."""
+
 
 
 DEFAULT_SERVER = "http://127.0.0.1:8081"
