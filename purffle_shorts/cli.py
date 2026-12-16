@@ -460,7 +460,7 @@ def cmd_series_produce(args, settings: Settings) -> int:
         localdream_scheduler=getattr(args, "scheduler", "dpm_karras"),
         localdream_opencl=getattr(args, "use_opencl", False), server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
-        allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
+        allow_remote=args.allow_remote,
     )
 
     screenplay_path = production_dir / "screenplay.json"
