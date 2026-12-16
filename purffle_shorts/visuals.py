@@ -201,8 +201,11 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
         except (OSError, json.JSONDecodeError, AttributeError) as exc:
             raise VisualGenerationError(f"No se pudo leer motion-manifest.json: {exc}") from exc
     else:
-        assets = [asset for asset in assets if asset["kind"] != "character_reference"]
-        required_paths = {asset["path"] for asset in assets}
+        # Select every non-reference asset, then add only the reference images
+        # those selected assets actually depend on.
+        required_paths = {
+            asset["path"] for asset in assets if asset["kind"] != "character_reference"
+        }
         entries_by_path = {
             entry.get("suggested_path"): entry
             for group in ("characters", "scenes")
