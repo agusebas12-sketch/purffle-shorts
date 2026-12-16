@@ -119,3 +119,42 @@ Ejemplo esquemático de una capa:
 Los valores de pivote y attach se expresan en píxeles de los PNG de cada parte. La posición raíz y sus desplazamientos de keyframes se expresan como fracciones del lienzo; los desplazamientos de las partes hijas se expresan en píxeles del sistema local del padre. Las rotaciones se expresan en grados. El orden de composición usa `z`. El rig se renderiza como una capa RGBA y el renderer de escenas aplica después posición, escala y rotación globales.
 
 Esta primera versión proporciona jerarquía y movimiento articulado básico; no genera automáticamente recortes corporales ni crea actuaciones complejas. Los PNG por partes, pivotes, puntos de unión y curvas de movimiento deben estar preparados en el paquete. El siguiente paso es añadir plantillas de acciones reutilizables (respirar, parpadear, hablar, girar cabeza y gesticular), sincronización de boca con los tiempos Qwen3 y pruebas visuales con personajes reales. No se han creado ni aprobado sprites de Mara ni de ningún otro personaje.
+
+
+## Acciones reutilizables y sincronización labial aproximada
+
+Los nodos de un rig pueden usar una acción predefinida en lugar de keyframes escritos a mano:
+
+```json
+{
+  "id": "head",
+  "parent": "torso",
+  "image": "assets/characters/mara/head.png",
+  "pivot": [180, 210],
+  "attach": [180, 90],
+  "action": {"name": "head_nod", "cycles": 1, "amplitude": 0.8}
+}
+```
+
+Acciones disponibles: `breathing`, `head_nod`, `look_left`, `look_right`, `wave` e `idle_sway`. Se pueden repetir entre 1 y 20 ciclos. Son pistas deterministas de movimiento, no una interpretación automática de la escena. La acción se asigna a la parte adecuada (por ejemplo, `wave` a un brazo y `head_nod` a la cabeza).
+
+Los nodos faciales pueden declarar PNG alternativos con el mismo tamaño y estados temporizados. Para una boca, los estados sugeridos son `closed`, `open`, `wide`, `round` y `teeth`; para los ojos, `open` y `closed`. El helper `build_blink_keyframes` crea parpadeos y `build_spanish_viseme_keyframes` transforma intervenciones con `text`, `start` y `end` (segundos absolutos) en cambios de visema relativos a una escena.
+
+Ejemplo de uso en Python, sin red ni servicios externos:
+
+```python
+from purffle_shorts.animation_actions import (
+    build_blink_keyframes,
+    build_spanish_viseme_keyframes,
+)
+
+mouth_states = build_spanish_viseme_keyframes(
+    [{"text": "Esa frecuencia llevaba diez años muerta.",
+      "start": 0.311, "end": 3.815}],
+    scene_start=0.0,
+    scene_duration=15.0,
+)
+eye_states = build_blink_keyframes([0.22, 0.64])
+```
+
+**Límite de precisión:** el generador de visemas actual estima la duración de sonidos a partir de la ortografía española y de los límites temporales de cada frase. No conoce el instante real de cada fonema, por lo que la boca se mueve de forma aproximada y no debe anunciarse como lip-sync fonético exacto. Para sincronización precisa se necesita un alineador fonético/forzado que produzca timestamps por fonema; ese componente aún no está integrado ni se ha descargado ningún modelo para ello.
