@@ -324,7 +324,7 @@ El exportador de paquetes ahora enlaza cada sprite al model sheet del mismo pers
 
 ## Secuencias de actuación mediante poses dibujadas
 
-Los paquetes de episodios generan ahora, para cada personaje presente en cada escena, dos recursos opcionales de actuación: una pose de anticipación y una pose de acción. Local Dream genera ambos mediante img2img usando como referencia el sprite neutral del mismo personaje, no una descripción de texto aislada. El posado conserva el lienzo y el tamaño del sprite base, aplica transparencia por chroma key y registra el hash y la aprobación pendiente igual que los demás recursos.
+Los paquetes de episodios generan ahora, para cada personaje presente en cada escena, dos recursos de actuación: una pose de anticipación y una pose de acción. Local Dream genera ambos mediante img2img usando como referencia el sprite neutral del mismo personaje, no una descripción de texto aislada. El posado conserva el lienzo y el tamaño del sprite base, aplica transparencia por chroma key y registra el hash y la aprobación pendiente igual que los demás recursos.
 
 El manifiesto de movimiento declara las variantes `base`, `anticipation` y `action` y las cambia como cortes temporizados durante la escena. Esto permite pasar de una pose neutral a anticipación y acción sin desplazar un muñeco rígido por el fondo. Son dibujos completos independientes: **no** son interpolación de anatomía, animación generativa continua ni garantía de actuación de calidad televisiva. Las imágenes generadas siguen requiriendo revisión y aprobación humana. Si el modelo no conserva la identidad o la anatomía, no se debe aprobar la pose; se puede corregir manualmente o regenerar con una referencia adecuada.
 
