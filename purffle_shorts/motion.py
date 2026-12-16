@@ -314,7 +314,12 @@ def compose_frame(
 def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -> Path:
     """Render a motion manifest to MP4 with the local FFmpeg binary."""
     manifest_path = Path(manifest_path).expanduser().resolve()
-    output_path = Path(output_path).expanduser().resolve()
+    requested_output = Path(output_path).expanduser()
+    if requested_output.exists() or requested_output.is_symlink():
+        raise MotionRenderError(
+            f"El vídeo de salida ya existe; no se sobrescribirá: {requested_output}"
+        )
+    output_path = requested_output.resolve()
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -325,7 +330,7 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
         raise MotionRenderError("FFmpeg no está instalado. Instálalo localmente para renderizar.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
-        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        ffmpeg, "-n", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
         "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
         "-crf", "20", "-pix_fmt", "yuv420p", str(output_path),
     ]
