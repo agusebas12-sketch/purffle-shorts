@@ -391,23 +391,25 @@ def cmd_series_audio(args, settings: Settings) -> int:
     return 0
 
 def cmd_series_visuals(args, settings: Settings) -> int:
-    """Generate pending production artwork without publishing."""
-    if args.dry_run:
+    """Preview by default; generation requires an explicit provider selection."""
+    if args.dry_run or args.provider is None:
         from .visuals import preview_cloudflare_visual_assets
         assets = preview_cloudflare_visual_assets(args.manifest)
         print(f"Preflight sin coste: {len(assets)} recursos visuales pendientes.")
         for asset in assets:
             print(f"  [{asset['kind']}] {asset['asset_id']}: {asset['path']}")
-        print("No se ha contactado con Cloudflare/ComfyUI ni se ha consumido cuota.")
+        print("No se ha contactado con ningún proveedor ni se ha consumido cuota.")
+        if args.provider is None and not args.dry_run:
+            print("Modo seguro: solo inspección. Para generar, elige explícitamente --provider comfyui o --provider cloudflare.")
         return 0
-    if args.provider == "cloudflare" or (args.provider is None and not args.workflow):
+    if args.provider == "cloudflare":
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(args.manifest)
         provider_name = "Cloudflare Workers AI (FLUX.1 Schnell)"
     else:
         from .visuals import generate_visual_assets
         if not args.workflow:
-            raise ValueError("ComfyUI necesita --workflow; usa --provider cloudflare para generación remota.")
+            raise ValueError("ComfyUI necesita --workflow con un workflow API local.")
         generated = generate_visual_assets(
             args.manifest, args.workflow, server=args.server, positive_node=args.positive_node,
             negative_node=args.negative_node, negative_prompt=args.negative_prompt,
@@ -419,7 +421,6 @@ def cmd_series_visuals(args, settings: Settings) -> int:
         print(f"  {path}")
     print(f"Proveedor: {provider_name}. No se ha publicado ni subido ningún contenido.")
     return 0
-
 
 def cmd_series_produce(args, settings: Settings) -> int:
     """Produce an episode, register it in the shared history and optionally publish it."""
@@ -1173,9 +1174,9 @@ def build_parser() -> argparse.ArgumentParser:
     aud.add_argument("--env-file")
     aud.set_defaults(func=cmd_series_audio)
 
-    vis = series_sub.add_parser("visuals", help="generate pending artwork with Cloudflare free tier or local ComfyUI")
+    vis = series_sub.add_parser("visuals", help="preview pending artwork; generation requires an explicit provider")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
-    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="default: cloudflare without --workflow, otherwise comfyui")
+    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="explicit provider; omitted means offline preflight only")
     vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
     vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
