@@ -10,6 +10,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,6 @@ from PIL import Image, ImageOps
 
 from .visuals import (
     VisualGenerationError,
-    _cloudflare_sprite_prompt,
     _new_output,
     preview_cloudflare_visual_assets,
 )
@@ -47,6 +47,46 @@ def _localdream_server(server: str) -> str:
     if parsed.port not in {None, 8081}:
         raise VisualGenerationError("La API local de Local Dream usa el puerto 8081.")
     return "http://127.0.0.1:8081"
+
+
+
+def _compact_localdream_prompt(prompt: str, kind: str) -> str:
+    """Remove redundant production-pack boilerplate while retaining shot/character specifics."""
+    value = prompt.strip()
+    value = re.sub(
+        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\\s*",
+        "",
+        value,
+        flags=re.IGNORECASE,
+    )
+    value = re.sub(
+        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\\.?",
+        "",
+        value,
+        flags=re.IGNORECASE,
+    )
+    value = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Maintain original character model consistency\\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Diseño anime original\\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+", " ", value).strip(" .")
+    if kind == "transparent_character_sprite":
+        value = value.replace("transparent background", "solid magenta background")
+        suffix = (
+            "Full-body anime character, centered neutral standing pose, complete silhouette, "
+            "flat pure magenta background RGB 255 0 255, no shadows, no scenery, no text."
+        )
+    elif kind == "scene_keyframe":
+        suffix = (
+            "Original 2D anime background, cinematic cel shading, empty environment only, "
+            "no people, no characters, no text, vertical 9:16."
+        )
+    elif kind == "character_reference":
+        suffix = "Single anime character portrait, preserve outfit and proportions, plain background, no text."
+    else:
+        suffix = "Original 2D anime illustration, vertical 9:16, no text."
+    return (value + ". " + suffix).strip()
+
 
 
 def _validate_settings(width: int, height: int, steps: int, cfg: float, scheduler: str) -> None:
@@ -267,7 +307,7 @@ def generate_localdream_visual_assets(
     outputs = {asset["path"]: _new_output(manifest_file.parent, asset["path"]) for asset in assets}
     generated: list[Path] = []
     for asset in assets:
-        prompt = _cloudflare_sprite_prompt(asset["prompt"], asset["kind"])[:4096]
+        prompt = _compact_localdream_prompt(asset["prompt"], asset["kind"])[:4096]
         seed = int.from_bytes(hashlib.sha256(asset["asset_id"].encode("utf-8")).digest()[:4], "big")
         try:
             image, result = _request_image(
