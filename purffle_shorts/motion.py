@@ -18,9 +18,9 @@ from PIL import Image, ImageOps
 
 from .animation_actions import build_spanish_viseme_keyframes
 from .camera_motion import CameraMotionError, apply_camera, prepare_camera
+from .motion_easing import ease_progress, validate_easing
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 from .visual_effects import VisualEffectsError, prepare_effects, render_effects
-from .motion_easing import ease_progress, validate_easing
 
 _MAX_TOTAL_MANIFEST_RIG_PIXELS = 64 * 1024 * 1024
 
