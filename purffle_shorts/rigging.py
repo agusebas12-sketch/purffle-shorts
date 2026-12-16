@@ -110,7 +110,7 @@ def prepare_rig(
         raise RiggingError("El lienzo del rig debe medir entre 64 y 2048 px por lado.")
     if (
         isinstance(max_total_pixels, bool) or not isinstance(max_total_pixels, int)
-        or max_total_pixels < 1
+        or max_total_pixels < 0
     ):
         raise RiggingError("El presupuesto de píxeles del render debe ser un entero positivo.")
     image_cache = image_cache if image_cache is not None else {}
