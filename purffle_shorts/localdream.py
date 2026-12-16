@@ -213,7 +213,7 @@ def approve_localdream_assets(manifest_path: str | Path, asset_ids: list[str]) -
         entry["approval_status"] = "approved"
         entry["approved_at"] = datetime.now(timezone.utc).isoformat()
     temporary = manifest_file.with_name(manifest_file.name + ".tmp")
-    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(manifest_file)
     return sorted(requested)
 
@@ -333,7 +333,7 @@ def generate_localdream_visual_assets(
         })
         temporary = manifest_file.with_name(manifest_file.name + ".tmp")
         try:
-            temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             temporary.replace(manifest_file)
         except OSError:
             temporary.unlink(missing_ok=True)
