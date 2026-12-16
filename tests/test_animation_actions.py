@@ -126,3 +126,14 @@ def test_viseme_builder_rejects_excessive_dialogue_payloads():
             [{"text": "a" * 2001, "start": 0, "end": 0.1}],
             scene_start=0, scene_duration=1,
         )
+
+
+
+def test_negative_action_amplitude_mirrors_opposite_limb_motion():
+    left = build_action_keyframes("walk", amplitude=1.0)
+    right = build_action_keyframes("walk", amplitude=-1.0)
+    assert [frame["rotation"] for frame in right] == [
+        -frame["rotation"] for frame in left
+    ]
+    with pytest.raises(AnimationActionError, match="al menos 0.05"):
+        build_action_keyframes("walk", amplitude=0)
