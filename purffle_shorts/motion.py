@@ -6,6 +6,7 @@ generative AI animation. All assets are user-supplied; no network, API, or publi
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import shutil
@@ -14,6 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageOps
+
+from .animation_actions import build_spanish_viseme_keyframes
+from .rigging import RiggingError, prepare_rig, render_rig_frame
+
+_MAX_TOTAL_MANIFEST_RIG_PIXELS = 64 * 1024 * 1024
 
 
 class MotionRenderError(ValueError):
@@ -77,10 +83,13 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         raise MotionRenderError("El manifiesto necesita al menos una escena.")
     total = 0.0
     prepared = []
+    rig_image_cache: dict[Path, Image.Image] = {}
+    total_rig_image_pixels = 0
     for index, scene in enumerate(scenes, 1):
         if not isinstance(scene, dict):
             raise MotionRenderError(f"Escena {index} no válida.")
         duration = _number(scene.get("duration"), f"scene[{index}].duration", 0.5, 900)
+        scene_start = total
         total += duration
         if total > 900:
             raise MotionRenderError("La duración total supera 15 minutos.")
@@ -94,6 +103,71 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         for layer in layers:
             if not isinstance(layer, dict):
                 raise MotionRenderError("Capa de personaje no válida.")
+            rig_data = layer.get("rig")
+            if rig_data is not None:
+                if "sprite" in layer or layer.get("variants") or layer.get("state_keyframes"):
+                    raise MotionRenderError("Una capa rig no puede combinarse con sprite ni variantes clásicas.")
+                if not isinstance(rig_data, dict):
+                    raise MotionRenderError("rig debe ser un objeto JSON.")
+                rig_data = copy.deepcopy(rig_data)
+                lip_sync_node = layer.get("lip_sync_node")
+                if lip_sync_node is not None:
+                    if not isinstance(lip_sync_node, str) or not lip_sync_node.strip():
+                        raise MotionRenderError("lip_sync_node debe ser el id de una parte de la boca.")
+                    dialogue = scene.get("dialogue", [])
+                    if not isinstance(dialogue, list):
+                        raise MotionRenderError("dialogue debe ser una lista de intervenciones temporizadas.")
+                    for line_index, line in enumerate(dialogue):
+                        if not isinstance(line, dict) or not isinstance(line.get("speaker"), str) or not line["speaker"].strip() or not isinstance(line.get("text"), str):
+                            raise MotionRenderError(f"dialogue[{line_index}] necesita speaker y text válidos.")
+                        _number(line.get("start"), f"dialogue[{line_index}].start", 0, 86400)
+                        _number(line.get("end"), f"dialogue[{line_index}].end", 0, 86400)
+                        if line["end"] <= line["start"]:
+                            raise MotionRenderError(f"dialogue[{line_index}].end debe ser posterior a start.")
+                    intervals_by_speaker: dict[str, list[tuple[float, float]]] = {}
+                    for line in dialogue:
+                        intervals_by_speaker.setdefault(line["speaker"], []).append(
+                            (float(line["start"]), float(line["end"]))
+                        )
+                    for speaker_id, intervals in intervals_by_speaker.items():
+                        intervals.sort()
+                        if any(current[0] < previous[1] for previous, current in zip(intervals, intervals[1:])):
+                            raise MotionRenderError(
+                                f"Las intervenciones de {speaker_id} se solapan; no se puede sincronizar una sola boca."
+                            )
+                    speaker = layer.get("lip_sync_speaker")
+                    if not isinstance(speaker, str) or not speaker.strip():
+                        raise MotionRenderError(
+                            "Una boca con lip_sync_node necesita lip_sync_speaker para no mezclar personajes."
+                        )
+                    dialogue = [
+                        line for line in dialogue
+                        if isinstance(line, dict) and line.get("speaker") == speaker
+                    ]
+                    mouth_nodes = [node for node in rig_data.get("nodes", []) if isinstance(node, dict) and node.get("id") == lip_sync_node]
+                    if len(mouth_nodes) != 1:
+                        raise MotionRenderError(f"lip_sync_node inexistente o ambiguo: {lip_sync_node}")
+                    try:
+                        mouth_nodes[0]["state_keyframes"] = build_spanish_viseme_keyframes(
+                            dialogue, scene_start=scene_start, scene_duration=duration
+                        )
+                    except ValueError as exc:
+                        raise MotionRenderError(f"No se pudo preparar el lip-sync aproximado: {exc}") from exc
+                try:
+                    rig = prepare_rig(
+                        rig_data, base, image_cache=rig_image_cache,
+                        max_total_pixels=(
+                            _MAX_TOTAL_MANIFEST_RIG_PIXELS - total_rig_image_pixels
+                        ),
+                    )
+                    total_rig_image_pixels += rig["image_pixels"]
+                except RiggingError as exc:
+                    raise MotionRenderError(f"Rig 2D no válido: {exc}") from exc
+                clean_layers.append({
+                    "sprite": None, "rig": rig, "keyframes": _keyframes(layer),
+                    "variants": {}, "state_keyframes": [],
+                })
+                continue
             sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
             if not sprite.is_file() or sprite.suffix.lower() != ".png":
                 raise MotionRenderError(f"Sprite PNG inexistente: {sprite}")
@@ -124,7 +198,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
                 raise MotionRenderError("Los estados faciales deben cubrir la escena: at=0 y at=1.")
             clean_layers.append({
-                "sprite": sprite, "keyframes": _keyframes(layer),
+                "sprite": sprite, "rig": None, "keyframes": _keyframes(layer),
                 "variants": variants, "state_keyframes": clean_states,
             })
         animation_duration = _number(
@@ -189,44 +263,61 @@ def compose_frame(
     canvas = cache[background_key].copy()
 
     for layer in layers:
-        sprite_path = layer["sprite"]
-        if layer.get("state_keyframes"):
-            active_state = layer["state_keyframes"][0]["state"]
-            for state_frame in layer["state_keyframes"]:
-                if state_frame["at"] > progress:
-                    break
-                active_state = state_frame["state"]
-            sprite_path = layer["variants"][active_state]
-
-        sprite = _cached_image(
-            cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
-        )
+        is_rig = layer.get("rig") is not None
+        if is_rig:
+            sprite_path = None
+            sprite = render_rig_frame(layer["rig"], progress, cache)
+            layer_scale_factor = min(
+                width / layer["rig"]["width"], height / layer["rig"]["height"]
+            )
+        else:
+            sprite_path = layer["sprite"]
+            layer_scale_factor = scale_factor
+            if layer.get("state_keyframes"):
+                active_state = layer["state_keyframes"][0]["state"]
+                for state_frame in layer["state_keyframes"]:
+                    if state_frame["at"] > progress:
+                        break
+                    active_state = state_frame["state"]
+                sprite_path = layer["variants"][active_state]
+            sprite = _cached_image(
+                cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
+            )
         pose = _pose(layer["keyframes"], progress)
-        target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
-        target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
+        target_width = max(1, round(sprite.width * pose["scale"] * layer_scale_factor))
+        target_height = max(1, round(sprite.height * pose["scale"] * layer_scale_factor))
         # Normalize floating-point interpolation noise so an unchanged pose
         # maps to the same cache entry on every frame.
         rotation = round(float(pose["rotation"]), 6)
-        transform_key = (
-            str(sprite_path.resolve()), target_width, target_height, rotation,
-        )
-        transform_cache = cache.setdefault("sprite-transforms", {})
-        if transform_key not in transform_cache:
-            # Scale/rotation often stay constant for many frames. Reuse the
-            # transformed cut-out instead of resampling it on every frame.
-            transformed = sprite.resize(
-                (target_width, target_height), Image.Resampling.LANCZOS
-            )
+        if is_rig:
+            # A rig is different at nearly every frame. Never retain full-canvas
+            # RGBA poses in the sprite cache; cache only small rotated body-part PNGs.
+            transformed = sprite
+            if (target_width, target_height) != sprite.size:
+                transformed = transformed.resize(
+                    (target_width, target_height), Image.Resampling.LANCZOS
+                )
             if rotation:
                 transformed = transformed.rotate(
                     rotation, resample=Image.Resampling.BICUBIC, expand=True
                 )
-            # Bound memory when a continuously changing scale creates new
-            # transform keys throughout a long render.
-            if len(transform_cache) >= 32:
-                transform_cache.pop(next(iter(transform_cache)))
-            transform_cache[transform_key] = transformed
-        transformed = transform_cache[transform_key]
+        else:
+            transform_key = (
+                str(sprite_path.resolve()), target_width, target_height, rotation,
+            )
+            transform_cache = cache.setdefault("sprite-transforms", {})
+            if transform_key not in transform_cache:
+                transformed = sprite.resize(
+                    (target_width, target_height), Image.Resampling.LANCZOS
+                )
+                if rotation:
+                    transformed = transformed.rotate(
+                        rotation, resample=Image.Resampling.BICUBIC, expand=True
+                    )
+                if len(transform_cache) >= 32:
+                    transform_cache.pop(next(iter(transform_cache)))
+                transform_cache[transform_key] = transformed
+            transformed = transform_cache[transform_key]
         center_x = round(pose["x"] * width)
         center_y = round(pose["y"] * height)
         canvas.alpha_composite(
@@ -237,7 +328,12 @@ def compose_frame(
 def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -> Path:
     """Render a motion manifest to MP4 with the local FFmpeg binary."""
     manifest_path = Path(manifest_path).expanduser().resolve()
-    output_path = Path(output_path).expanduser().resolve()
+    requested_output = Path(output_path).expanduser()
+    if requested_output.exists() or requested_output.is_symlink():
+        raise MotionRenderError(
+            f"El vídeo de salida ya existe; no se sobrescribirá: {requested_output}"
+        )
+    output_path = requested_output.resolve()
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -248,7 +344,7 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
         raise MotionRenderError("FFmpeg no está instalado. Instálalo localmente para renderizar.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
-        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        ffmpeg, "-n", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
         "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
         "-crf", "20", "-pix_fmt", "yuv420p", str(output_path),
     ]

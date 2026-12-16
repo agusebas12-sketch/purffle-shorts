@@ -431,6 +431,78 @@ def test_dialogue_mixes_with_ducked_music_and_preserves_exact_duration(tmp_path)
     assert abs(ffmpeg.duration(output) - 4.0) < 0.03
 
 
+
+@needs_ffmpeg
+def test_music_ducking_reduces_score_only_during_measured_dialogue(tmp_path):
+    import math
+    from array import array
+
+    from purffle_shorts.audio import render_dialogue_audio
+
+    silent_voice = tmp_path / "silent-voice.wav"
+    subprocess.run(
+        [ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i",
+         "anullsrc=r=48000:cl=mono", "-t", "2", str(silent_voice)],
+        check=True,
+    )
+    music = tmp_path / "continuous-score.wav"
+    subprocess.run(
+        [ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i",
+         "sine=frequency=440:sample_rate=48000:duration=4", str(music)],
+        check=True,
+    )
+    manifest = tmp_path / "ducking-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {"mara": "mara-qwen3"},
+        "scenes": [{
+            "duration": 4,
+            "dialogue": [{"character_id": "mara", "text": "No respondas."}],
+        }],
+        "music": music.name,
+        "music_volume": 0.5,
+        "music_ducking": True,
+    }), encoding="utf-8")
+
+    async def fake_synthesize(text, voice_id, destination):
+        subprocess.run(
+            [ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-i", str(silent_voice),
+             "-codec:a", "libmp3lame", str(destination)],
+            check=True,
+        )
+
+    output = render_dialogue_audio(
+        manifest, tmp_path / "ducked-output.mp3",
+        synthesize=fake_synthesize, timing_output=tmp_path / "ducking-timing.json",
+    )
+    timing = json.loads((tmp_path / "ducking-timing.json").read_text(encoding="utf-8"))
+    line = timing["dialogue"][0]
+    # A 2-second clip in a 4-second scene is centered by the scheduler:
+    # one second of lead-in, then the complete spoken interval.
+    assert 0.9 <= line["start"] <= 1.1
+    assert 2.9 <= line["end"] <= 3.1
+
+    def segment_rms(start, duration=0.25):
+        decoded = subprocess.run(
+            [ffmpeg.ffmpeg_bin(), "-v", "error", "-i", str(output),
+             "-ss", str(start), "-t", str(duration), "-f", "s16le",
+             "-acodec", "pcm_s16le", "-ac", "1", "-ar", "48000", "pipe:1"],
+            check=True, capture_output=True,
+        ).stdout
+        samples = array("h")
+        samples.frombytes(decoded[:len(decoded) - len(decoded) % samples.itemsize])
+        assert samples
+        return math.sqrt(sum(sample * sample for sample in samples) / len(samples))
+
+    # Measure clearly outside and inside the actual interval rather than
+    # assuming hard-coded offsets that can drift with encoder padding.
+    before = segment_rms(max(0.0, line["start"] - 0.5))
+    during = segment_rms((line["start"] + line["end"]) / 2 - 0.125)
+    after = segment_rms(line["end"] + 0.2)
+    assert before > 0 and after > 0
+    assert during < before * 0.5
+    assert during < after * 0.5
+
 def test_renderer_refuses_to_overwrite_existing_outputs_or_workdir(tmp_path):
     from purffle_shorts.audio import render_dialogue_audio
 

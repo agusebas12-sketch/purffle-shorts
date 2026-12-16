@@ -311,3 +311,184 @@ def test_compose_frame_reuses_decoded_assets_across_frames(tmp_path: Path, monke
     assert first.getpixel((128, 160)) == (255, 0, 0)
     assert second.getpixel((192, 160)) == (255, 0, 0)
     assert len(opened) == 2
+
+
+def test_motion_manifest_connects_dialogue_to_character_mouth_visemes(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    for state, color in {
+        "closed": "red", "open": "blue", "wide": "green",
+        "round": "yellow", "teeth": "white",
+    }.items():
+        Image.new("RGBA", (40, 20), color).save(tmp_path / f"mouth-{state}.png")
+    data = {
+        "schema_version": 1,
+        "width": 200,
+        "height": 240,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "Mara mira la radio", "start": 0.2, "end": 1.2},
+                {"speaker": "teo", "text": "Adiós", "start": 1.3, "end": 1.8},
+            ],
+            "layers": [{
+                "lip_sync_node": "mouth",
+                "lip_sync_speaker": "mara",
+                "rig": {
+                    "schema_version": 1,
+                    "width": 200,
+                    "height": 240,
+                    "nodes": [{
+                        "id": "mouth", "parent": None,
+                        "image": "mouth-closed.png", "pivot": [20, 10],
+                        "variants": {
+                            state: f"mouth-{state}.png"
+                            for state in ("closed", "open", "wide", "round", "teeth")
+                        },
+                        "keyframes": [{"at": 0}, {"at": 1}],
+                    }],
+                },
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    mouth = scenes[0]["layers"][0]["rig"]["nodes"]["mouth"]
+    frames = mouth["state_keyframes"]
+    assert frames[0] == {"at": 0.0, "state": "closed"}
+    assert frames[-1] == {"at": 1.0, "state": "closed"}
+    assert any(frame["state"] == "wide" for frame in frames)
+    assert max(frame["at"] for frame in frames if frame["at"] < 1) <= 0.6
+    frame = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.4, (200, 240)
+    )
+    assert frame.size == (200, 240)
+
+
+
+def test_rig_frames_are_not_retained_in_full_canvas_sprite_cache(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    manifest = {
+        "schema_version": 1, "width": 200, "height": 240, "fps": 12,
+        "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "layers": [{
+                "rig": {
+                    "schema_version": 1, "width": 200, "height": 240,
+                    "nodes": [{
+                        "id": "torso", "parent": None, "image": "torso.png",
+                        "pivot": [20, 40],
+                        "keyframes": [{"at": 0, "rotation": 0}, {"at": 1, "rotation": 0}],
+                    }],
+                },
+                "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(manifest, tmp_path)
+    cache = {}
+    compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.1, (width, height), cache)
+    compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.2, (width, height), cache)
+    assert cache.get("sprite-transforms", {}) == {}
+
+
+
+def test_lip_sync_rejects_malformed_dialogue_and_same_speaker_overlap(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 20), "red").save(tmp_path / "mouth.png")
+    base_rig = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "mouth", "parent": None, "image": "mouth.png",
+            "pivot": [20, 10], "variants": {"closed": "mouth.png"},
+            "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    layer = {
+        "rig": base_rig, "lip_sync_node": "mouth", "lip_sync_speaker": "mara",
+        "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+    }
+    malformed = {
+        "schema_version": 1, "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "dialogue": [{"text": "hola", "start": 0, "end": 1}],
+            "layers": [layer],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="speaker y text válidos"):
+        validate_manifest(malformed, tmp_path)
+    overlap = {
+        "schema_version": 1, "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "hola", "start": 0.2, "end": 1.2},
+                {"speaker": "mara", "text": "adiós", "start": 1.0, "end": 1.5},
+            ],
+            "layers": [layer],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="se solapan"):
+        validate_manifest(overlap, tmp_path)
+
+@pytest.mark.parametrize("use_symlink", [False, True])
+def test_motion_renderer_refuses_to_overwrite_existing_output(
+    tmp_path: Path, monkeypatch, use_symlink: bool,
+):
+    from purffle_shorts.motion import render_motion_manifest
+
+    protected = tmp_path / "approved-video.mp4"
+    protected.write_bytes(b"previously approved video")
+    output = protected
+    if use_symlink:
+        output = tmp_path / "video-alias.mp4"
+        output.symlink_to(protected)
+
+    def unexpected_ffmpeg_lookup(_):
+        pytest.fail("No debe iniciarse FFmpeg si el destino ya existe.")
+
+    monkeypatch.setattr("purffle_shorts.motion.shutil.which", unexpected_ffmpeg_lookup)
+    with pytest.raises(MotionRenderError, match="ya existe; no se sobrescribirá"):
+        render_motion_manifest(tmp_path / "missing-manifest.json", output)
+
+    assert protected.read_bytes() == b"previously approved video"
+
+def test_lip_sync_requires_explicit_speaker_identity(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 20), "red").save(tmp_path / "mouth.png")
+    manifest = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "hola", "start": 0.2, "end": 1.0},
+                {"speaker": "teo", "text": "sí", "start": 0.4, "end": 1.2},
+            ],
+            "layers": [{
+                "lip_sync_node": "mouth",
+                "rig": {
+                    "schema_version": 1,
+                    "width": 200,
+                    "height": 240,
+                    "nodes": [{
+                        "id": "mouth", "parent": None, "image": "mouth.png",
+                        "pivot": [20, 10],
+                        "variants": {"closed": "mouth.png", "open": "mouth.png"},
+                        "keyframes": [{"at": 0}, {"at": 1}],
+                    }],
+                },
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="necesita lip_sync_speaker"):
+        validate_manifest(manifest, tmp_path)
+

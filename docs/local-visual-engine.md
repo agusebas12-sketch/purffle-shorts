@@ -6,7 +6,7 @@ Purffle sigue siendo la automatización que produce capítulos de anime vertical
 
 El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La integración sigue la [referencia HTTP oficial de Local Dream](https://ld.chino.icu/features/http-api). La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en `127.0.0.1:8081`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
 
-El renderer `motion.py` existente sigue siendo el motor determinista de composición y movimiento por capas: interpola posición, escala y rotación, cambia variantes faciales y produce fotogramas reales. Esto no debe describirse como animación generativa completa ni como un rig esquelético avanzado. La siguiente etapa del motor 2D añadirá jerarquías de huesos/pivotes y acciones reutilizables; el vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
+El renderer `motion.py` incluye composición por capas y rigs 2D jerárquicos: interpola transformaciones, articula partes conectadas por pivotes, cambia variantes faciales y produce fotogramas reales. Incluye acciones reutilizables (respiración, balanceo, asentir, mirar, saludar, gesticular, caminar y correr) y pistas aproximadas de visemas. No debe describirse como animación generativa completa ni como actuación humana automática. El vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
 
 ## Requisitos en Android
 
@@ -62,9 +62,143 @@ Repite --approve-asset-id para cada recurso revisado. La aprobación comprueba q
 - La compatibilidad de GPU/NPU depende del backend real de Local Dream. La integración usa CPU/OpenCL según configuración explícita; no asume acceso a Adreno ni a Hexagon.
 - No se genera ningún recurso de E001–E005 durante tests o CI. No se renderiza un episodio completo ni se publica nada.
 
-## Próxima etapa
+## Trabajo pendiente antes de considerar terminado el motor visual/animación
 
-1. Validar la conexión API y una sola imagen de prueba en el Redmi, después de que el creador lo autorice.
-2. Ampliar el renderer 2D con jerarquías de huesos/pivotes, ciclos de movimiento y poses reutilizables, manteniendo FFmpeg/Pillow como renderizador offline.
-3. Añadir sincronización labial por visemas a partir del timing Qwen3 y variantes de boca aprobadas.
-4. Evaluar un proveedor de vídeo generativo opcional solo cuando existan datos reales de compatibilidad y coste. No descargar modelos grandes ni habilitar inferencia remota por defecto.
+1. Validar en el Redmi la conexión real de Local Dream y generar un único recurso de prueba con aprobación explícita. CI solo usa un servidor simulado.
+2. Crear y revisar las capas PNG transparentes, pivotes, uniones y variantes faciales reales de Mara; todavía no hay un rig de personaje aprobado ni una prueba visual con arte real.
+3. Integrar un adaptador explícito desde el JSON de timing de Qwen3 al esquema de diálogo de motion-manifest.json. Hoy el renderer acepta timestamps de línea si se le proporcionan, pero no se ha verificado ni implementado la conversión automática desde el archivo de timing de Qwen3.
+4. Sustituir o complementar las pistas ortográficas de visemas con alineación fonética real si se necesita sincronía precisa. Las pistas actuales son aproximadas.
+5. Evaluar movimiento de cámara/parallax y, solo después de comprobar compatibilidad y coste, un proveedor opcional de vídeo generativo. No descargar modelos grandes ni habilitar inferencia remota por defecto.
+
+La implementación de esta PR es una base determinista de rigging 2D, no un motor de animación de anime terminado. No debe cerrarse la fase de animación ni iniciarse la prueba integral de producción hasta validar un personaje real de principio a fin.
+
+
+## Rig 2D jerárquico (primera implementación)
+
+El renderer ahora admite una capa `rig` dentro de `motion-manifest.json`, además de los sprites planos existentes. Un rig se compone de PNG transparentes independientes (por ejemplo, torso, cabeza, brazo superior, antebrazo y mano). Cada parte define su pivote; las partes hijas se conectan a un punto `attach` del padre. Las rotaciones y pequeños desplazamientos locales se interpolan con smoothstep a lo largo de la escena. El árbol se valida antes de renderizar: una sola raíz, padres existentes, sin ciclos, rutas confinadas al paquete y keyframes completos.
+
+Ejemplo esquemático de una capa:
+
+```json
+{
+  "rig": {
+    "schema_version": 1,
+    "width": 720,
+    "height": 1280,
+    "root_position": [0.5, 0.72],
+    "nodes": [
+      {
+        "id": "torso",
+        "parent": null,
+        "image": "assets/characters/mara/torso.png",
+        "pivot": [180, 260],
+        "z": 0,
+        "keyframes": [
+          {"at": 0, "rotation": 0},
+          {"at": 1, "rotation": 0}
+        ]
+      },
+      {
+        "id": "arm-upper",
+        "parent": "torso",
+        "image": "assets/characters/mara/arm-upper.png",
+        "pivot": [35, 18],
+        "attach": [145, 105],
+        "z": 2,
+        "keyframes": [
+          {"at": 0, "rotation": -18},
+          {"at": 1, "rotation": 22}
+        ]
+      }
+    ]
+  },
+  "keyframes": [
+    {"at": 0, "x": 0.5, "y": 0.72},
+    {"at": 1, "x": 0.5, "y": 0.72}
+  ]
+}
+```
+
+Los valores de pivote y attach se expresan en píxeles de los PNG de cada parte. La posición raíz y sus desplazamientos de keyframes se expresan como fracciones del lienzo; los desplazamientos de las partes hijas se expresan en píxeles del sistema local del padre. Las rotaciones se expresan en grados. El orden de composición usa `z`. El rig se renderiza como una capa RGBA y el renderer de escenas aplica después posición, escala y rotación globales.
+
+Esta primera versión proporciona jerarquía y movimiento articulado básico; no genera automáticamente recortes corporales ni crea actuaciones complejas. Los PNG por partes, pivotes, puntos de unión y curvas de movimiento deben estar preparados en el paquete. Las acciones se asignan a partes concretas: `walk`/`run` a piernas, `wave`/`gesture` a brazos, `head_nod`/`look_left`/`look_right` a cabeza y `breathing` al torso. El parpadeo usa estados faciales independientes. La sincronización actual es aproximada y las pruebas visuales con personajes reales siguen pendientes. No se han creado ni aprobado sprites de Mara ni de ningún otro personaje.
+
+
+## Acciones reutilizables y sincronización labial aproximada
+
+Los nodos de un rig pueden usar una acción predefinida en lugar de keyframes escritos a mano:
+
+```json
+{
+  "id": "head",
+  "parent": "torso",
+  "image": "assets/characters/mara/head.png",
+  "pivot": [180, 210],
+  "attach": [180, 90],
+  "action": {"name": "head_nod", "cycles": 1, "amplitude": 0.8}
+}
+```
+
+Acciones disponibles: `breathing`, `head_nod`, `look_left`, `look_right`, `wave`, `idle_sway`, `walk`, `run` y `gesture`. Se pueden repetir entre 1 y 20 ciclos. Son pistas deterministas de movimiento, no una interpretación automática de la escena. La acción se asigna a la parte adecuada (por ejemplo, `wave` a un brazo y `head_nod` a la cabeza). Para caminar o correr en el sitio, asigna la misma acción a cada pierna con amplitudes opuestas (`1` y `-1`); el desplazamiento global del personaje se anima con los keyframes de la capa.
+
+Los nodos faciales pueden declarar PNG alternativos con el mismo tamaño y estados temporizados. Para una boca, los estados sugeridos son `closed`, `open`, `wide`, `round` y `teeth`; para los ojos, `open` y `closed`. El helper `build_blink_keyframes` crea parpadeos y `build_spanish_viseme_keyframes` transforma intervenciones con `text`, `start` y `end` (segundos absolutos) en cambios de visema relativos a una escena.
+
+Ejemplo de uso en Python, sin red ni servicios externos:
+
+```python
+from purffle_shorts.animation_actions import (
+    build_blink_keyframes,
+    build_spanish_viseme_keyframes,
+)
+
+mouth_states = build_spanish_viseme_keyframes(
+    [{"text": "Esa frecuencia llevaba diez años muerta.",
+      "start": 0.311, "end": 3.815}],
+    scene_start=0.0,
+    scene_duration=15.0,
+)
+eye_states = build_blink_keyframes([0.22, 0.64])
+```
+
+**Límite de precisión:** el generador de visemas actual estima la duración de sonidos a partir de la ortografía española y de los límites temporales de cada frase. No conoce el instante real de cada fonema, por lo que la boca se mueve de forma aproximada y no debe anunciarse como lip-sync fonético exacto. Para sincronización precisa se necesita un alineador fonético/forzado que produzca timestamps por fonema; ese componente aún no está integrado ni se ha descargado ningún modelo para ello.
+
+
+### Conexión automática al manifiesto de movimiento
+
+El renderer puede generar los estados de boca durante `validate_manifest` a partir de las intervenciones temporizadas de cada escena. Para evitar entradas descontroladas, limita cada escena a 500 intervenciones y cada texto a 2000 caracteres. Cada escena puede incluir `dialogue` con intervenciones y tiempos absolutos en segundos. La capa del personaje indica el nodo facial con `lip_sync_node` y, opcionalmente, filtra por `lip_sync_speaker`:
+
+```json
+{
+  "duration": 15,
+  "dialogue": [
+    {"speaker": "mara", "text": "Esa frecuencia llevaba diez años muerta.",
+     "start": 0.311, "end": 3.815},
+    {"speaker": "teo", "text": "Entonces, ¿por qué ha pronunciado tu nombre?",
+     "start": 11.353, "end": 14.689}
+  ],
+  "layers": [
+    {
+      "lip_sync_node": "mouth",
+      "lip_sync_speaker": "mara",
+      "rig": {"schema_version": 1, "nodes": ["..."]},
+      "keyframes": [
+        {"at": 0, "x": 0.5, "y": 0.72},
+        {"at": 1, "x": 0.5, "y": 0.72}
+      ]
+    }
+  ]
+}
+```
+
+El ejemplo de `nodes` es esquemático: el rig real debe contener el nodo `mouth` y sus cinco variantes PNG alineadas. Las intervenciones se filtran por personaje y se convierten al tiempo relativo de cada escena. Las escenas sin diálogo mantienen la boca cerrada.
+
+
+
+### Presupuesto de memoria del rig
+
+La preparación del rig limita cada PNG a 16 megapíxeles y cada rig a 32 megapíxeles decodificados. Además, el manifiesto completo tiene un presupuesto compartido de 64 megapíxeles de arte de rig (aproximadamente 256 MiB de píxeles RGBA, sin contar lienzos ni estructuras auxiliares); las rutas de imagen repetidas entre escenas reutilizan el mismo PNG decodificado y no vuelven a consumir ese presupuesto. El caché de rotaciones de partes tiene un presupuesto aproximado de 64 MiB y no conserva una copia RGBA del personaje completo para cada fotograma. Las capas planas mantienen un caché acotado de transformaciones reutilizables. Estos límites reducen el riesgo de agotar la memoria, pero no garantizan que cualquier rig funcione en todos los móviles: el tamaño de salida, la cantidad de escenas y la memoria disponible siguen importando.
+
+### Protección de vídeos existentes
+
+El renderizador de movimiento rechaza cualquier destino MP4 que ya exista (incluidos enlaces simbólicos) y FFmpeg se ejecuta en modo de no sobrescritura. Si un vídeo anterior ya está en la ruta elegida, se debe seleccionar una ruta nueva; el render no reemplaza ni modifica el archivo existente.
+

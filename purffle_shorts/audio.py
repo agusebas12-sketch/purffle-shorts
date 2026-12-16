@@ -501,8 +501,30 @@ def render_dialogue_audio(
         inputs += ["-i", str(path)]
     music_index = None
     if prepared["music"]:
+        if not probe_binary:
+            raise AudioProductionError("FFprobe es necesario para medir la duración de la música.")
         music_index = len(clips)
-        inputs += ["-stream_loop", "-1", "-i", str(prepared["music"])]
+        # Use a finite demuxer loop count. An infinite -stream_loop can keep
+        # the input alive after atrim has produced the requested audio window,
+        # preventing filters such as sidechaincompress from receiving EOF.
+        music_probe = subprocess.run(
+            [probe_binary or shutil.which("ffprobe"), "-v", "error",
+             "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(prepared["music"])],
+            capture_output=True, text=True, check=False, timeout=15,
+        )
+        try:
+            music_duration = float(music_probe.stdout.strip())
+        except (TypeError, ValueError):
+            music_duration = 0.0
+        if music_probe.returncode or music_duration <= 0:
+            raise AudioProductionError("No se pudo medir la duración de la música.")
+        music_repeats = max(0, int((prepared["duration"] - 1e-9) // music_duration))
+        if music_repeats > 10000:
+            raise AudioProductionError("La música requeriría un número excesivo de repeticiones.")
+        if music_repeats:
+            inputs += ["-stream_loop", str(music_repeats)]
+        inputs += ["-i", str(prepared["music"])]
     effect_indices = []
     for effect in prepared["effects"]:
         effect_indices.append(len(clips) + (1 if music_index is not None else 0) + len(effect_indices))
@@ -529,11 +551,21 @@ def render_dialogue_audio(
             f"atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[music]"
         )
         if voice_labels and prepared["music_ducking"]:
-            filters.append(
-                "[music][voicebus]sidechaincompress=threshold=0.025:ratio=8:"
-                "attack=20:release=450:makeup=1[ducked]"
-            )
-            final_labels.append("[ducked]")
+            # Avoid sidechaincompress framesync: attenuate the score only
+            # during measured dialogue intervals. This is deterministic,
+            # keeps the music timeline intact, and works across FFmpeg builds.
+            intervals = [
+                f"between(t\\,{line['start']:.6f}\\,{line['end']:.6f})"
+                for line in dialogue_timing
+            ]
+            if intervals:
+                enable = "+".join(intervals)
+                filters.append(
+                    f"[music]volume=0.25:enable='{enable}'[ducked]"
+                )
+                final_labels.append("[ducked]")
+            else:
+                final_labels.append("[music]")
         else:
             final_labels.append("[music]")
 
@@ -551,9 +583,27 @@ def render_dialogue_audio(
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    command = [binary, "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
-               "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path)]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    # Bound both the encoded duration and the process lifetime. In particular,
+    # looping music inputs must never keep an offline render alive indefinitely.
+    render_timeout = max(30.0, min(180.0, prepared["duration"] * 4 + 30))
+    command = [
+        binary, "-y", "-loglevel", "error",
+        # Serialize this small graph: FFmpeg's default filter-graph worker pool
+        # can stall on multi-input framesync graphs on constrained CI runners.
+        "-filter_complex_threads", "1", *inputs,
+        "-filter_complex", ";".join(filters),
+        "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k",
+        "-t", f"{prepared['duration']:.6f}", str(output_path),
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False,
+            timeout=render_timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AudioProductionError(
+            f"FFmpeg excedió el límite de {render_timeout:.0f} segundos al mezclar el audio."
+        ) from exc
     if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
         raise AudioProductionError("FFmpeg no pudo mezclar el audio: " + result.stderr[-1000:])
     return output_path
