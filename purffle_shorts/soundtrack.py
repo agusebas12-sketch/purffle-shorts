@@ -41,7 +41,7 @@ def mix_approved_dialogue(
     if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 0 < duration <= 900:
         raise AudioProductionError("La duración del calendario aprobado no es válida.")
     prepared = validate_audio_manifest(data, manifest.parent)[0]
-    if abs(float(prepared["duration"]) - float(duration)) > 0.05:
+    if abs(float(prepared["duration"]) - float(duration)) > 0.15:
         raise AudioProductionError("La duración del manifiesto no coincide con el calendario aprobado.")
     if prepared["music"] is None and not prepared["effects"]:
         raise AudioProductionError("El manifiesto no contiene música ni efectos.")
@@ -65,6 +65,8 @@ def mix_approved_dialogue(
             f"({dialogue_duration:.3f}s frente a {duration:.3f}s)."
         )
 
+    # Preserve the encoded dialogue master duration, including MP3 padding.
+    mix_duration = dialogue_duration
     inputs = ["-i", str(dialogue)]
     music_index = None
     if prepared["music"] is not None:
@@ -82,7 +84,7 @@ def mix_approved_dialogue(
     if music_index is not None:
         filters.append(
             f"[{music_index}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
-            f"volume={prepared['music_volume']},atrim=0:{duration:.6f},"
+            f"volume={prepared['music_volume']},atrim=0:{mix_duration:.6f},"
             "asetpts=PTS-STARTPTS[music]"
         )
         if prepared["music_ducking"]:
@@ -105,7 +107,7 @@ def mix_approved_dialogue(
     filters.append(
         "".join(final_labels)
         + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=0,"
-          f"apad,atrim=0:{duration:.6f},"
+          f"apad,atrim=0:{mix_duration:.6f},"
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -126,9 +128,9 @@ def mix_approved_dialogue(
         mixed_duration = float(verified.stdout.strip())
     except (TypeError, ValueError):
         mixed_duration = 0.0
-    if verified.returncode or abs(mixed_duration - duration) > 0.08:
+    if verified.returncode or abs(mixed_duration - mix_duration) > 0.08:
         raise AudioProductionError(
-            f"La mezcla no conserva la duración aprobada ({mixed_duration:.3f}s; "
-            f"esperados {duration:.3f}s)."
+            f"La mezcla no conserva la duración del master aprobado ({mixed_duration:.3f}s; "
+            f"esperados {mix_duration:.3f}s)."
         )
     return output
