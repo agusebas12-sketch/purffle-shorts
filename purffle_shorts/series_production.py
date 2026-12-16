@@ -5,6 +5,7 @@ character dialogue voices and FFmpeg muxing. It never uploads or publishes.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import shutil
@@ -27,6 +28,42 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise SeriesProductionError(f"{label} debe contener un objeto JSON.")
     return value
+
+
+def validate_visual_approvals(asset_manifest_path: str | Path, production_root: str | Path) -> None:
+    """Require approval and intact hashes for every Local Dream asset before rendering."""
+    root = Path(production_root).expanduser().resolve()
+    data = _read_json(Path(asset_manifest_path).expanduser().resolve(), "asset-manifest.json")
+    pending: list[str] = []
+    for group in ("characters", "scenes"):
+        entries = data.get(group, [])
+        if not isinstance(entries, list):
+            raise SeriesProductionError(f"{group} debe ser una lista en asset-manifest.json.")
+        for item in entries:
+            if not isinstance(item, dict) or item.get("provenance") != "generated_with_localdream_android":
+                continue
+            asset_id = str(item.get("asset_id", item.get("suggested_path", "unknown")))
+            if item.get("approval_status") != "approved":
+                pending.append(asset_id)
+                continue
+            relative = item.get("generated_path")
+            if not isinstance(relative, str) or not relative.strip():
+                raise SeriesProductionError(f"El recurso Local Dream {asset_id} no tiene generated_path.")
+            path = (root / relative).resolve()
+            if root not in path.parents or not path.is_file():
+                raise SeriesProductionError(f"El archivo aprobado de {asset_id} falta o sale del paquete.")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != item.get("sha256"):
+                raise SeriesProductionError(
+                    f"El archivo aprobado de {asset_id} cambió desde su revisión; vuelve a revisarlo."
+                )
+    if pending:
+        raise SeriesProductionError(
+            "Hay recursos Local Dream pendientes de revisión y aprobación explícita: "
+            + ", ".join(pending[:8])
+            + ". Revisa los PNG y ejecuta 'series visuals --manifest asset-manifest.json "
+            "--approve-asset-id <asset_id>' antes de renderizar."
+        )
 
 
 def build_audio_manifest(
@@ -279,6 +316,14 @@ def produce_episode(
     format: str = "short",
     workflow: str | None = None,
     cloudflare: bool = False,
+    localdream: bool = False,
+    localdream_server: str = "http://127.0.0.1:8081",
+    localdream_width: int = 384,
+    localdream_height: int = 672,
+    localdream_steps: int = 20,
+    localdream_cfg: float = 7.0,
+    localdream_scheduler: str = "dpm_karras",
+    localdream_opencl: bool = False,
     server: str = "http://127.0.0.1:8188",
     positive_node: str = "6",
     negative_node: str = "7",
@@ -315,9 +360,19 @@ def produce_episode(
             f"La duración planificada del episodio es {planned_duration:g}s; debe estar entre 30 y 60 segundos."
         )
 
+    selected_providers = int(bool(cloudflare)) + int(bool(localdream)) + int(bool(workflow))
+    if selected_providers > 1:
+        raise SeriesProductionError("Elige un solo proveedor visual por ejecución.")
     if cloudflare:
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(required["assets"])
+    elif localdream:
+        from .localdream import generate_localdream_visual_assets
+        generated = generate_localdream_visual_assets(
+            required["assets"], server=localdream_server, width=localdream_width,
+            height=localdream_height, steps=localdream_steps, cfg=localdream_cfg,
+            scheduler=localdream_scheduler, use_opencl=localdream_opencl, timeout=timeout,
+        )
     elif workflow:
         from .visuals import generate_visual_assets
         generated = generate_visual_assets(
@@ -326,6 +381,8 @@ def produce_episode(
         )
         if not generated:
             raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
+
+    validate_visual_approvals(required["assets"], root)
 
     # Fail early with an actionable message instead of reaching the renderer with a
     # production-pack template that contains prompts but no actual artwork.
@@ -363,10 +420,12 @@ def produce_episode(
     if missing_art:
         sample = ", ".join(missing_art[:5])
         extra = f" y {len(missing_art) - 5} más" if len(missing_art) > 5 else ""
-        if workflow:
+        if localdream:
+            hint = "Local Dream no generó todos los recursos; confirma que la app y el modelo siguen cargados."
+        elif workflow:
             hint = "ComfyUI no generó todos los archivos referenciados; revisa el workflow y los nodos de salida."
         else:
-            hint = "Genera los recursos con 'series visuals --manifest asset-manifest.json --workflow workflow-api.json' o pásale --workflow a 'series produce'."
+            hint = "Genera los recursos con 'series visuals --manifest asset-manifest.json --provider localdream' o pásale --localdream a 'series produce'."
         raise SeriesProductionError(
             f"Faltan {len(missing_art)} imágenes necesarias para animar el episodio: {sample}{extra}. {hint}"
         )

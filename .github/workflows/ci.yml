@@ -18,7 +18,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: System packages
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+        run: |
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
       - name: Install
         run: pip install -e ".[dev]"
       - name: Lint

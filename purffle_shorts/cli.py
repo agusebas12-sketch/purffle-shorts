@@ -393,7 +393,14 @@ def cmd_series_audio(args, settings: Settings) -> int:
 
 
 def cmd_series_visuals(args, settings: Settings) -> int:
-    """Preview by default; generation requires an explicit provider selection."""
+    """Preview by default; generation and creator approval are explicit actions."""
+    if getattr(args, "approve_asset_id", None):
+        if args.provider is not None or args.dry_run:
+            raise ValueError("--approve-asset-id no se combina con --provider ni --dry-run.")
+        from .localdream import approve_localdream_assets
+        approved = approve_localdream_assets(args.manifest, args.approve_asset_id)
+        print(f"✔ Recursos Local Dream aprobados explícitamente: {', '.join(approved)}")
+        return 0
     if args.dry_run or args.provider is None:
         from .visuals import preview_cloudflare_visual_assets
         assets = preview_cloudflare_visual_assets(args.manifest)
@@ -402,9 +409,17 @@ def cmd_series_visuals(args, settings: Settings) -> int:
             print(f"  [{asset['kind']}] {asset['asset_id']}: {asset['path']}")
         print("No se ha contactado con ningún proveedor ni se ha consumido cuota.")
         if args.provider is None and not args.dry_run:
-            print("Modo seguro: solo inspección. Para generar, elige explícitamente --provider comfyui o --provider cloudflare.")
+            print("Modo seguro: solo inspección. Para generar localmente, elige explícitamente --provider localdream.")
         return 0
-    if args.provider == "cloudflare":
+    if args.provider == "localdream":
+        from .localdream import generate_localdream_visual_assets
+        generated = generate_localdream_visual_assets(
+            args.manifest, server=args.localdream_server, negative_prompt=args.negative_prompt,
+            width=args.width, height=args.height, steps=args.steps, cfg=args.cfg,
+            scheduler=args.scheduler, use_opencl=args.use_opencl, timeout=args.timeout,
+        )
+        provider_name = "Local Dream en Android (loopback, sin nube)"
+    elif args.provider == "cloudflare":
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(args.manifest)
         provider_name = "Cloudflare Workers AI (FLUX.1 Schnell)"
@@ -437,9 +452,15 @@ def cmd_series_produce(args, settings: Settings) -> int:
         production_dir / "renders" / f"episode-{args.format}.mp4"
     )
     result = produce_episode(
-        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server,
+        production_dir, output, format=args.format, workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False),
+        localdream=getattr(args, "localdream", False),
+        localdream_server=getattr(args, "localdream_server", "http://127.0.0.1:8081"),
+        localdream_width=getattr(args, "width", 384), localdream_height=getattr(args, "height", 672),
+        localdream_steps=getattr(args, "steps", 20), localdream_cfg=getattr(args, "cfg", 7.0),
+        localdream_scheduler=getattr(args, "scheduler", "dpm_karras"),
+        localdream_opencl=getattr(args, "use_opencl", False), server=args.server,
         positive_node=args.positive_node, negative_node=args.negative_node, timeout=args.timeout,
-        allow_remote=args.allow_remote, default_voice=args.voice, alternate_voice=args.alternate_voice,
+        allow_remote=args.allow_remote,
     )
 
     screenplay_path = production_dir / "screenplay.json"
@@ -546,8 +567,14 @@ def cmd_series_produce_season(args, settings: Settings) -> int:
         print(f"\n===== PRODUCCIÓN E{number:03d} — {episode.title} =====")
         produce_args = argparse.Namespace(
             production_dir=str(production_dir), output=None, format="short",
-            workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False), server=args.server, positive_node=args.positive_node,
-            negative_node=args.negative_node, timeout=args.timeout, allow_remote=args.allow_remote,
+            workflow=args.workflow, cloudflare=getattr(args, "cloudflare", False),
+            localdream=getattr(args, "localdream", False),
+            localdream_server=getattr(args, "localdream_server", "http://127.0.0.1:8081"),
+            width=getattr(args, "width", 384), height=getattr(args, "height", 672),
+            steps=getattr(args, "steps", 20), cfg=getattr(args, "cfg", 7.0),
+            scheduler=getattr(args, "scheduler", "dpm_karras"), use_opencl=getattr(args, "use_opencl", False),
+            server=args.server, positive_node=args.positive_node, negative_node=args.negative_node,
+            timeout=args.timeout, allow_remote=args.allow_remote,
             voice=args.voice, alternate_voice=args.alternate_voice, upload=args.upload,
         )
         status = cmd_series_produce(produce_args, settings)
@@ -1179,10 +1206,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     vis = series_sub.add_parser("visuals", help="preview pending artwork; generation requires an explicit provider")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
-    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="explicit provider; omitted means offline preflight only")
+    vis.add_argument("--provider", choices=["localdream", "comfyui", "cloudflare"], help="explicit provider; omitted means offline preflight only")
+    vis.add_argument("--approve-asset-id", action="append", help="explicitly approve a reviewed Local Dream asset (repeat for multiple IDs)")
     vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
     vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
+    vis.add_argument("--localdream-server", default="http://127.0.0.1:8081", help="Local Dream loopback API (same Android device)")
+    vis.add_argument("--width", type=int, default=384, help="Local Dream SD1.5 width (multiple of 8)")
+    vis.add_argument("--height", type=int, default=672, help="Local Dream SD1.5 height (multiple of 8)")
+    vis.add_argument("--steps", type=int, default=20, help="Local Dream sampling steps")
+    vis.add_argument("--cfg", type=float, default=7.0, help="Local Dream CFG scale")
+    vis.add_argument("--scheduler", default="dpm_karras", help="Local Dream scheduler; default matches DPM++ 2M + Karras")
+    vis.add_argument("--use-opencl", action="store_true", help="opt in to Local Dream OpenCL on CPU mode")
     vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
     vis.add_argument("--negative-node", default="7", help="workflow node ID for negative prompt")
     vis.add_argument("--negative-prompt", default="text, watermark, logo, low quality, malformed anatomy, extra limbs")
@@ -1197,6 +1232,14 @@ def build_parser() -> argparse.ArgumentParser:
     prod.add_argument("--output", help="final MP4 path")
     prod.add_argument("--workflow", help="optional local ComfyUI API workflow JSON; omit to use existing artwork")
     prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
+    prod.add_argument("--localdream", action="store_true", help="generate missing artwork through Local Dream on this Android device")
+    prod.add_argument("--localdream-server", default="http://127.0.0.1:8081")
+    prod.add_argument("--width", type=int, default=384)
+    prod.add_argument("--height", type=int, default=672)
+    prod.add_argument("--steps", type=int, default=20)
+    prod.add_argument("--cfg", type=float, default=7.0)
+    prod.add_argument("--scheduler", default="dpm_karras")
+    prod.add_argument("--use-opencl", action="store_true")
     prod.add_argument("--server", default="http://127.0.0.1:8188")
     prod.add_argument("--positive-node", default="6")
     prod.add_argument("--negative-node", default="7")
@@ -1217,6 +1260,14 @@ def build_parser() -> argparse.ArgumentParser:
     season_prod.add_argument("--model", default="llama3.1", help="local Ollama model for missing screenplays")
     season_prod.add_argument("--workflow", help="optional ComfyUI API workflow for missing artwork")
     season_prod.add_argument("--cloudflare", action="store_true", help="generate missing artwork with Cloudflare Workers AI free allowance")
+    season_prod.add_argument("--localdream", action="store_true", help="generate missing artwork through Local Dream on this Android device")
+    season_prod.add_argument("--localdream-server", default="http://127.0.0.1:8081")
+    season_prod.add_argument("--width", type=int, default=384)
+    season_prod.add_argument("--height", type=int, default=672)
+    season_prod.add_argument("--steps", type=int, default=20)
+    season_prod.add_argument("--cfg", type=float, default=7.0)
+    season_prod.add_argument("--scheduler", default="dpm_karras")
+    season_prod.add_argument("--use-opencl", action="store_true")
     season_prod.add_argument("--server", default="http://127.0.0.1:8188")
     season_prod.add_argument("--positive-node", default="6")
     season_prod.add_argument("--negative-node", default="7")
