@@ -15,7 +15,7 @@ python scripts/import_openraster_character.py \
   production/series/mi-serie/assets/characters/mara-artwork
 ```
 
-El importador escribe PNG RGBA recortados al contenido visible de cada capa y un `artwork-inventory.json` con dimensiones del lienzo, posición original de cada recorte, jerarquía de grupos, visibilidad, opacidad y nombre original. No modifica el ORA ni sobrescribe carpetas existentes.
+El importador escribe PNG RGBA recortados al contenido visible de cada capa y un `artwork-inventory.json` con dimensiones del lienzo, posición original de cada recorte, jerarquía de grupos, orden, visibilidad, opacidad, modo de composición y nombre original. No modifica el ORA ni sobrescribe carpetas existentes. La visibilidad, opacidad y modo de composición se conservan como metadatos: no se aplican destructivamente a los píxeles exportados. El rig/render debe interpretarlos explícitamente antes de reproducir el aspecto compuesto del documento original.
 
 ## De inventario a rig
 
