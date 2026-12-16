@@ -350,3 +350,5 @@ Ejemplo para una escena con un personaje cercano y otro elemento más lejano:
 ```
 
 La propiedad es opcional, se valida antes del render y no cambia los manifiestos existentes. La composición sigue siendo determinista y offline.
+
+La imagen de fondo principal también admite `background_parallax` a nivel de escena (mismo rango 0–2 y valor predeterminado 1). Por ejemplo, usa `background_parallax: 0` para mantener el plano lejano estable mientras una capa de personaje con `parallax: 2` acentúa el desplazamiento del primer plano. Así se obtiene profundidad relativa real entre el fondo de la escena y sus capas móviles sin alterar la duración ni el encuadre base.
