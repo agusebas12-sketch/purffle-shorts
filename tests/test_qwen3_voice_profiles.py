@@ -7,7 +7,7 @@ SERIES = (
     / "series"
     / "el-ultimo-color-del-cielo"
 )
-PROFILE = SERIES / "qwen3-tts-voice-profiles.json"
+PROFILE = SERIES / "qwen3-tts-production-voice-profiles.json"
 CHARACTERS = ("mara", "teo", "ines", "madre")
 
 
