@@ -189,6 +189,6 @@ def test_layer_parallax_scales_camera_roll_by_depth(tmp_path):
         xy = sum((x - mean_x) * (y - mean_y) for x, y in pixels) / len(pixels)
         angles[depth] = 0.5 * math.degrees(math.atan2(2 * xy, xx - yy))
     assert abs(angles[0]) < 2
-    assert angles[2] < angles[1] < angles[0]
-    assert angles[1] == pytest.approx(-10, abs=2)
-    assert angles[2] == pytest.approx(-20, abs=2)
+    assert angles[0] < angles[1] < angles[2]
+    assert angles[1] == pytest.approx(10, abs=2)
+    assert angles[2] == pytest.approx(20, abs=2)
