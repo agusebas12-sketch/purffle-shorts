@@ -471,6 +471,14 @@ def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Pa
                 "reference_audio": "voices/qwen3-tts/references/lira.wav",
                 "reference_text": "Texto exacto de la referencia sintética.",
                 "seed": 42,
+            },
+            "noah": {
+                "voice_id": "purffle-noah-qwen3-base-v1",
+                "engine": "qwen3_tts_cpp",
+                "locale": "es-419",
+                "reference_audio": "voices/qwen3-tts/references/noah.wav",
+                "reference_text": "Referencia sintética de Noah.",
+                "seed": 73,
             }
         },
     }
