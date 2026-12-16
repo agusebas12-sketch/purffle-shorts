@@ -10,8 +10,9 @@ import math
 from pathlib import Path
 from typing import Any
 
-from .animation_actions import build_action_keyframes
 from PIL import Image
+
+from .animation_actions import build_action_keyframes
 
 
 _MAX_TOTAL_RIG_PIXELS = 32 * 1024 * 1024
