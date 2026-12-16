@@ -50,7 +50,6 @@ def _red_center_x(frame):
 
 
 def test_parallax_depth_changes_layer_response_to_camera_pan(tmp_path):
-    background_depth = _render_layer(tmp_path / "background-depth", 0) if False else None
     tmp_path.mkdir(exist_ok=True)
     (tmp_path / "background-depth").mkdir()
     (tmp_path / "normal-depth").mkdir()
