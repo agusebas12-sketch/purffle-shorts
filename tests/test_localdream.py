@@ -8,6 +8,7 @@ from PIL import Image
 from purffle_shorts.localdream import (
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
+    _compact_localdream_prompt,
     _localdream_server,
     _validate_settings,
     approve_localdream_assets,
@@ -193,3 +194,36 @@ def test_localdream_asset_approval_rejects_modified_file(tmp_path: Path):
 
     with pytest.raises(VisualGenerationError, match="hash"):
         approve_localdream_assets(manifest_path, ["scene-001"])
+
+
+def test_localdream_prompt_compaction_preserves_scene_details_under_token_budget():
+    source = (
+        "original 2D anime-inspired illustration expressive linework, cinematic framing, "
+        "controlled cel shading Primer plano de la radio iluminándose; ventana al fondo con cielo "
+        "que pierde el azul. Estética anime original, personajes consistentes, iluminación "
+        "cinematográfica, sin texto ni marcas de agua. La radio de su madre se enciende sola. "
+        "Una voz pronuncia su nombre mientras el cielo cambia de color. Characters: mara, teo "
+        "Location: Taller de Mara Maintain original character model consistency. "
+        "Avoid: existing anime franchises, recognizable copyrighted characters, logos"
+    )
+    compact = _compact_localdream_prompt(source, "scene_keyframe")
+    assert "Taller de Mara" in compact
+    assert "radio de su madre se enciende sola" in compact
+    assert "Characters:" not in compact
+    assert "Maintain original character model consistency" not in compact
+    assert len(compact.split()) < 65
+
+
+def test_localdream_sprite_prompt_keeps_character_identity_and_magenta_key():
+    source = (
+        "original 2D anime-inspired illustration Mujer humana de 22 años, cabello negro corto "
+        "con mechón azul, ojos color ámbar, chaqueta técnica azul oscuro, guantes de trabajo y "
+        "mochila de herramientas. Diseño anime original. Full-body isolated character cut-out, "
+        "neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design."
+    )
+    compact = _compact_localdream_prompt(source, "transparent_character_sprite")
+    assert "22 años" in compact
+    assert "mechón azul" in compact
+    assert "ojos color ámbar" in compact
+    assert "pure magenta background RGB 255 0 255" in compact
+    assert len(compact.split()) < 65
