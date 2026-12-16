@@ -842,7 +842,7 @@ def test_background_parallax_scales_and_rolls_independently_of_foreground(tmp_pa
     assert static_depth.size == global_depth.size == (160, 160)
     assert static_depth.tobytes() != global_depth.tobytes()
     # The foreground retains its ordinary global camera response at p=1.
-    assert static_depth.getpixel((80, 80)) != (0, 255, 0)
+    assert static_depth.getpixel((80, 80)) == (0, 255, 0)
 
 
 def test_default_background_parallax_remains_pixel_identical(tmp_path: Path):
