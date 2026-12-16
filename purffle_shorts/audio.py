@@ -123,9 +123,11 @@ def _synthesize_qwen3_tts(
     if not isinstance(reference_text, str) or not reference_text.strip():
         raise AudioProductionError("Qwen3 necesita el texto exacto de la referencia vocal.")
     wav_path = destination.with_suffix(".qwen3.wav")
+    reference_text_path = destination.with_suffix(".qwen3-ref.txt")
+    reference_text_path.write_text(reference_text.strip(), encoding="utf-8")
     command = [
         str(binary), "--model", str(model), "--codec", str(codec),
-        "--ref-wav", str(reference_audio), "--ref-text", reference_text.strip(),
+        "--ref-wav", str(reference_audio), "--ref-text", str(reference_text_path),
         "--lang", "Spanish", "--seed", str(seed), "-o", str(wav_path),
     ]
     try:
@@ -136,6 +138,8 @@ def _synthesize_qwen3_tts(
         raise AudioProductionError("Qwen3-TTS superó el límite local de 15 minutos para una línea.") from exc
     except OSError as exc:
         raise AudioProductionError(f"No se pudo iniciar Qwen3-TTS: {exc}") from exc
+    finally:
+        reference_text_path.unlink(missing_ok=True)
     if result.returncode or not wav_path.is_file() or wav_path.stat().st_size == 0:
         detail = (result.stderr or result.stdout or "sin diagnóstico del motor")[-1200:]
         raise AudioProductionError(f"Qwen3-TTS no generó el WAV: {detail}")
