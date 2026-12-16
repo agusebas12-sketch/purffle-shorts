@@ -21,7 +21,7 @@ def test_camera_track_interpolates_pan_and_zoom():
         ]
     })
     pose = camera_pose(camera, 1, (720, 1280))
-    assert pose == {"at": 1.0, "x": 0.1, "y": -0.1, "zoom": 1.5, "rotation": 4.0}
+    assert pose == {"x": 0.1, "y": -0.1, "zoom": 1.5, "rotation": 4.0}
 
 
 def test_impact_shake_is_deterministic_and_decays_to_zero():
