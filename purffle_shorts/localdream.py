@@ -89,7 +89,12 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
             "no people, no characters, no text, vertical 9:16."
         )
     elif kind == "character_reference":
-        suffix = "Single anime character portrait, preserve outfit and proportions, plain background, no text."
+        suffix = (
+            "Professional 2D anime character turnaround model sheet, same character shown "
+            "front view, side view and three-quarter view, consistent face, hair, outfit and "
+            "body proportions in every view, clean ink line art, flat cel colors, plain light "
+            "background, no labels, no text."
+        )
     else:
         suffix = "Original 2D anime illustration, vertical 9:16, no text."
     return (value + ". " + suffix).strip()
@@ -101,8 +106,11 @@ def _load_reference_image(root: Path, relative: str) -> str:
     if not isinstance(relative, str) or not relative.strip():
         raise LocalDreamError("reference_image debe ser una ruta relativa no vacía.")
     base = root.resolve()
-    path = (base / relative).resolve()
-    if base not in path.parents or path.is_symlink() or not path.is_file():
+    candidate = base / relative
+    if candidate.is_symlink():
+        raise LocalDreamError(f"La imagen de referencia no existe o sale del paquete: {relative}")
+    path = candidate.resolve()
+    if base not in path.parents or not path.is_file():
         raise LocalDreamError(f"La imagen de referencia no existe o sale del paquete: {relative}")
     if path.stat().st_size > MAX_REFERENCE_IMAGE_BYTES:
         raise LocalDreamError(
@@ -343,6 +351,14 @@ def generate_localdream_visual_assets(
         for item in manifest.get(group, [])
         if isinstance(item, dict) and isinstance(item.get("suggested_path"), str)
     }
+    reference_by_character = {
+        item.get("character_id"): item.get("suggested_path")
+        for item in manifest.get("characters", [])
+        if isinstance(item, dict)
+        and item.get("kind") == "character_reference"
+        and isinstance(item.get("character_id"), str)
+        and isinstance(item.get("suggested_path"), str)
+    }
     assets = []
     for item in selected:
         asset = by_path.get(item["path"])
@@ -353,7 +369,10 @@ def generate_localdream_visual_assets(
             "kind": str(asset.get("kind", "")),
             "prompt": str(asset["prompt"]),
             "path": str(asset["suggested_path"]),
-            "reference_image": asset.get("reference_image"),
+            "reference_image": asset.get("reference_image") or (
+                reference_by_character.get(asset.get("character_id"))
+                if asset.get("kind") == "transparent_character_sprite" else None
+            ),
             "denoise_strength": asset.get("denoise_strength", 0.55),
             "entry": asset,
         })
