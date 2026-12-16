@@ -219,3 +219,27 @@ python scripts/render_motion_with_audio_timing.py \
 El adaptador no modifica el manifiesto original ni el informe de audio. Rechaza informes antiguos sin intervenciones de diálogo, escenas que no coinciden, índices duplicados, tiempos fuera de escena y solapamientos del mismo personaje. Los tiempos se toman de las duraciones reales medidas por FFprobe, no se estiman a partir de la duración nominal del guion.
 
 Los informes `audio-timing-v2.json` antiguos que solo contienen duraciones de escena no incluyen el texto ni los intervalos por personaje; deben regenerarse con `render_dialogue_audio(..., timing_output=...)`. La sincronización de boca continúa siendo aproximada por grafemas, no alineación fonética exacta.
+
+
+## Cámara cinematográfica e impactos (local/offline)
+
+Cada escena puede declarar una pista `camera` opcional. Si se omite, el plano permanece estático y los manifiestos anteriores siguen siendo válidos. Las poses usan coordenadas normalizadas respecto al lienzo: `x` y `y` desplazan el encuadre, `zoom` acerca (1–3) y `rotation` inclina ligeramente la cámara (-15° a 15°). Los keyframes deben cubrir de 0 a 1 y se interpolan con smoothstep.
+
+```json
+{
+  "camera": {
+    "keyframes": [
+      {"at": 0, "x": 0, "y": 0, "zoom": 1, "rotation": 0},
+      {"at": 0.5, "x": 0.04, "y": -0.02, "zoom": 1.12, "rotation": 0},
+      {"at": 1, "x": 0.08, "y": 0, "zoom": 1.2, "rotation": 0}
+    ],
+    "shake_events": [
+      {"at": 0.42, "duration": 0.12, "amplitude": 12, "frequency": 14}
+    ]
+  }
+}
+```
+
+Los impactos son eventos deterministas: el temblor se desvanece dentro de la duración indicada y no depende de aleatoriedad ni servicios externos. Límites: 128 poses, 64 impactos, amplitud máxima 40 px y duración normalizada máxima 0.5; ningún impacto puede terminar después de la escena. El encuadre debe diseñarse con margen visual suficiente: los desplazamientos/rotaciones extremos pueden revelar bordes negros.
+
+Esto añade movimiento de cámara y énfasis visual al golpe, pero **no crea por sí solo una pelea**. La coreografía real requiere pistas coordinadas para ambos personajes (anticipación, desplazamiento, ataque, esquiva, reacción, recuperación), poses/arte específicos y efectos de impacto. Esas acciones de combate y los efectos ambientales se desarrollarán y validarán como componentes separados; no se debe confundir un temblor de cámara con una animación de lucha terminada.
