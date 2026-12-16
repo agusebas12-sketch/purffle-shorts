@@ -228,17 +228,14 @@ def prepare_rig(
                         item["name"], cycles=item.get("cycles", 1),
                         amplitude=item.get("amplitude", 1.0),
                     )
-                    track = [
-                        {
-                            **frame,
-                            "at": start + (end - start) * frame["at"],
-                        }
-                        for frame in local_frames
-                    ]
-                    tracks.append((track, start, end))
+                    tracks.append((local_frames, start, end))
                 moments = sorted({
                     0.0, 1.0,
-                    *(frame["at"] for track, _, _ in tracks for frame in track),
+                    *(
+                        start + (end - start) * frame["at"]
+                        for track, start, end in tracks
+                        for frame in track
+                    ),
                 })
                 if len(moments) > 512:
                     raise RiggingError(f"actions de {node_id} generan más de 512 keyframes.")
