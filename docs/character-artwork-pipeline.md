@@ -72,3 +72,25 @@ El conversor reutiliza el validador de producción `prepare_rig`; por tanto, com
 - Máximo 64 capas; cada PNG hasta 16 MP; suma de píxeles de capas hasta 32 MP.
 - Se rechazan rutas ZIP inseguras, capas sin alpha visible, formatos inesperados y destinos existentes.
 - La importación, conversión, rigging y render son locales/offline; no llaman a servicios cloud ni APIs de pago.
+
+
+## Revisión visual reproducible del rig
+
+Después de importar el ORA y crear un `rig.json` con movimientos explícitos, genera un paquete de revisión:
+
+```bash
+python scripts/render_character_rig_review.py \
+  --rig production/series/mi-serie/assets/characters/mara-artwork/rig.json \
+  --background background.png \
+  --output-dir production/series/mi-serie/assets/characters/mara-artwork/review
+```
+
+El comando exporta tres archivos dentro de una carpeta nueva o vacía:
+
+- `character-review.mp4`: render real del rig mediante el renderer local y FFmpeg.
+- `contact-sheet.png`: cinco muestras de la escena (0%, 25%, 50%, 75% y 100%).
+- `review-report.json`: resolución, FPS, duración y detección básica de cambios entre fotogramas.
+
+El fondo y las imágenes del rig deben permanecer dentro del paquete de arte. La carpeta de revisión también debe estar dentro de ese paquete. No se sobrescriben resultados existentes; el manifiesto temporal se elimina al terminar. No se toca ningún episodio ni se realiza ninguna llamada de red.
+
+**Importante:** `motion_detected` solo indica si las cinco muestras son distintas. No evalúa anatomía, uniones, consistencia del personaje, estilo anime ni calidad artística. Esas comprobaciones requieren revisar el MP4 y la hoja de poses visualmente. Un resultado estático no se considera prueba de animación.
