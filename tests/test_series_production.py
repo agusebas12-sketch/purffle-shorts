@@ -10,6 +10,7 @@ from purffle_shorts.series_production import (
     SeriesProductionError,
     build_audio_manifest,
     produce_episode,
+    validate_visual_approvals,
 )
 
 
@@ -565,3 +566,47 @@ def test_real_series_audio_plans_resolve_all_approved_qwen3_voices(episode_numbe
         assert identity["seed"] == expected_identity["seed"]
     assert manifest["scenes"]
     assert sum(len(scene["dialogue"]) for scene in manifest["scenes"]) > 0
+
+
+def test_episode_visual_gate_blocks_pending_localdream_assets(tmp_path: Path):
+    Image.new("RGB", (16, 16), "navy").save(tmp_path / "mara.png")
+    manifest = {
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "mara-sprite",
+            "generated_path": "mara.png",
+            "provenance": "generated_with_localdream_android",
+            "approval_status": "pending_review",
+            "sha256": "0" * 64,
+        }],
+        "scenes": [],
+    }
+    path = tmp_path / "asset-manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(SeriesProductionError, match="pendientes de revisión"):
+        validate_visual_approvals(path, tmp_path)
+
+
+def test_episode_visual_gate_checks_approved_asset_hash(tmp_path: Path):
+    import hashlib
+
+    Image.new("RGB", (16, 16), "navy").save(tmp_path / "mara.png")
+    digest = hashlib.sha256((tmp_path / "mara.png").read_bytes()).hexdigest()
+    manifest = {
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "mara-sprite",
+            "generated_path": "mara.png",
+            "provenance": "generated_with_localdream_android",
+            "approval_status": "approved",
+            "sha256": digest,
+        }],
+        "scenes": [],
+    }
+    path = tmp_path / "asset-manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    validate_visual_approvals(path, tmp_path)
+
+    Image.new("RGB", (16, 16), "red").save(tmp_path / "mara.png")
+    with pytest.raises(SeriesProductionError, match="cambió desde su revisión"):
+        validate_visual_approvals(path, tmp_path)
