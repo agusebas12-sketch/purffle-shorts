@@ -201,7 +201,8 @@ def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(
             {"asset_id": "mara-reference", "kind": "character_reference",
              "prompt": "model sheet", "suggested_path": "assets/mara-reference.png"},
             {"asset_id": "mara-sprite", "kind": "transparent_character_sprite",
-             "prompt": "full body", "suggested_path": "assets/mara.png"},
+             "prompt": "full body", "suggested_path": "assets/mara.png",
+             "reference_image": "assets/mara-reference.png"},
             {"asset_id": "unused-sprite", "kind": "transparent_character_sprite",
              "prompt": "unused", "suggested_path": "assets/unused.png"},
         ],
@@ -222,7 +223,7 @@ def test_cloudflare_preflight_lists_only_motion_assets_without_network_or_quota(
 
     result = preview_cloudflare_visual_assets(manifest_path)
 
-    assert [row["asset_id"] for row in result] == ["mara-sprite", "scene-1"]
+    assert [row["asset_id"] for row in result] == ["mara-reference", "mara-sprite", "scene-1"]
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
     assert not (manifest_path.parent / "assets").exists()
 
@@ -483,3 +484,44 @@ def test_cloudflare_refuses_existing_asset_before_quota_or_network(tmp_path: Pat
     assert not session.called
     assert output.read_bytes() == b"approved-artwork"
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
+def test_cloudflare_preflight_includes_transitive_reference_images(tmp_path: Path):
+    manifest_path = tmp_path / "production" / "asset-manifest.json"
+    manifest_path.parent.mkdir()
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [
+            {"asset_id": "hero-model", "kind": "character_reference",
+             "prompt": "hero model sheet", "suggested_path": "assets/hero-model.png"},
+            {"asset_id": "hero-base", "kind": "transparent_character_sprite",
+             "prompt": "hero neutral", "suggested_path": "assets/hero.png",
+             "reference_image": "assets/hero-model.png"},
+            {"asset_id": "hero-action", "kind": "transparent_character_pose",
+             "prompt": "hero action pose", "suggested_path": "assets/hero-action.png",
+             "reference_image": "assets/hero.png"},
+            {"asset_id": "unused", "kind": "transparent_character_sprite",
+             "prompt": "unused", "suggested_path": "assets/unused.png"},
+        ],
+        "scenes": [
+            {"asset_id": "scene", "kind": "scene_keyframe",
+             "prompt": "scene", "suggested_path": "assets/scene.png"},
+        ],
+    }), encoding="utf-8")
+    (manifest_path.parent / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [{
+            "background": "assets/scene.png",
+            "layers": [{
+                "sprite": "assets/hero.png",
+                "variants": {"action": "assets/hero-action.png"},
+            }],
+        }],
+    }), encoding="utf-8")
+
+    result = preview_cloudflare_visual_assets(manifest_path)
+
+    assert {row["path"] for row in result} == {
+        "assets/hero-model.png", "assets/hero.png",
+        "assets/hero-action.png", "assets/scene.png",
+    }
+
