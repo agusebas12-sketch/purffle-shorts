@@ -34,24 +34,16 @@ def _write_stereo(path: Path, duration: float, render_sample) -> Path:
     return path
 
 
-def _envelope(t: float, duration: float, attack: float, release: float) -> float:
-    return min(1.0, t / max(attack, 1e-6), (duration - t) / max(release, 1e-6)).__class__(
-        max(0.0, min(1.0, t / max(attack, 1e-6), (duration - t) / max(release, 1e-6)))
-    )
-
 
 def _score_sample(t: float, _index: int) -> tuple[float, float]:
     # Three harmonic chapters: D-minor radio mystery, suspended photo reveal,
     # then a G-minor/A-suspended threshold cadence.
     if t < 15:
         notes = (73.42, 110.00, 146.83, 220.00)
-        blend = 0.0
     elif t < 30:
         notes = (58.27, 87.31, 130.81, 174.61)
-        blend = 0.35
     else:
         notes = (98.00, 146.83, 196.00, 220.00)
-        blend = 0.7
     fade_in = min(1.0, t / 2.8)
     fade_out = min(1.0, (DURATION - t) / 2.0)
     movement = 0.82 + 0.18 * math.sin(2 * math.pi * 0.075 * t)
