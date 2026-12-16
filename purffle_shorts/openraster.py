@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
-from PIL import Image, ImageDecompressionBombError
+from PIL import Image
 
 _MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 _MAX_UNPACKED_BYTES = 256 * 1024 * 1024
@@ -138,7 +138,7 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                         if opened.format != "PNG":
                             raise OpenRasterImportError(f"La capa {layer['name']} no es PNG.")
                         image = opened.convert("RGBA")
-                except (OSError, ImageDecompressionBombError) as exc:
+                except (OSError, Image.DecompressionBombError) as exc:
                     raise OpenRasterImportError(f"No se pudo decodificar la capa {layer['name']}: {exc}") from exc
                 pixels = image.width * image.height
                 if image.width > _MAX_CANVAS_SIDE or image.height > _MAX_CANVAS_SIDE or pixels > _MAX_LAYER_PIXELS:
