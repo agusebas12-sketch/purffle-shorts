@@ -316,6 +316,10 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             scene.get("animation_duration", duration),
             f"scene[{index}].animation_duration", 0.5, duration,
         )
+        background_parallax = _number(
+            scene.get("background_parallax", 1),
+            f"scene[{index}].background_parallax", 0, 2,
+        )
         try:
             camera = prepare_camera(scene.get("camera"))
         except CameraMotionError as exc:
@@ -326,8 +330,8 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             raise MotionRenderError(f"Efectos no válidos en escena {index}: {exc}") from exc
         prepared.append({
             "duration": duration, "animation_duration": animation_duration,
-            "background": background, "layers": clean_layers,
-            "camera": camera, "effects": effects,
+            "background": background, "background_parallax": background_parallax,
+            "layers": clean_layers, "camera": camera, "effects": effects,
         })
     return width, height, fps, prepared
 
@@ -358,10 +362,12 @@ def compose_frame(
     asset_cache: dict | None = None,
     camera: dict | None = None,
     effects: list[dict] | None = None,
+    background_parallax: float = 1.0,
 ) -> Image.Image:
     """Compose one frame, optionally reusing decoded and resized source assets."""
     width, height = size
     cache = asset_cache if asset_cache is not None else {}
+    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0}
     # Sprite assets are authored against an orientation-matched 720x1280
     # portrait or 1280x720 landscape canvas. Using portrait dimensions for
     # landscape output incorrectly shrinks every character to 56.25% at 16:9.
@@ -382,7 +388,14 @@ def compose_frame(
             centering=(0.5, 0.5),
         ).convert("RGBA")
     canvas = cache[background_key].copy()
-    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0}
+    background_shift_x = -(background_parallax - 1.0) * camera_sample["x"] * width
+    background_shift_y = -(background_parallax - 1.0) * camera_sample["y"] * height
+    if background_shift_x or background_shift_y:
+        canvas = canvas.transform(
+            size, Image.Transform.AFFINE,
+            (1, 0, -background_shift_x, 0, 1, -background_shift_y),
+            resample=Image.Resampling.BICUBIC, fillcolor=(0, 0, 0, 0),
+        )
 
     for layer in layers:
         is_rig = layer.get("rig") is not None
@@ -502,6 +515,7 @@ def render_motion_manifest(
                 frame = compose_frame(
                     scene["background"], scene["layers"], progress,
                     (width, height), asset_cache, scene["camera"], scene["effects"],
+                    background_parallax=scene["background_parallax"],
                 )
                 process.stdin.write(frame.tobytes())
         process.stdin.close()
