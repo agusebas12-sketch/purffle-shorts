@@ -557,18 +557,34 @@ def test_real_series_audio_plans_resolve_all_approved_qwen3_voices(episode_numbe
     manifest = json.loads(output.read_text(encoding="utf-8"))
 
     expected = {
-        "mara": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
-        "teo": "voices/qwen3-tts/references/purffle-teo-qwen-test.wav",
-        "ines": "voices/qwen3-tts/references/purffle-ines-qwen-test.wav",
-        "madre": "voices/qwen3-tts/references/purffle-madre-qwen-test.wav",
+        "mara": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
+            "reference_text": "¿Por eso aparecen símbolos cuando llueve? Nunca había visto algo así.",
+            "seed": 42,
+        },
+        "teo": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-teo-qwen-test.wav",
+            "reference_text": "Entonces, ¿quién está recordando algo que aún no ha ocurrido?",
+            "seed": 73,
+        },
+        "ines": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-ines-qwen-test.wav",
+            "reference_text": "Son fragmentos de recuerdos. Seguid las marcas, pero no las toquéis.",
+            "seed": 91,
+        },
+        "madre": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-madre-qwen-test.wav",
+            "reference_text": "No confíes en la primera luz.",
+            "seed": 117,
+        },
     }
     assert set(manifest["characters"]) == set(expected)
     assert manifest["voice_reference_root"] == str(series.resolve())
-    for character_id, reference in expected.items():
+    for character_id, expected_identity in expected.items():
         identity = manifest["voice_configs"][character_id]
         assert identity["engine"] == "qwen3_tts_cpp"
-        assert identity["reference_audio"] == reference
-        assert identity["reference_text"].strip()
-        assert identity["seed"] in {42, 73, 91, 117}
+        assert identity["reference_audio"] == expected_identity["reference_audio"]
+        assert identity["reference_text"] == expected_identity["reference_text"]
+        assert identity["seed"] == expected_identity["seed"]
     assert manifest["scenes"]
     assert sum(len(scene["dialogue"]) for scene in manifest["scenes"]) > 0
