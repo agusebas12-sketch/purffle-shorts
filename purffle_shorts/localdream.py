@@ -43,7 +43,7 @@ def _localdream_server(server: str) -> str:
             "Local Dream solo admite su API local en 127.0.0.1; no se permiten servidores remotos."
         )
     if parsed.port not in {None, 8081}:
-        raise VisualGenerationError("La API local de Local Dream usa el puerto 8081.")
+        raise LocalDreamError("La API local de Local Dream usa el puerto 8081.")
     return "http://127.0.0.1:8081"
 
 
@@ -89,17 +89,17 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
 
 def _validate_settings(width: int, height: int, steps: int, cfg: float, scheduler: str) -> None:
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (width, height, steps)):
-        raise VisualGenerationError("Ancho, alto y steps deben ser enteros.")
+        raise LocalDreamError("Ancho, alto y steps deben ser enteros.")
     if not (160 <= width <= 1024 and 160 <= height <= 1024):
-        raise VisualGenerationError("Local Dream: ancho y alto deben estar entre 160 y 1024 px.")
+        raise LocalDreamError("Local Dream: ancho y alto deben estar entre 160 y 1024 px.")
     if width % 8 or height % 8:
-        raise VisualGenerationError("Local Dream SD1.5 requiere ancho y alto múltiplos de 8.")
+        raise LocalDreamError("Local Dream SD1.5 requiere ancho y alto múltiplos de 8.")
     if not 1 <= steps <= 50:
-        raise VisualGenerationError("Local Dream: steps debe estar entre 1 y 50.")
+        raise LocalDreamError("Local Dream: steps debe estar entre 1 y 50.")
     if isinstance(cfg, bool) or not isinstance(cfg, (int, float)) or not 0.1 <= float(cfg) <= 20:
-        raise VisualGenerationError("Local Dream: CFG debe estar entre 0.1 y 20.")
+        raise LocalDreamError("Local Dream: CFG debe estar entre 0.1 y 20.")
     if not isinstance(scheduler, str) or scheduler not in SCHEDULERS:
-        raise VisualGenerationError(f"Scheduler no admitido por Local Dream: {scheduler}.")
+        raise LocalDreamError(f"Scheduler no admitido por Local Dream: {scheduler}.")
 
 
 def _events(response: Any):
@@ -128,17 +128,17 @@ def _decode_rgb(payload: dict) -> Image.Image:
     encoded = payload.get("image")
     width, height, channels = payload.get("width"), payload.get("height"), payload.get("channels", 3)
     if not isinstance(encoded, str):
-        raise VisualGenerationError("Local Dream no devolvió la imagen final en base64.")
+        raise LocalDreamError("Local Dream no devolvió la imagen final en base64.")
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (width, height, channels)):
-        raise VisualGenerationError("Local Dream devolvió dimensiones/canales no válidos.")
+        raise LocalDreamError("Local Dream devolvió dimensiones/canales no válidos.")
     if width < 1 or height < 1 or channels != 3 or width > 4096 or height > 4096:
-        raise VisualGenerationError("Local Dream devolvió dimensiones o formato RGB no admitidos.")
+        raise LocalDreamError("Local Dream devolvió dimensiones o formato RGB no admitidos.")
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise VisualGenerationError("La imagen base64 de Local Dream está dañada.") from exc
+        raise LocalDreamError("La imagen base64 de Local Dream está dañada.") from exc
     if len(raw) != width * height * channels:
-        raise VisualGenerationError("El tamaño de los píxeles RGB no coincide con las dimensiones declaradas.")
+        raise LocalDreamError("El tamaño de los píxeles RGB no coincide con las dimensiones declaradas.")
     return Image.frombytes("RGB", (width, height), raw)
 
 
@@ -164,9 +164,9 @@ def _request_image(
     token_data = token_response.json()
     count, maximum = token_data.get("count"), token_data.get("max_length", 77)
     if not isinstance(count, int) or not isinstance(maximum, int):
-        raise VisualGenerationError("Local Dream devolvió un recuento de tokens no válido.")
+        raise LocalDreamError("Local Dream devolvió un recuento de tokens no válido.")
     if count > maximum:
-        raise VisualGenerationError(
+        raise LocalDreamError(
             f"Prompt demasiado largo para Local Dream: {count}/{maximum} tokens CLIP. "
             "Acorta el prompt; no se ha generado ninguna imagen."
         )
@@ -195,16 +195,16 @@ def _request_image(
         try:
             event = json.loads(raw_data)
         except json.JSONDecodeError as exc:
-            raise VisualGenerationError("Local Dream devolvió un evento SSE JSON no válido.") from exc
+            raise LocalDreamError("Local Dream devolvió un evento SSE JSON no válido.") from exc
         kind = event.get("type", event_name)
         if kind == "error" or event_name == "error":
             errors.append(str(event.get("message", "error desconocido")))
         elif kind == "complete" or event_name == "complete":
             completed = event
     if errors:
-        raise VisualGenerationError("Local Dream no pudo generar la imagen: " + "; ".join(errors))
+        raise LocalDreamError("Local Dream no pudo generar la imagen: " + "; ".join(errors))
     if completed is None:
-        raise VisualGenerationError("Local Dream cerró el flujo sin un evento complete.")
+        raise LocalDreamError("Local Dream cerró el flujo sin un evento complete.")
     return _decode_rgb(completed), completed
 
 
@@ -213,39 +213,39 @@ def approve_localdream_assets(manifest_path: str | Path, asset_ids: list[str]) -
     """Approve only reviewed Local Dream assets whose current file still matches its recorded hash."""
     manifest_file = Path(manifest_path).expanduser().resolve()
     if not isinstance(asset_ids, list) or not asset_ids or any(not isinstance(item, str) or not item.strip() for item in asset_ids):
-        raise VisualGenerationError("Indica al menos un --approve-asset-id válido.")
+        raise LocalDreamError("Indica al menos un --approve-asset-id válido.")
     requested = set(asset_ids)
     try:
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
+        raise LocalDreamError(f"No se pudo leer asset-manifest.json: {exc}") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
-        raise VisualGenerationError("Se requiere asset-manifest schema_version=1.")
+        raise LocalDreamError("Se requiere asset-manifest schema_version=1.")
     matched: dict[str, dict] = {}
     for group in ("characters", "scenes"):
         entries = manifest.get(group, [])
         if not isinstance(entries, list):
-            raise VisualGenerationError(f"{group} debe ser una lista.")
+            raise LocalDreamError(f"{group} debe ser una lista.")
         for entry in entries:
             if isinstance(entry, dict) and entry.get("asset_id", entry.get("suggested_path")) in requested:
                 matched[str(entry.get("asset_id", entry.get("suggested_path")))] = entry
     missing = requested - set(matched)
     if missing:
-        raise VisualGenerationError("No existen estos asset_id: " + ", ".join(sorted(missing)))
+        raise LocalDreamError("No existen estos asset_id: " + ", ".join(sorted(missing)))
     for asset_id, entry in matched.items():
         if entry.get("provenance") != "generated_with_localdream_android":
-            raise VisualGenerationError(f"{asset_id} no es un recurso generado por Local Dream.")
+            raise LocalDreamError(f"{asset_id} no es un recurso generado por Local Dream.")
         if entry.get("approval_status") not in {"pending_review", "approved"}:
-            raise VisualGenerationError(f"{asset_id} no está pendiente de revisión.")
+            raise LocalDreamError(f"{asset_id} no está pendiente de revisión.")
         relative = entry.get("generated_path")
         if not isinstance(relative, str):
-            raise VisualGenerationError(f"{asset_id} no tiene generated_path.")
+            raise LocalDreamError(f"{asset_id} no tiene generated_path.")
         path = (manifest_file.parent / relative).resolve()
         if manifest_file.parent.resolve() not in path.parents or not path.is_file():
-            raise VisualGenerationError(f"El archivo de {asset_id} no existe o sale del paquete.")
+            raise LocalDreamError(f"El archivo de {asset_id} no existe o sale del paquete.")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != entry.get("sha256"):
-            raise VisualGenerationError(f"El hash de {asset_id} cambió; no se puede aprobar este archivo.")
+            raise LocalDreamError(f"El hash de {asset_id} cambió; no se puede aprobar este archivo.")
         with Image.open(path) as image:
             image.verify()
         entry["approval_status"] = "approved"
@@ -278,7 +278,7 @@ def generate_localdream_visual_assets(
     try:
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
+        raise LocalDreamError(f"No se pudo leer asset-manifest.json: {exc}") from exc
 
     selected = preview_cloudflare_visual_assets(manifest_file)
     if not selected:
@@ -293,7 +293,7 @@ def generate_localdream_visual_assets(
     for item in selected:
         asset = by_path.get(item["path"])
         if asset is None:
-            raise VisualGenerationError(f"El recurso {item['path']} no está declarado en el manifiesto.")
+            raise LocalDreamError(f"El recurso {item['path']} no está declarado en el manifiesto.")
         assets.append({
             "asset_id": str(asset.get("asset_id", item["path"])),
             "kind": str(asset.get("kind", "")),
@@ -316,7 +316,7 @@ def generate_localdream_visual_assets(
                 scheduler=scheduler, use_opencl=use_opencl, timeout=timeout,
             )
         except requests.RequestException as exc:
-            raise VisualGenerationError(
+            raise LocalDreamError(
                 f"No se pudo conectar con Local Dream para {asset['asset_id']}: {exc}. "
                 "Abre la app y espera a que el modelo termine de cargar."
             ) from exc
@@ -328,13 +328,13 @@ def generate_localdream_visual_assets(
 
                 image = _remove_magenta_key(image)
                 if image.getchannel("A").getextrema()[0] == 255:
-                    raise VisualGenerationError(
+                    raise LocalDreamError(
                         f"No se detectó el fondo magenta del sprite {asset['asset_id']}; "
                         "el recurso no se marcará como generado."
                     )
                 bounds = image.getchannel("A").getbbox()
                 if bounds is None:
-                    raise VisualGenerationError(f"El sprite {asset['asset_id']} quedó transparente.")
+                    raise LocalDreamError(f"El sprite {asset['asset_id']} quedó transparente.")
                 image = ImageOps.expand(image.crop(bounds), border=8, fill=(0, 0, 0, 0))
             elif asset["kind"] == "scene_keyframe":
                 image = ImageOps.fit(
