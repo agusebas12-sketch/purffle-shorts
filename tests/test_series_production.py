@@ -164,9 +164,10 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
         0.0, 1.0 / 30.5, 3.0 / 30.5,
     ])
     assert rendered_audio["characters"] == {
-        "lira": "es-MX-DaliaNeural",
-        "noah": "es-MX-JorgeNeural",
+        "lira": "purffle-lira-qwen3",
+        "noah": "purffle-noah-qwen3",
     }
+    assert {row["engine"] for row in rendered_audio["voice_configs"].values()} == {"qwen3_tts_cpp"}
     assert not list(tmp_path.glob(".motion-render-*.json"))
     assert not list(tmp_path.glob(".audio-render-*.json"))
 
