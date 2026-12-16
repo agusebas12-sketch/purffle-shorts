@@ -4,7 +4,6 @@ Each body part is a transparent PNG with a pivot. Child parts attach to a
 parent at an authored point; local rotations and offsets are interpolated
 between keyframes. Rendering is offline with Pillow and does not use AI APIs.
 """
-
 from __future__ import annotations
 
 import math
