@@ -146,8 +146,10 @@ Every new production pack now also includes `motion-manifest.json`. It is pre-po
 After placing the PNG backgrounds and transparent character sprites at the exact paths listed in `asset-manifest.json`, review the motion keyframes in `motion-manifest.json` and render from the production directory:
 
 ```bash
-purffle-shorts series animate --manifest motion-manifest.json --output renders/episode-motion.mp4
+purffle-shorts series animate --manifest motion-manifest.json --audio-timing audio-timing.json --output renders/episode-motion.mp4
 ```
+
+When a Qwen3 timing JSON is available, pass it with `--audio-timing audio-timing.json`; Purffle aligns measured scene durations and character dialogue intervals before rendering, then builds approximate Spanish mouth-viseme states for the explicitly assigned speaker. This does not claim phoneme-level alignment; the final result still depends on approved facial variants and a real character rig.
 
 The renderer rejects asset paths that escape the production directory. It is configured for short vertical episodes; each season must contain at least five planned chapters. The animation remains cut-out/layer motion; the manifest is an editable starting point, not a fully rigged character animation.
 
