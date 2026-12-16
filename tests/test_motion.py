@@ -457,3 +457,38 @@ def test_motion_renderer_refuses_to_overwrite_existing_output(
 
     assert protected.read_bytes() == b"previously approved video"
 
+def test_lip_sync_requires_explicit_speaker_identity(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 20), "red").save(tmp_path / "mouth.png")
+    manifest = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "hola", "start": 0.2, "end": 1.0},
+                {"speaker": "teo", "text": "sí", "start": 0.4, "end": 1.2},
+            ],
+            "layers": [{
+                "lip_sync_node": "mouth",
+                "rig": {
+                    "schema_version": 1,
+                    "width": 200,
+                    "height": 240,
+                    "nodes": [{
+                        "id": "mouth", "parent": None, "image": "mouth.png",
+                        "pivot": [20, 10],
+                        "variants": {"closed": "mouth.png", "open": "mouth.png"},
+                        "keyframes": [{"at": 0}, {"at": 1}],
+                    }],
+                },
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="necesita lip_sync_speaker"):
+        validate_manifest(manifest, tmp_path)
+
