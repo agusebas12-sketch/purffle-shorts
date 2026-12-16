@@ -100,7 +100,7 @@ def build_character_review(
             }],
         }],
     }
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     try:
         validated_width, validated_height, _, scenes = validate_manifest(manifest, root)
         samples = (0.0, 0.25, 0.5, 0.75, 1.0)
@@ -154,7 +154,7 @@ def build_character_review(
                 "joint integrity, character consistency, anime style, or artistic quality."
             ),
         }
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return output
     except Exception:
         for path in (video_path, sheet_path, report_path):
