@@ -40,7 +40,7 @@ Valores predeterminados conservadores para SD1.5:
 
 Se pueden ajustar con `--width`, `--height`, `--steps`, `--cfg` y `--scheduler`. El tamaño solicitado es para SD1.5 CPU/OpenCL; no se debe cambiar a NPU sin seleccionar primero en Local Dream la resolución exacta que exige ese modo.
 
-La integración cuenta tokens antes de cada generación y rechaza prompts que superen el límite CLIP informado por el backend. El flujo SSE se interpreta y el resultado RGB crudo se decodifica según las dimensiones devueltas por Local Dream. Los fondos se adaptan al lienzo 720×1280. Los sprites transparentes usan la clave magenta ya prevista por los prompts del proyecto; se debe revisar el recorte de bordes.
+Antes de contar tokens, Purffle elimina boilerplate repetido del manifiesto y conserva la descripción específica del personaje o plano; no recorta el texto arbitrariamente. La integración cuenta tokens antes de cada generación y rechaza prompts que superen el límite CLIP informado por el backend. El flujo SSE se interpreta y el resultado RGB crudo se decodifica según las dimensiones devueltas por Local Dream. Los fondos se adaptan al lienzo 720×1280. Los sprites transparentes usan la clave magenta ya prevista por los prompts del proyecto; se debe revisar el recorte de bordes.
 
 ## Trazabilidad y aprobación
 
