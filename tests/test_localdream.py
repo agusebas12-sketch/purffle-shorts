@@ -294,6 +294,17 @@ def test_localdream_character_sprite_uses_model_sheet_as_img2img_reference(tmp_p
     assert generation["reference_image"] == "assets/characters/mara-reference.png"
     assert generation["denoise_strength"] == 0.58
 
+def test_localdream_pose_prompt_preserves_the_requested_action():
+    prompt = _compact_localdream_prompt(
+        "Mara, short black hair, blue streak, amber eyes, navy jacket. "
+        "Peak expressive action pose: reaches sharply toward the radio.",
+        "transparent_character_pose",
+    )
+    assert "reaches sharply toward the radio" in prompt
+    assert "reference face, hair and outfit" in prompt
+    assert "pure magenta background RGB 255 0 255" in prompt
+
+
 def test_localdream_character_pose_uses_sprite_reference_and_matches_canvas_size(tmp_path: Path):
     from PIL import ImageDraw
 
