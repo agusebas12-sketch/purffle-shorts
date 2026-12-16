@@ -4,8 +4,6 @@ import subprocess
 
 import pytest
 
-from purffle_shorts.soundtrack import mix_approved_dialogue
-
 
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
@@ -14,6 +12,7 @@ needs_ffmpeg = pytest.mark.skipif(not FFMPEG or not FFPROBE, reason="FFmpeg/FFpr
 
 @needs_ffmpeg
 def test_mix_approved_dialogue_preserves_master_duration_and_does_not_mutate_inputs(tmp_path):
+    from purffle_shorts.soundtrack import mix_approved_dialogue
     voice = tmp_path / "approved-dialogue.wav"
     music = tmp_path / "score.wav"
     effect = tmp_path / "effect.wav"
