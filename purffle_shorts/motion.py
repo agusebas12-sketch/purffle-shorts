@@ -19,6 +19,7 @@ from PIL import Image, ImageOps
 from .animation_actions import build_spanish_viseme_keyframes
 from .camera_motion import CameraMotionError, apply_camera, prepare_camera
 from .rigging import RiggingError, prepare_rig, render_rig_frame
+from .visual_effects import VisualEffectsError, prepare_effects, render_effects
 
 _MAX_TOTAL_MANIFEST_RIG_PIXELS = 64 * 1024 * 1024
 
@@ -308,9 +309,14 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             camera = prepare_camera(scene.get("camera"))
         except CameraMotionError as exc:
             raise MotionRenderError(f"Cámara no válida en escena {index}: {exc}") from exc
+        try:
+            effects = prepare_effects(scene.get("effects"))
+        except VisualEffectsError as exc:
+            raise MotionRenderError(f"Efectos no válidos en escena {index}: {exc}") from exc
         prepared.append({
             "duration": duration, "animation_duration": animation_duration,
-            "background": background, "layers": clean_layers, "camera": camera,
+            "background": background, "layers": clean_layers,
+            "camera": camera, "effects": effects,
         })
     return width, height, fps, prepared
 
@@ -341,6 +347,7 @@ def compose_frame(
     size: tuple[int, int],
     asset_cache: dict | None = None,
     camera: dict | None = None,
+    effects: list[dict] | None = None,
 ) -> Image.Image:
     """Compose one frame, optionally reusing decoded and resized source assets."""
     width, height = size
@@ -428,6 +435,8 @@ def compose_frame(
             transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
         )
     rendered = canvas.convert("RGB")
+    if effects:
+        rendered = render_effects(rendered, effects, progress)
     if camera is not None:
         rendered = apply_camera(rendered, camera, progress)
     return rendered
@@ -477,7 +486,7 @@ def render_motion_manifest(
                 progress = min(index / max(1, animation_frames - 1), 1.0)
                 frame = compose_frame(
                     scene["background"], scene["layers"], progress,
-                    (width, height), asset_cache, scene["camera"],
+                    (width, height), asset_cache, scene["camera"], scene["effects"],
                 )
                 process.stdin.write(frame.tobytes())
         process.stdin.close()

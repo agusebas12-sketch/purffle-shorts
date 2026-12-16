@@ -604,3 +604,74 @@ def test_manifest_rejects_camera_shake_that_runs_past_scene_end(tmp_path: Path):
     }
     with pytest.raises(MotionRenderError, match="Cámara no válida"):
         validate_manifest(data, tmp_path)
+
+
+def test_manifest_renders_seeded_environmental_and_action_effects(tmp_path: Path):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 160, "height": 160, "fps": 12,
+        "scenes": [{
+            "duration": 2, "background": "bg.png", "layers": [],
+            "effects": [
+                {"type": "rain", "at": 0, "duration": 1, "count": 24, "seed": 73},
+                {"type": "magic", "at": 0.2, "duration": 0.6, "count": 18, "seed": 91},
+            ],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    effects = scenes[0]["effects"]
+    first = compose_frame(scenes[0]["background"], [], 0.5, (width, height), effects=effects)
+    second = compose_frame(scenes[0]["background"], [], 0.5, (width, height), effects=effects)
+    assert first.tobytes() == second.tobytes()
+    assert first.tobytes() != Image.new("RGB", (width, height), "navy").tobytes()
+
+
+@pytest.mark.parametrize("effects", [
+    [{"type": "unknown"}],
+    [{"type": "rain", "count": 257}],
+    [{"type": "rain", "count": 256}, {"type": "snow", "count": 257}],
+    [{"type": "flash", "at": 0.9, "duration": 0.2}],
+    [{"type": "dust", "region": {"x": 0.8, "width": 0.4}}],
+    [{"type": "fire", "seed": True}],
+    [{"type": "smoke", "color": "red"}],
+])
+def test_manifest_rejects_invalid_or_unbounded_visual_effects(tmp_path: Path, effects):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 160, "height": 160,
+        "scenes": [{"duration": 2, "background": "bg.png", "layers": [], "effects": effects}],
+    }
+    with pytest.raises(MotionRenderError, match="Efectos no válidos"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_without_effects_keeps_static_frame_unchanged(tmp_path: Path):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 160, "height": 160,
+        "scenes": [{"duration": 2, "background": "bg.png", "layers": []}],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    frame = compose_frame(scenes[0]["background"], [], 0.5, (width, height), effects=scenes[0]["effects"])
+    assert frame.getpixel((80, 80)) == (0, 0, 128)
+
+
+@pytest.mark.parametrize("kind", [
+    "rain", "snow", "smoke", "dust", "fire", "water", "electricity",
+    "magic", "energy", "explosion", "speed_lines", "impact", "flash",
+])
+def test_each_visual_effect_type_renders(tmp_path: Path, kind: str):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 160, "height": 160,
+        "scenes": [{
+            "duration": 2, "background": "bg.png", "layers": [],
+            "effects": [{"type": kind, "at": 0, "duration": 1, "count": 12, "seed": 17}],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    frame = compose_frame(
+        scenes[0]["background"], [], 0.5, (width, height),
+        effects=scenes[0]["effects"],
+    )
+    assert frame.tobytes() != Image.new("RGB", (width, height), "navy").tobytes()
