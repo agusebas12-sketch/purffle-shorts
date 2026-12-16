@@ -507,3 +507,27 @@ def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Pa
     assert identity["reference_text"] == "Texto exacto de la referencia sintética."
     assert identity["seed"] == 42
     assert manifest["voice_reference_root"] == str(tmp_path.resolve())
+
+
+def test_qwen3_production_guard_preserves_episode_001_approved_audio_v2(tmp_path: Path):
+    series = tmp_path / "series"
+    production_dir = series / "episodes" / "episode-001" / "production"
+    production_dir.mkdir(parents=True)
+    _package(production_dir)
+    registry = {
+        "schema_version": 1,
+        "characters": {
+            "mara": {
+                "voice_id": "purffle-mara-qwen3-base-v1",
+                "engine": "qwen3_tts_cpp",
+                "reference_audio": "voices/qwen3-tts/references/mara.wav",
+                "reference_text": "Referencia sintética.",
+                "seed": 42,
+            }
+        },
+    }
+    (series / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
+    output = production_dir / "renders" / "episode-001.mp4"
+    with pytest.raises(SeriesProductionError, match="E001 está protegido"):
+        produce_episode(production_dir, output)
+    assert not output.exists()
