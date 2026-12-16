@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from purffle_shorts import rigging as rigging_module
 from purffle_shorts.rigging import RiggingError, prepare_rig, render_rig_frame
 
 
@@ -161,3 +162,48 @@ def test_rig_limits_part_count_and_image_dimensions(tmp_path: Path):
     }
     with pytest.raises(RiggingError, match="límite seguro"):
         prepare_rig(data, tmp_path)
+
+
+
+def test_rig_enforces_total_decoded_image_budget(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(rigging_module, "_MAX_TOTAL_RIG_PIXELS", 5000)
+    _part(tmp_path / "base.png", "red")
+    _part(tmp_path / "mouth-open.png", "blue")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "head", "parent": None, "image": "base.png",
+            "pivot": [20, 40],
+            "variants": {"open": "mouth-open.png"},
+            "state_keyframes": [
+                {"at": 0, "state": "open"}, {"at": 1, "state": "open"}
+            ],
+            "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    with pytest.raises(RiggingError, match="presupuesto total de 32 MP"):
+        prepare_rig(data, tmp_path)
+
+
+def test_rig_transform_cache_respects_byte_budget(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(rigging_module, "_MAX_RIG_TRANSFORM_CACHE_BYTES", 1)
+    rig = prepare_rig(_rig(tmp_path), tmp_path)
+    cache = {}
+    frame = render_rig_frame(rig, 0.0, cache)
+    assert frame.getbbox() is not None
+    assert cache["rig-transforms"] == {}
+
+
+def test_root_breathing_action_uses_small_normalized_canvas_offsets(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40], "action": {"name": "breathing", "cycles": 1},
+        }],
+    }
+    rig = prepare_rig(data, tmp_path)
+    frames = rig["nodes"]["torso"]["keyframes"]
+    assert max(abs(frame["y"]) for frame in frames) <= 2 / 240
+    assert any(frame["y"] < 0 for frame in frames)
