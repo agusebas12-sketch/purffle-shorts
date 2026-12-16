@@ -89,7 +89,6 @@ def test_series_produce_season_requires_explicit_upload_opt_in():
     assert args.upload is True
 
 
-
 def test_series_visuals_defaults_to_offline_preflight(monkeypatch, capsys):
     from purffle_shorts import cli
 
