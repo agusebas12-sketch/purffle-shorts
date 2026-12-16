@@ -388,8 +388,8 @@ def compose_frame(
             centering=(0.5, 0.5),
         ).convert("RGBA")
     canvas = cache[background_key].copy()
-    background_shift_x = -(background_parallax - 1.0) * camera_sample["x"] * width
-    background_shift_y = -(background_parallax - 1.0) * camera_sample["y"] * height
+    background_shift_x = (background_parallax - 1.0) * camera_sample["x"] * width
+    background_shift_y = (background_parallax - 1.0) * camera_sample["y"] * height
     if background_shift_x or background_shift_y:
         canvas = canvas.transform(
             size, Image.Transform.AFFINE,
@@ -455,10 +455,10 @@ def compose_frame(
             transformed = transform_cache[transform_key]
         parallax = layer.get("parallax", 1.0)
         # The final camera transform moves every pixel by -camera offset. Apply
-        # the inverse differential offset here so each layer travels at its
-        # authored depth while the default factor (1) remains unchanged.
-        center_x = round(pose["x"] * width - (parallax - 1.0) * camera_sample["x"] * width)
-        center_y = round(pose["y"] * height - (parallax - 1.0) * camera_sample["y"] * height)
+        # the differential offset here so each layer travels at its authored
+        # depth while the default factor (1) remains unchanged.
+        center_x = round(pose["x"] * width + (parallax - 1.0) * camera_sample["x"] * width)
+        center_y = round(pose["y"] * height + (parallax - 1.0) * camera_sample["y"] * height)
         canvas.alpha_composite(
             transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
         )
