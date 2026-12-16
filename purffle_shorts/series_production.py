@@ -61,7 +61,7 @@ def build_audio_manifest(
 
     characters: dict[str, str] = {}
     voice_configs: dict[str, dict[str, Any]] = {}
-    for index, row in enumerate(voice_rows):
+    for row in voice_rows:
         if not isinstance(row, dict):
             raise SeriesProductionError("Entrada de voz de personaje no válida.")
         character_id = row.get("character_id")
