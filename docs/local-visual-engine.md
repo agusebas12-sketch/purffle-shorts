@@ -68,3 +68,54 @@ Repite --approve-asset-id para cada recurso revisado. La aprobación comprueba q
 2. Ampliar el renderer 2D con jerarquías de huesos/pivotes, ciclos de movimiento y poses reutilizables, manteniendo FFmpeg/Pillow como renderizador offline.
 3. Añadir sincronización labial por visemas a partir del timing Qwen3 y variantes de boca aprobadas.
 4. Evaluar un proveedor de vídeo generativo opcional solo cuando existan datos reales de compatibilidad y coste. No descargar modelos grandes ni habilitar inferencia remota por defecto.
+
+
+## Rig 2D jerárquico (primera implementación)
+
+El renderer ahora admite una capa `rig` dentro de `motion-manifest.json`, además de los sprites planos existentes. Un rig se compone de PNG transparentes independientes (por ejemplo, torso, cabeza, brazo superior, antebrazo y mano). Cada parte define su pivote; las partes hijas se conectan a un punto `attach` del padre. Las rotaciones y pequeños desplazamientos locales se interpolan con smoothstep a lo largo de la escena. El árbol se valida antes de renderizar: una sola raíz, padres existentes, sin ciclos, rutas confinadas al paquete y keyframes completos.
+
+Ejemplo esquemático de una capa:
+
+```json
+{
+  "rig": {
+    "schema_version": 1,
+    "width": 720,
+    "height": 1280,
+    "root_position": [0.5, 0.72],
+    "nodes": [
+      {
+        "id": "torso",
+        "parent": null,
+        "image": "assets/characters/mara/torso.png",
+        "pivot": [180, 260],
+        "z": 0,
+        "keyframes": [
+          {"at": 0, "rotation": 0},
+          {"at": 1, "rotation": 0}
+        ]
+      },
+      {
+        "id": "arm-upper",
+        "parent": "torso",
+        "image": "assets/characters/mara/arm-upper.png",
+        "pivot": [35, 18],
+        "attach": [145, 105],
+        "z": 2,
+        "keyframes": [
+          {"at": 0, "rotation": -18},
+          {"at": 1, "rotation": 22}
+        ]
+      }
+    ]
+  },
+  "keyframes": [
+    {"at": 0, "x": 0.5, "y": 0.72},
+    {"at": 1, "x": 0.5, "y": 0.72}
+  ]
+}
+```
+
+Los valores de pivote y attach se expresan en píxeles de los PNG de cada parte. La posición raíz y los desplazamientos locales de keyframes son proporcionales al lienzo cuando corresponda; las rotaciones se expresan en grados. El orden de composición usa `z`. El rig se renderiza como una capa RGBA y el renderer de escenas aplica después posición, escala y rotación globales.
+
+Esta primera versión proporciona jerarquía y movimiento articulado básico; no genera automáticamente recortes corporales ni crea actuaciones complejas. Los PNG por partes, pivotes, puntos de unión y curvas de movimiento deben estar preparados en el paquete. El siguiente paso es añadir plantillas de acciones reutilizables (respirar, parpadear, hablar, girar cabeza y gesticular), sincronización de boca con los tiempos Qwen3 y pruebas visuales con personajes reales. No se han creado ni aprobado sprites de Mara ni de ningún otro personaje.
