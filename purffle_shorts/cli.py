@@ -404,7 +404,15 @@ def cmd_series_visuals(args, settings: Settings) -> int:
         if args.provider is None and not args.dry_run:
             print("Modo seguro: solo inspección. Para generar, elige explícitamente --provider comfyui o --provider cloudflare.")
         return 0
-    if args.provider == "cloudflare":
+    if args.provider == "localdream":
+        from .localdream import generate_localdream_visual_assets
+        generated = generate_localdream_visual_assets(
+            args.manifest, server=args.localdream_server, negative_prompt=args.negative_prompt,
+            width=args.width, height=args.height, steps=args.steps, cfg=args.cfg,
+            scheduler=args.scheduler, use_opencl=args.use_opencl, timeout=args.timeout,
+        )
+        provider_name = "Local Dream en Android (loopback, sin nube)"
+    elif args.provider == "cloudflare":
         from .visuals import generate_cloudflare_visual_assets
         generated = generate_cloudflare_visual_assets(args.manifest)
         provider_name = "Cloudflare Workers AI (FLUX.1 Schnell)"
@@ -1179,10 +1187,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     vis = series_sub.add_parser("visuals", help="preview pending artwork; generation requires an explicit provider")
     vis.add_argument("--manifest", required=True, help="asset-manifest.json from production-pack")
-    vis.add_argument("--provider", choices=["cloudflare", "comfyui"], help="explicit provider; omitted means offline preflight only")
+    vis.add_argument("--provider", choices=["localdream", "comfyui", "cloudflare"], help="explicit provider; omitted means offline preflight only")
     vis.add_argument("--dry-run", action="store_true", help="list selected assets without network calls or quota use")
     vis.add_argument("--workflow", help="ComfyUI workflow exported in API format (required for comfyui)")
     vis.add_argument("--server", default="http://127.0.0.1:8188")
+    vis.add_argument("--localdream-server", default="http://127.0.0.1:8081", help="Local Dream loopback API (same Android device)")
+    vis.add_argument("--width", type=int, default=384, help="Local Dream SD1.5 width (multiple of 8)")
+    vis.add_argument("--height", type=int, default=672, help="Local Dream SD1.5 height (multiple of 8)")
+    vis.add_argument("--steps", type=int, default=20, help="Local Dream sampling steps")
+    vis.add_argument("--cfg", type=float, default=7.0, help="Local Dream CFG scale")
+    vis.add_argument("--scheduler", default="dpm_karras", help="Local Dream scheduler; default matches DPM++ 2M + Karras")
+    vis.add_argument("--use-opencl", action="store_true", help="opt in to Local Dream OpenCL on CPU mode")
     vis.add_argument("--positive-node", default="6", help="workflow node ID for positive prompt")
     vis.add_argument("--negative-node", default="7", help="workflow node ID for negative prompt")
     vis.add_argument("--negative-prompt", default="text, watermark, logo, low quality, malformed anatomy, extra limbs")
