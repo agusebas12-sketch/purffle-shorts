@@ -146,3 +146,18 @@ def test_motion_manifest_rejects_mixed_rig_and_flat_sprite(tmp_path: Path):
     }
     with pytest.raises(MotionRenderError, match="no puede combinarse"):
         validate_manifest(manifest, tmp_path)
+
+
+def test_rig_limits_part_count_and_image_dimensions(tmp_path: Path):
+    with pytest.raises(RiggingError, match="entre 1 y 64"):
+        prepare_rig({"schema_version": 1, "nodes": [{}] * 65}, tmp_path)
+    Image.new("RGBA", (4097, 1), "red").save(tmp_path / "oversized.png")
+    data = {
+        "schema_version": 1,
+        "nodes": [{
+            "id": "part", "parent": None, "image": "oversized.png",
+            "pivot": [0, 0], "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    with pytest.raises(RiggingError, match="límite seguro"):
+        prepare_rig(data, tmp_path)
