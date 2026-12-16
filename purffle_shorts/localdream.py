@@ -18,11 +18,8 @@ from typing import Any
 import requests
 from PIL import Image, ImageOps
 
-from .visuals import (
-    VisualGenerationError,
-    _new_output,
-    preview_cloudflare_visual_assets,
-)
+class LocalDreamError(ValueError):
+    """Raised when the on-device Local Dream provider cannot complete safely."""
 
 
 DEFAULT_SERVER = "http://127.0.0.1:8081"
@@ -41,7 +38,7 @@ def _localdream_server(server: str) -> str:
 
     parsed = urlparse(server)
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-        raise VisualGenerationError(
+        raise LocalDreamError(
             "Local Dream solo admite su API local en 127.0.0.1; no se permiten servidores remotos."
         )
     if parsed.port not in {None, 8081}:
@@ -272,6 +269,8 @@ def generate_localdream_visual_assets(
     session=requests,
 ) -> list[Path]:
     """Generate pending assets through Local Dream on the same Android device."""
+    from .visuals import _new_output, preview_cloudflare_visual_assets
+
     _validate_settings(width, height, steps, cfg, scheduler)
     base_url = _localdream_server(server)
     manifest_file = Path(manifest_path).expanduser().resolve()
