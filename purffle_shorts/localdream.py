@@ -46,7 +46,7 @@ def _localdream_server(server: str) -> str:
         )
     if parsed.port not in {None, 8081}:
         raise VisualGenerationError("La API local de Local Dream usa el puerto 8081.")
-    return f"http://127.0.0.1:8081"
+    return "http://127.0.0.1:8081"
 
 
 def _validate_settings(width: int, height: int, steps: int, cfg: float, scheduler: str) -> None:
@@ -60,7 +60,7 @@ def _validate_settings(width: int, height: int, steps: int, cfg: float, schedule
         raise VisualGenerationError("Local Dream: steps debe estar entre 1 y 50.")
     if isinstance(cfg, bool) or not isinstance(cfg, (int, float)) or not 0.1 <= float(cfg) <= 20:
         raise VisualGenerationError("Local Dream: CFG debe estar entre 0.1 y 20.")
-    if scheduler not in SCHEDULERS:
+    if not isinstance(scheduler, str) or scheduler not in SCHEDULERS:
         raise VisualGenerationError(f"Scheduler no admitido por Local Dream: {scheduler}.")
 
 
@@ -189,8 +189,8 @@ def approve_localdream_assets(manifest_path: str | Path, asset_ids: list[str]) -
         if not isinstance(entries, list):
             raise VisualGenerationError(f"{group} debe ser una lista.")
         for entry in entries:
-            if isinstance(entry, dict) and entry.get("asset_id") in requested:
-                matched[str(entry["asset_id"])] = entry
+            if isinstance(entry, dict) and entry.get("asset_id", entry.get("suggested_path")) in requested:
+                matched[str(entry.get("asset_id", entry.get("suggested_path")))] = entry
     missing = requested - set(matched)
     if missing:
         raise VisualGenerationError("No existen estos asset_id: " + ", ".join(sorted(missing)))
@@ -332,7 +332,12 @@ def generate_localdream_visual_assets(
             },
         })
         temporary = manifest_file.with_name(manifest_file.name + ".tmp")
-        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(manifest_file)
+        try:
+            temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            temporary.replace(manifest_file)
+        except OSError:
+            temporary.unlink(missing_ok=True)
+            output.unlink(missing_ok=True)
+            raise
         generated.append(output)
     return generated
