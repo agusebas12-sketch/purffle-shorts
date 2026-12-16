@@ -277,7 +277,7 @@ def generate_localdream_visual_assets(
     session=requests,
 ) -> list[Path]:
     """Generate pending assets through Local Dream on the same Android device."""
-    from .visuals import _new_output, preview_cloudflare_visual_assets
+    from .visuals import VisualGenerationError, _new_output, preview_cloudflare_visual_assets
 
     _validate_settings(width, height, steps, cfg, scheduler)
     base_url = _localdream_server(server)
@@ -287,7 +287,10 @@ def generate_localdream_visual_assets(
     except (OSError, json.JSONDecodeError) as exc:
         raise LocalDreamError(f"No se pudo leer asset-manifest.json: {exc}") from exc
 
-    selected = preview_cloudflare_visual_assets(manifest_file)
+    try:
+        selected = preview_cloudflare_visual_assets(manifest_file)
+    except VisualGenerationError as exc:
+        raise LocalDreamError(str(exc)) from exc
     if not selected:
         return []
     by_path = {
@@ -311,7 +314,10 @@ def generate_localdream_visual_assets(
 
     # Check every destination before the first local request, so a partial batch
     # cannot overwrite or silently replace any existing/approved art.
-    outputs = {asset["path"]: _new_output(manifest_file.parent, asset["path"]) for asset in assets}
+    try:
+        outputs = {asset["path"]: _new_output(manifest_file.parent, asset["path"]) for asset in assets}
+    except VisualGenerationError as exc:
+        raise LocalDreamError(str(exc)) from exc
     generated: list[Path] = []
     for asset in assets:
         prompt = _compact_localdream_prompt(asset["prompt"], asset["kind"])[:4096]
