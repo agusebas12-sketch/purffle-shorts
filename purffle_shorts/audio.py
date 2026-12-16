@@ -398,7 +398,6 @@ def render_dialogue_audio(
                 target = work / f"dialogue-{clip_index:04d}.mp3"
                 character_id = line["character_id"]
                 voice = data["characters"][character_id]
-                profile = prepared["voice_profiles"].get(character_id, {})
                 voice_config = prepared["voice_configs"].get(character_id, {})
                 if synthesize is None:
                     # Qwen3 is the only production synthesis engine; errors are fatal.
