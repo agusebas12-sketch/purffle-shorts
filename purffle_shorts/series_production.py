@@ -34,10 +34,8 @@ def build_audio_manifest(
     motion_manifest_path: str | Path,
     output_path: str | Path,
     *,
-    default_voice: str = "es-MX-DaliaNeural",
-    alternate_voice: str = "es-MX-JorgeNeural",
 ) -> Path:
-    """Convert the production-pack audio plan into the executable audio schema."""
+    """Convert the production-pack audio plan using only the approved Qwen3 registry."""
     audio_plan_path = Path(audio_plan_path).expanduser().resolve()
     motion_manifest_path = Path(motion_manifest_path).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
@@ -287,8 +285,6 @@ def produce_episode(
     negative_node: str = "7",
     timeout: int = 900,
     allow_remote: bool = False,
-    default_voice: str = "es-MX-DaliaNeural",
-    alternate_voice: str = "es-MX-JorgeNeural",
 ) -> Path:
     """Generate (optionally), animate, voice and mux one episode without publishing."""
     if format != "short":
@@ -380,7 +376,6 @@ def produce_episode(
     render_manifest = root / f".motion-render-{format}.json"
     audio_manifest = build_audio_manifest(
         required["audio"], required["motion"], root / f".audio-render-{format}.json",
-        default_voice=default_voice, alternate_voice=alternate_voice,
     )
     timing_manifest = root / f".audio-timing-{format}.json"
     from .audio import render_dialogue_audio
