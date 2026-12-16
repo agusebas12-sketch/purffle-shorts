@@ -35,6 +35,104 @@ def _number(value: Any, label: str, minimum: float, maximum: float) -> float:
     return result
 
 
+def apply_audio_timing(data: dict, timing: dict) -> dict:
+    """Return a motion manifest aligned to measured Qwen3 dialogue and scene timings."""
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise MotionRenderError("Se requiere un manifiesto motion schema_version=1.")
+    if not isinstance(timing, dict):
+        raise MotionRenderError("El archivo de timing de audio debe ser un objeto JSON.")
+    motion_scenes = data.get("scenes")
+    audio_scenes = timing.get("scenes")
+    dialogue = timing.get("dialogue")
+    if not isinstance(motion_scenes, list) or not motion_scenes:
+        raise MotionRenderError("El manifiesto de movimiento necesita escenas.")
+    if any(not isinstance(scene, dict) for scene in motion_scenes):
+        raise MotionRenderError("Cada escena del manifiesto de movimiento debe ser un objeto.")
+    if not isinstance(audio_scenes, list) or len(audio_scenes) != len(motion_scenes):
+        raise MotionRenderError("El timing de audio debe contener exactamente las mismas escenas que el manifiesto.")
+    if not isinstance(dialogue, list):
+        raise MotionRenderError(
+            "El timing no contiene dialogue con tiempos por intervención. "
+            "Vuelve a generar el audio con la versión actual de Purffle."
+        )
+
+    aligned = copy.deepcopy(data)
+    ordered_timings: list[dict] = [None] * len(motion_scenes)
+    for entry in audio_scenes:
+        if not isinstance(entry, dict):
+            raise MotionRenderError("Cada escena del timing de audio debe ser un objeto.")
+        raw_index = entry.get("scene_index")
+        if isinstance(raw_index, bool) or not isinstance(raw_index, (int, float)) or not float(raw_index).is_integer():
+            raise MotionRenderError("scene_index del timing debe ser un entero.")
+        index = int(raw_index)
+        if not 0 <= index < len(motion_scenes) or ordered_timings[index] is not None:
+            raise MotionRenderError("scene_index del timing está fuera de rango o repetido.")
+        start = _number(entry.get("start"), f"audio_timing.scenes[{index}].start", 0, 86400)
+        duration = _number(entry.get("duration"), f"audio_timing.scenes[{index}].duration", 0.5, 900)
+        ordered_timings[index] = {"start": start, "duration": duration}
+
+    cursor = 0.0
+    for index, entry in enumerate(ordered_timings):
+        if entry is None:
+            raise MotionRenderError(f"Falta el timing de la escena {index}.")
+        if abs(entry["start"] - cursor) > 0.05:
+            raise MotionRenderError("Los tiempos de escena de audio no son contiguos o están desordenados.")
+        aligned["scenes"][index]["duration"] = entry["duration"]
+        if "animation_duration" in aligned["scenes"][index]:
+            if _number(
+                aligned["scenes"][index]["animation_duration"],
+                f"scene[{index}].animation_duration", 0.5, 900,
+            ) > entry["duration"]:
+                raise MotionRenderError(
+                    f"animation_duration de la escena {index} supera la duración medida del audio."
+                )
+        aligned["scenes"][index]["dialogue"] = []
+        cursor = entry["start"] + entry["duration"]
+
+    declared_total = _number(timing.get("duration"), "audio_timing.duration", 0.5, 900)
+    if abs(declared_total - cursor) > 0.05:
+        raise MotionRenderError("La duración total del timing no coincide con sus escenas.")
+
+    for line_index, line in enumerate(dialogue):
+        if not isinstance(line, dict):
+            raise MotionRenderError(f"dialogue[{line_index}] debe ser un objeto.")
+        raw_index = line.get("scene_index")
+        if isinstance(raw_index, bool) or not isinstance(raw_index, (int, float)) or not float(raw_index).is_integer():
+            raise MotionRenderError(f"dialogue[{line_index}].scene_index debe ser un entero.")
+        index = int(raw_index)
+        if not 0 <= index < len(ordered_timings):
+            raise MotionRenderError(f"dialogue[{line_index}] referencia una escena inexistente.")
+        speaker = line.get("character_id")
+        text = line.get("text")
+        if not isinstance(speaker, str) or not speaker.strip():
+            raise MotionRenderError(f"dialogue[{line_index}] necesita character_id.")
+        if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+            raise MotionRenderError(f"dialogue[{line_index}] necesita texto de 1 a 2000 caracteres.")
+        start = _number(line.get("start"), f"dialogue[{line_index}].start", 0, 86400)
+        end = _number(line.get("end"), f"dialogue[{line_index}].end", 0, 86400)
+        scene_timing = ordered_timings[index]
+        scene_end = scene_timing["start"] + scene_timing["duration"]
+        if end <= start or start < scene_timing["start"] - 0.05 or end > scene_end + 0.05:
+            raise MotionRenderError(f"dialogue[{line_index}] queda fuera de los límites de su escena.")
+        aligned["scenes"][index]["dialogue"].append({
+            "speaker": speaker, "text": text, "start": start, "end": end,
+        })
+
+    for index, scene in enumerate(aligned["scenes"]):
+        if len(scene["dialogue"]) > 500:
+            raise MotionRenderError(f"La escena {index} supera el límite de 500 intervenciones.")
+        intervals: dict[str, list[tuple[float, float]]] = {}
+        for line in scene["dialogue"]:
+            intervals.setdefault(line["speaker"], []).append((line["start"], line["end"]))
+        for speaker, spans in intervals.items():
+            spans.sort()
+            if any(current[0] < previous[1] for previous, current in zip(spans, spans[1:])):
+                raise MotionRenderError(
+                    f"Las intervenciones de {speaker} se solapan en la escena {index}."
+                )
+    return aligned
+
+
 def _keyframes(layer: dict) -> list[dict]:
     frames = layer.get("keyframes")
     if not isinstance(frames, list) or len(frames) < 2:
@@ -325,7 +423,10 @@ def compose_frame(
         )
     return canvas.convert("RGB")
 
-def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -> Path:
+def render_motion_manifest(
+    manifest_path: str | Path, output_path: str | Path, *,
+    audio_timing_path: str | Path | None = None,
+) -> Path:
     """Render a motion manifest to MP4 with the local FFmpeg binary."""
     manifest_path = Path(manifest_path).expanduser().resolve()
     requested_output = Path(output_path).expanduser()
@@ -338,6 +439,13 @@ def render_motion_manifest(manifest_path: str | Path, output_path: str | Path) -
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise MotionRenderError(f"No se pudo leer el manifiesto: {exc}") from exc
+    if audio_timing_path is not None:
+        timing_path = Path(audio_timing_path).expanduser().resolve()
+        try:
+            timing = json.loads(timing_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise MotionRenderError(f"No se pudo leer el timing de audio: {exc}") from exc
+        data = apply_audio_timing(data, timing)
     width, height, fps, scenes = validate_manifest(data, manifest_path.parent)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:

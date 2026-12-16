@@ -202,3 +202,20 @@ La preparación del rig limita cada PNG a 16 megapíxeles y cada rig a 32 megap�
 
 El renderizador de movimiento rechaza cualquier destino MP4 que ya exista (incluidos enlaces simbólicos) y FFmpeg se ejecuta en modo de no sobrescritura. Si un vídeo anterior ya está en la ruta elegida, se debe seleccionar una ruta nueva; el render no reemplaza ni modifica el archivo existente.
 
+
+## Sincronización con el timing real de Qwen3
+
+La producción de audio exporta un informe JSON con duración y comienzo medidos de cada escena, además de cada intervención (`scene_index`, `character_id`, `text`, `start`, `end`). El renderer puede consumir ese informe directamente para ajustar la duración de las escenas y crear las pistas aproximadas de boca del personaje correcto.
+
+Genera primero el audio con la versión actual de Purffle y conserva el archivo de timing nuevo. Después ejecuta:
+
+```bash
+python scripts/render_motion_with_audio_timing.py \
+  production/series/el-ultimo-color-del-cielo/episodes/episode-001/production/motion-manifest.json \
+  /ruta/al/audio-timing-qwen3.json \
+  /ruta/nueva/episode-001-timed.mp4
+```
+
+El adaptador no modifica el manifiesto original ni el informe de audio. Rechaza informes antiguos sin intervenciones de diálogo, escenas que no coinciden, índices duplicados, tiempos fuera de escena y solapamientos del mismo personaje. Los tiempos se toman de las duraciones reales medidas por FFprobe, no se estiman a partir de la duración nominal del guion.
+
+Los informes `audio-timing-v2.json` antiguos que solo contienen duraciones de escena no incluyen el texto ni los intervalos por personaje; deben regenerarse con `render_dialogue_audio(..., timing_output=...)`. La sincronización de boca continúa siendo aproximada por grafemas, no alineación fonética exacta.
