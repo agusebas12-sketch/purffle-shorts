@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +88,81 @@ def _synthesize_chatterbox(
         raise AudioProductionError(f"Falló la síntesis Chatterbox: {exc}") from exc
 
 
+def _synthesize_qwen3_tts(
+    text: str, destination: Path, *, reference_audio: Path,
+    reference_text: str, seed: int,
+) -> None:
+    """Synthesize Spanish dialogue with the locally installed Qwen3-TTS Base ICL engine."""
+    binary = os.environ.get("PURFFLE_QWEN3_TTS_BIN") or shutil.which("qwen-tts")
+    model = os.environ.get("PURFFLE_QWEN3_TTS_MODEL")
+    codec = os.environ.get("PURFFLE_QWEN3_TTS_CODEC")
+    missing = [name for name, value in (
+        ("PURFFLE_QWEN3_TTS_BIN (o qwen-tts en PATH)", binary),
+        ("PURFFLE_QWEN3_TTS_MODEL", model),
+        ("PURFFLE_QWEN3_TTS_CODEC", codec),
+    ) if not value]
+    if missing:
+        raise AudioProductionError("Falta configurar Qwen3-TTS local: " + ", ".join(missing) + ".")
+    if not Path(binary).is_file() or not os.access(binary, os.X_OK):
+        raise AudioProductionError(f"El ejecutable Qwen3-TTS no existe o no es ejecutable: {binary}")
+    for label, value in (("modelo Base", model), ("codec/tokenizer", codec)):
+        if not Path(value).is_file():
+            raise AudioProductionError(f"No existe el {label} Qwen3-TTS: {value}")
+    if not reference_audio.is_file():
+        raise AudioProductionError(f"No existe la referencia sintética aprobada: {reference_audio}")
+    try:
+        with wave.open(str(reference_audio), "rb") as wav:
+            valid_wav = (
+                wav.getnchannels() == 1 and wav.getframerate() == 24000
+                and wav.getsampwidth() == 2 and wav.getnframes() > 0
+            )
+    except (OSError, wave.Error) as exc:
+        raise AudioProductionError(f"La referencia Qwen3 no es un WAV PCM válido: {exc}") from exc
+    if not valid_wav:
+        raise AudioProductionError("La referencia Qwen3 debe ser WAV PCM mono, 24 kHz y 16-bit.")
+    if not isinstance(reference_text, str) or not reference_text.strip():
+        raise AudioProductionError("Qwen3 necesita el texto exacto de la referencia vocal.")
+    wav_path = destination.with_suffix(".qwen3.wav")
+    reference_text_path = destination.with_suffix(".qwen3-ref.txt")
+    reference_text_path.write_text(reference_text.strip(), encoding="utf-8")
+    command = [
+        str(binary), "--model", str(model), "--codec", str(codec),
+        "--ref-wav", str(reference_audio), "--ref-text", str(reference_text_path),
+        "--lang", "Spanish", "--seed", str(seed), "-o", str(wav_path),
+    ]
+    try:
+        result = subprocess.run(
+            command, input=text, capture_output=True, text=True, check=False, timeout=900,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AudioProductionError("Qwen3-TTS superó el límite local de 15 minutos para una línea.") from exc
+    except OSError as exc:
+        raise AudioProductionError(f"No se pudo iniciar Qwen3-TTS: {exc}") from exc
+    finally:
+        reference_text_path.unlink(missing_ok=True)
+    if result.returncode or not wav_path.is_file() or wav_path.stat().st_size == 0:
+        detail = (result.stderr or result.stdout or "sin diagnóstico del motor")[-1200:]
+        raise AudioProductionError(f"Qwen3-TTS no generó el WAV: {detail}")
+    try:
+        with wave.open(str(wav_path), "rb") as wav:
+            if (wav.getnframes() <= 0 or wav.getnchannels() != 1
+                    or wav.getframerate() != 24000 or wav.getsampwidth() != 2):
+                raise AudioProductionError("Qwen3-TTS debe producir WAV PCM mono, 24 kHz y 16-bit.")
+    except (OSError, wave.Error) as exc:
+        raise AudioProductionError(f"Qwen3-TTS generó un WAV ilegible: {exc}") from exc
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        raise AudioProductionError("FFmpeg es necesario para convertir el WAV Qwen3-TTS a MP3.")
+    converted = subprocess.run(
+        [ffmpeg_bin, "-y", "-loglevel", "error", "-i", str(wav_path),
+         "-codec:a", "libmp3lame", "-b:a", "192k", str(destination)],
+        capture_output=True, text=True, check=False, timeout=180,
+    )
+    if converted.returncode or not destination.is_file() or destination.stat().st_size == 0:
+        raise AudioProductionError("No se pudo convertir el audio Qwen3-TTS: " + converted.stderr[-1000:])
+    wav_path.unlink(missing_ok=True)
+
+
 def _safe_asset(root: Path, value: str, label: str, required: bool = True) -> Path | None:
     if not value and not required:
         return None
@@ -120,10 +197,10 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
         if character_id not in characters or not isinstance(config, dict):
             raise AudioProductionError(f"Configuración de motor no válida: {character_id}.")
         engine = config.get("engine", "edge_tts")
-        if engine not in {"edge_tts", "chatterbox"}:
+        if engine not in {"edge_tts", "chatterbox", "qwen3_tts_cpp"}:
             raise AudioProductionError(f"Motor de voz no compatible para {character_id}: {engine}.")
         clean = dict(config)
-        if engine == "chatterbox":
+        if engine in {"chatterbox", "qwen3_tts_cpp"}:
             reference_root = root.resolve()
             declared_root = data.get("voice_reference_root")
             if declared_root:
@@ -132,15 +209,25 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
                     raise AudioProductionError("voice_reference_root debe ser la raíz de la serie o una carpeta superior autorizada.")
             reference = _safe_asset(reference_root, str(config.get("reference_audio", "")),
                                      f"audio de referencia de {character_id}")
-            model_name = config.get("model", "multilingual-v3")
-            if model_name != "multilingual-v3":
-                raise AudioProductionError(f"Modelo Chatterbox no compatible: {model_name}.")
             clean["reference_audio"] = reference
-            for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
-                value = config.get(key, default)
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-                    raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
-                clean[key] = float(value)
+            if engine == "qwen3_tts_cpp":
+                reference_text = config.get("reference_text")
+                seed = config.get("seed")
+                if not isinstance(reference_text, str) or not reference_text.strip() or len(reference_text) > 1000:
+                    raise AudioProductionError(f"reference_text no válido para {character_id}.")
+                if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 2147483647:
+                    raise AudioProductionError(f"seed debe ser un entero no negativo para {character_id}.")
+                clean["reference_text"] = reference_text.strip()
+                clean["seed"] = seed
+            if engine == "chatterbox":
+                model_name = config.get("model", "multilingual-v3")
+                if model_name != "multilingual-v3":
+                    raise AudioProductionError(f"Modelo Chatterbox no compatible: {model_name}.")
+                for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
+                    value = config.get(key, default)
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                        raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
+                    clean[key] = float(value)
         clean_configs[character_id] = clean
     if not isinstance(voice_profiles, dict):
         raise AudioProductionError("voice_profiles debe ser un mapa de perfiles por personaje.")
@@ -299,7 +386,14 @@ def render_dialogue_audio(
                 profile = prepared["voice_profiles"].get(character_id, {})
                 voice_config = prepared["voice_configs"].get(character_id, {})
                 engine = voice_config.get("engine", "edge_tts")
-                if engine == "chatterbox" and synthesize is _synthesize_edge:
+                if engine == "qwen3_tts_cpp" and synthesize is _synthesize_edge:
+                    await asyncio.to_thread(
+                        _synthesize_qwen3_tts, line["text"], target,
+                        reference_audio=voice_config["reference_audio"],
+                        reference_text=voice_config["reference_text"],
+                        seed=voice_config["seed"],
+                    )
+                elif engine == "chatterbox" and synthesize is _synthesize_edge:
                     await asyncio.to_thread(
                         _synthesize_chatterbox, line["text"], target,
                         reference_audio=voice_config["reference_audio"],

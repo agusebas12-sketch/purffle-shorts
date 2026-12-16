@@ -372,10 +372,22 @@ def cmd_series_audio(args, settings: Settings) -> int:
         timing_output=args.timing_output,
         max_duration=args.max_duration,
     )
+    manifest_data = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    engines = {
+        row.get("engine", "edge_tts")
+        for row in manifest_data.get("voice_configs", {}).values()
+        if isinstance(row, dict)
+    }
+    if "qwen3_tts_cpp" in engines:
+        engine_label = "Qwen3-TTS Base ICL local"
+    elif "chatterbox" in engines:
+        engine_label = "Chatterbox local"
+    else:
+        engine_label = "Edge TTS"
     print(f"✔ Banda sonora generada: {result}")
     if args.timing_output:
         print(f"✔ Calendario audiovisual generado: {args.timing_output}")
-    print("Voces Edge TTS gratuitas; música y efectos proceden de archivos locales. Sin publicación.")
+    print(f"Motor de voz: {engine_label}. Música y efectos proceden de archivos locales. Sin publicación.")
     return 0
 
 def cmd_series_visuals(args, settings: Settings) -> int:

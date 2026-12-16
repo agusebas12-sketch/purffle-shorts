@@ -259,3 +259,97 @@ def test_render_dialogue_audio_writes_measured_per_character_timeline(tmp_path, 
     assert timing["dialogue"][1]["start"] == pytest.approx(4.95)
     assert timing["dialogue"][1]["end"] == pytest.approx(6.45)
 
+
+
+def test_qwen3_manifest_validates_synthetic_reference_text_seed_and_series_root(tmp_path):
+    import wave
+
+    series = tmp_path / "series"
+    episode = series / "episodes" / "episode-002" / "production"
+    references = series / "voices" / "qwen3-tts" / "references"
+    references.mkdir(parents=True)
+    episode.mkdir(parents=True)
+    reference = references / "mara.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\x00\x00" * 2400)
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "purffle-mara-qwen3-base-v1"},
+        "voice_reference_root": str(series),
+        "voice_configs": {
+            "mara": {
+                "engine": "qwen3_tts_cpp",
+                "reference_audio": "voices/qwen3-tts/references/mara.wav",
+                "reference_text": "Una referencia sintética aprobada.",
+                "seed": 42,
+            }
+        },
+        "scenes": [{"duration": 5, "dialogue": [{"character_id": "mara", "text": "¡Vamos!"}]}],
+    }
+    prepared = validate_audio_manifest(data, episode)[0]
+    config = prepared["voice_configs"]["mara"]
+    assert config["reference_audio"] == reference
+    assert config["reference_text"] == "Una referencia sintética aprobada."
+    assert config["seed"] == 42
+
+
+def test_qwen3_synthesis_uses_base_icl_without_design_instructions(tmp_path, monkeypatch):
+    import wave
+    from types import SimpleNamespace
+
+    from purffle_shorts import audio
+
+    binary = tmp_path / "qwen-tts"
+    binary.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    binary.chmod(0o755)
+    model = tmp_path / "base.gguf"
+    codec = tmp_path / "codec.gguf"
+    model.write_bytes(b"model")
+    codec.write_bytes(b"codec")
+    reference = tmp_path / "reference.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\\x00\\x00" * 2400)
+    destination = tmp_path / "dialogue.mp3"
+    commands = []
+    reference_text_seen = []
+
+    monkeypatch.setenv("PURFFLE_QWEN3_TTS_BIN", str(binary))
+    monkeypatch.setenv("PURFFLE_QWEN3_TTS_MODEL", str(model))
+    monkeypatch.setenv("PURFFLE_QWEN3_TTS_CODEC", str(codec))
+    monkeypatch.setattr(audio.shutil, "which", lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None)
+
+    def fake_run(command, **kwargs):
+        commands.append((command, kwargs))
+        if "--model" in command:
+            ref_text_path = Path(command[command.index("--ref-text") + 1])
+            reference_text_seen.append(ref_text_path.read_text(encoding="utf-8"))
+            wav_path = Path(command[command.index("-o") + 1])
+            with wave.open(str(wav_path), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(24000)
+                wav.writeframes(b"\\x01\\x00" * 2400)
+        else:
+            Path(command[-1]).write_bytes(b"mock-mp3")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(audio.subprocess, "run", fake_run)
+    audio._synthesize_qwen3_tts(
+        "Diálogo nuevo.", destination, reference_audio=reference,
+        reference_text="Texto exacto de referencia.", seed=73,
+    )
+    qwen_command, qwen_kwargs = commands[0]
+    assert qwen_kwargs["input"] == "Diálogo nuevo."
+    assert "--ref-wav" in qwen_command and "--ref-text" in qwen_command
+    assert Path(qwen_command[qwen_command.index("--ref-text") + 1]).name == "dialogue.qwen3-ref.txt"
+    assert reference_text_seen == ["Texto exacto de referencia."]
+    assert not Path(qwen_command[qwen_command.index("--ref-text") + 1]).exists()
+    assert "--instruct" not in qwen_command
+    assert qwen_command[qwen_command.index("--seed") + 1] == "73"
+    assert destination.read_bytes() == b"mock-mp3"

@@ -144,7 +144,7 @@ def build_audio_manifest(
     manifest = {"schema_version": 1, "characters": characters, "scenes": scenes}
     if voice_configs:
         manifest["voice_configs"] = voice_configs
-        if any(config.get("engine") == "chatterbox" for config in voice_configs.values()) and registry_path:
+        if any(config.get("engine") in {"chatterbox", "qwen3_tts_cpp"} for config in voice_configs.values()) and registry_path:
             manifest["voice_reference_root"] = str(registry_path.parent.resolve())
     if voice_profiles:
         manifest["voice_profiles"] = voice_profiles
@@ -295,6 +295,17 @@ def produce_episode(
     missing = [str(path) for path in required.values() if not path.is_file()]
     if missing:
         raise SeriesProductionError("Faltan archivos del paquete de producción:\n" + "\n".join(missing))
+
+    # E001 already has creator-approved V2 audio; never regenerate it with the new voice engine.
+    if root.parent.name.lower() in {"episode-001", "e001"}:
+        registry_path = find_voice_registry(required["audio"])
+        if registry_path is not None:
+            registry = load_voice_registry(registry_path)
+            if any(row.get("engine") == "qwen3_tts_cpp" for row in registry["characters"].values()):
+                raise SeriesProductionError(
+                    "E001 está protegido: conserva su audio V2 aprobado. Qwen3-TTS solo se habilita "
+                    "para episodios posteriores; no se ha iniciado ningún render."
+                )
 
     motion_data = _read_json(required["motion"], "motion-manifest.json")
     planned_scenes = motion_data.get("scenes")

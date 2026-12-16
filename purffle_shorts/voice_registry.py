@@ -39,6 +39,15 @@ def validate_voice_registry(data: Any) -> dict[str, Any]:
             or Path(reference_audio).is_absolute() or ".." in Path(reference_audio).parts
         ):
             raise VoiceRegistryError(f"reference_audio debe ser una ruta relativa segura para {character_id}.")
+        if engine == "qwen3_tts_cpp":
+            seed = row.get("seed")
+            reference_text = row.get("reference_text")
+            if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed <= 2147483647:
+                raise VoiceRegistryError(f"seed debe ser un entero no negativo para {character_id}.")
+            if not isinstance(reference_text, str) or not reference_text.strip() or len(reference_text) > 1000:
+                raise VoiceRegistryError(f"reference_text no válido para {character_id}.")
+            if not reference_audio:
+                raise VoiceRegistryError(f"El personaje {character_id} usa Qwen3-TTS pero no tiene reference_audio.")
         if engine == "chatterbox":
             model = row.get("model", "multilingual-v3")
             if model != "multilingual-v3":
@@ -64,9 +73,12 @@ def find_voice_registry(audio_plan_path: str | Path) -> Path | None:
     """Find the series registry above an episode's production directory."""
     current = Path(audio_plan_path).expanduser().resolve().parent
     for parent in (current, *current.parents):
-        candidate = parent / "voice-registry.json"
-        if candidate.is_file():
-            return candidate
+        # Prefer the Qwen3-specific registry so an older local voice-registry.json
+        # can remain untouched during migration and coexist as a legacy fallback.
+        for filename in ("qwen3-voice-registry.json", "voice-registry.json"):
+            candidate = parent / filename
+            if candidate.is_file():
+                return candidate
     return None
 
 
@@ -95,11 +107,11 @@ def apply_voice_registry(
         identity = identities.get(character_id)
         if identity is None:
             continue
-        if identity["engine"] not in {"edge_tts", "chatterbox"}:
+        if identity["engine"] not in {"edge_tts", "chatterbox", "qwen3_tts_cpp"}:
             raise VoiceRegistryError(f"Motor de voz no compatible para {character_id}: {identity['engine']}.")
-        if identity["engine"] == "chatterbox" and not identity.get("reference_audio"):
+        if identity["engine"] in {"chatterbox", "qwen3_tts_cpp"} and not identity.get("reference_audio"):
             raise VoiceRegistryError(
-                f"El personaje {character_id} usa Chatterbox pero no tiene reference_audio; "
+                f"El personaje {character_id} usa un motor basado en referencia pero no tiene reference_audio; "
                 "añade una grabación propia o autorizada en la carpeta de la serie."
             )
         row["voice"] = identity["voice_id"]
@@ -109,6 +121,8 @@ def apply_voice_registry(
             "locale": identity["locale"],
             "model": identity.get("model"),
             "reference_audio": identity.get("reference_audio"),
+            "reference_text": identity.get("reference_text"),
+            "seed": identity.get("seed"),
             "style": identity.get("style"),
             "exaggeration": identity.get("exaggeration", 0.5),
             "cfg_weight": identity.get("cfg_weight", 0.5),

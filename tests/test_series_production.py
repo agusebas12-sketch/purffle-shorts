@@ -469,3 +469,122 @@ def test_ffprobe_rejects_unusable_stream_duration_metadata(monkeypatch):
 
     assert info["video_duration"] == 0.0
     assert info["audio_duration"] == 0.0
+
+
+def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Path):
+    import wave
+
+    _package(tmp_path)
+    references = tmp_path / "voices" / "qwen3-tts" / "references"
+    references.mkdir(parents=True)
+    reference = references / "lira.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\\x00\\x00" * 2400)
+    registry = {
+        "schema_version": 1,
+        "characters": {
+            "lira": {
+                "voice_id": "purffle-lira-qwen3-base-v1",
+                "engine": "qwen3_tts_cpp",
+                "locale": "es-419",
+                "reference_audio": "voices/qwen3-tts/references/lira.wav",
+                "reference_text": "Texto exacto de la referencia sintética.",
+                "seed": 42,
+            }
+        },
+    }
+    (tmp_path / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
+    output = build_audio_manifest(
+        tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
+        tmp_path / "audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+    identity = manifest["voice_configs"]["lira"]
+    assert identity["engine"] == "qwen3_tts_cpp"
+    assert identity["reference_text"] == "Texto exacto de la referencia sintética."
+    assert identity["seed"] == 42
+    assert manifest["voice_reference_root"] == str(tmp_path.resolve())
+
+
+def test_qwen3_production_guard_preserves_episode_001_approved_audio_v2(tmp_path: Path):
+    series = tmp_path / "series"
+    production_dir = series / "episodes" / "episode-001" / "production"
+    production_dir.mkdir(parents=True)
+    _package(production_dir)
+    registry = {
+        "schema_version": 1,
+        "characters": {
+            "mara": {
+                "voice_id": "purffle-mara-qwen3-base-v1",
+                "engine": "qwen3_tts_cpp",
+                "reference_audio": "voices/qwen3-tts/references/mara.wav",
+                "reference_text": "Referencia sintética.",
+                "seed": 42,
+            }
+        },
+    }
+    (series / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
+    output = production_dir / "renders" / "episode-001.mp4"
+    with pytest.raises(SeriesProductionError, match="E001 está protegido"):
+        produce_episode(production_dir, output)
+    assert not output.exists()
+
+
+
+@pytest.mark.parametrize("episode_number", [2, 3, 4, 5])
+def test_real_series_audio_plans_resolve_all_approved_qwen3_voices(episode_number, tmp_path: Path):
+    """Exercise the real E002-E005 plans against the series-wide Qwen3 registry."""
+    series = (
+        Path(__file__).resolve().parents[1]
+        / "production"
+        / "series"
+        / "el-ultimo-color-del-cielo"
+    )
+    episode = series / "episodes" / f"episode-{episode_number:03d}" / "production"
+    audio_plan = episode / "audio-plan.json"
+    motion_manifest = episode / "motion-manifest.json"
+    assert audio_plan.is_file()
+    assert motion_manifest.is_file()
+
+    output = build_audio_manifest(
+        audio_plan,
+        motion_manifest,
+        tmp_path / f"episode-{episode_number:03d}-audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+
+    expected = {
+        "mara": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
+            "reference_text": "¿Por eso aparecen símbolos cuando llueve? Nunca había visto algo así.",
+            "seed": 42,
+        },
+        "teo": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-teo-qwen-test.wav",
+            "reference_text": "Entonces, ¿quién está recordando algo que aún no ha ocurrido?",
+            "seed": 73,
+        },
+        "ines": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-ines-qwen-test.wav",
+            "reference_text": "Son fragmentos de recuerdos. Seguid las marcas, pero no las toquéis.",
+            "seed": 91,
+        },
+        "madre": {
+            "reference_audio": "voices/qwen3-tts/references/purffle-madre-qwen-test.wav",
+            "reference_text": "No confíes en la primera luz.",
+            "seed": 117,
+        },
+    }
+    assert set(manifest["characters"]) == set(expected)
+    assert manifest["voice_reference_root"] == str(series.resolve())
+    for character_id, expected_identity in expected.items():
+        identity = manifest["voice_configs"][character_id]
+        assert identity["engine"] == "qwen3_tts_cpp"
+        assert identity["reference_audio"] == expected_identity["reference_audio"]
+        assert identity["reference_text"] == expected_identity["reference_text"]
+        assert identity["seed"] == expected_identity["seed"]
+    assert manifest["scenes"]
+    assert sum(len(scene["dialogue"]) for scene in manifest["scenes"]) > 0

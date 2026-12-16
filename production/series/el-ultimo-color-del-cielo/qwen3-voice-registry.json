@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "title": "El último color del cielo — reparto vocal aprobado",
+  "locale": "es-419",
+  "approval_status": "approved_by_creator",
+  "engine": "qwen3_tts_cpp",
+  "mode": "base_icl",
+  "notes": "Cuatro identidades sintéticas originales diseñadas localmente con Qwen3-TTS VoiceDesign y aprobadas por el creador mediante audición. El render usa exclusivamente estas referencias sintéticas internas y sus transcripciones exactas; no usa grabaciones de terceros ni servicios remotos. Mantener el audio V2 aprobado de E001 sin cambios.",
+  "characters": {
+    "mara": {
+      "voice_id": "purffle-mara-qwen3-base-v1",
+      "engine": "qwen3_tts_cpp",
+      "locale": "es-419",
+      "reference_audio": "voices/qwen3-tts/references/purffle-mara-qwen-test.wav",
+      "reference_text": "¿Por eso aparecen símbolos cuando llueve? Nunca había visto algo así.",
+      "seed": 42,
+      "style": "Voz femenina joven de registro medio, con textura natural; curiosa, ágil y expresiva, interpretación anime sin exageración artificial.",
+      "prosody": {}
+    },
+    "teo": {
+      "voice_id": "purffle-teo-qwen3-base-v1",
+      "engine": "qwen3_tts_cpp",
+      "locale": "es-419",
+      "reference_audio": "voices/qwen3-tts/references/purffle-teo-qwen-test.wav",
+      "reference_text": "Entonces, ¿quién está recordando algo que aún no ha ocurrido?",
+      "seed": 73,
+      "style": "Voz masculina adolescente de registro medio-alto, ágil e ingeniosa; humor que oculta el miedo, expresividad anime natural.",
+      "prosody": {}
+    },
+    "ines": {
+      "voice_id": "purffle-ines-qwen3-base-v1",
+      "engine": "qwen3_tts_cpp",
+      "locale": "es-419",
+      "reference_audio": "voices/qwen3-tts/references/purffle-ines-qwen-test.wav",
+      "reference_text": "Son fragmentos de recuerdos. Seguid las marcas, pero no las toquéis.",
+      "seed": 91,
+      "style": "Voz femenina adulta de registro medio-grave, resonancia estable y algo seca; ritmo medido, autoridad y misterio sin dureza.",
+      "prosody": {}
+    },
+    "madre": {
+      "voice_id": "purffle-madre-qwen3-base-v1",
+      "engine": "qwen3_tts_cpp",
+      "locale": "es-419",
+      "reference_audio": "voices/qwen3-tts/references/purffle-madre-qwen-test.wav",
+      "reference_text": "No confíes en la primera luz.",
+      "seed": 117,
+      "style": "Voz femenina adulta de registro medio-grave, cálida, íntima y protectora; natural, claramente distinta de Inés y sin tono fantasmal.",
+      "prosody": {}
+    }
+  }
+}
