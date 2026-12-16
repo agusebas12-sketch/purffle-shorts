@@ -212,7 +212,10 @@ def build_sample_package(output_dir: str | Path, *, render: bool = True) -> Path
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     validate_manifest(manifest, root)
     if render:
-        from scripts.render_character_rig_review import build_character_review
+        if __package__ in (None, ""):
+            from render_character_rig_review import build_character_review
+        else:
+            from scripts.render_character_rig_review import build_character_review
         build_character_review(root / "rig.json", "background.png", root / "review", duration=DURATION, fps=FPS)
     return root
 
