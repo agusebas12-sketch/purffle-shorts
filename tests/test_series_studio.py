@@ -78,11 +78,20 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     assert sprite["suggested_path"] == "assets/characters/lira-sprite.png"
     assert sprite["reference_image"] == "assets/characters/lira-reference.png"
     assert sprite["denoise_strength"] == 0.58
+    poses = [item for item in assets["characters"] if item["kind"] == "transparent_character_pose"]
+    assert {item["pose_role"] for item in poses} == {"anticipation", "action"}
+    assert all(item["reference_image"] == sprite["suggested_path"] for item in poses)
+    assert all(item["denoise_strength"] == 0.58 for item in poses)
     motion = json.loads((output / "motion-manifest.json").read_text(encoding="utf-8"))
     assert motion["schema_version"] == 1
     assert motion["scenes"][0]["background"] == assets["scenes"][0]["suggested_path"]
     assert motion["scenes"][0]["layers"][0]["sprite"] == sprite["suggested_path"]
-    assert motion["scenes"][0]["layers"][0]["keyframes"][0]["at"] == 0
+    layer = motion["scenes"][0]["layers"][0]
+    assert set(layer["variants"]) == {"base", "anticipation", "action"}
+    assert layer["variants"]["anticipation"] == next(p["suggested_path"] for p in poses if p["pose_role"] == "anticipation")
+    assert layer["variants"]["action"] == next(p["suggested_path"] for p in poses if p["pose_role"] == "action")
+    assert [frame["state"] for frame in layer["state_keyframes"]] == ["base", "anticipation", "action", "base", "base"]
+    assert layer["keyframes"][0]["at"] == 0
     assert motion["scenes"][0]["layers"][0]["keyframes"][-1]["at"] == 1
     production = json.loads((output / "production.json").read_text(encoding="utf-8"))
     assert production["human_approval_required"] is True
