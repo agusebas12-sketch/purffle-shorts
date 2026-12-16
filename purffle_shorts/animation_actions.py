@@ -29,7 +29,9 @@ def build_action_keyframes(
     """Build normalized transform keyframes for a reusable body action."""
     if isinstance(cycles, bool) or not isinstance(cycles, int) or not 1 <= cycles <= 20:
         raise AnimationActionError("cycles debe ser un entero entre 1 y 20.")
-    amplitude = _number(amplitude, "amplitude", 0.05, 2.0)
+    amplitude = _number(amplitude, "amplitude", -2.0, 2.0)
+    if abs(amplitude) < 0.05:
+        raise AnimationActionError("abs(amplitude) debe ser al menos 0.05.")
     patterns = {
         "breathing": [(0, 0, 0), (0.25, 0, -1.2), (0.5, 0, -2.0), (0.75, 0, -1.2), (1, 0, 0)],
         "head_nod": [(0, 0, 0), (0.28, 8, 0), (0.55, -3, 0), (0.78, 2, 0), (1, 0, 0)],
