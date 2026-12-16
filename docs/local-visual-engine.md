@@ -4,7 +4,7 @@
 
 Purffle sigue siendo la automatización que produce capítulos de anime verticales; Local Dream es solo un proveedor local de imágenes. Esta integración no convierte Local Dream en el producto ni añade una interfaz manual de producción.
 
-El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en `127.0.0.1:8081`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
+El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La integración sigue la [referencia HTTP oficial de Local Dream](https://ld.chino.icu/features/http-api). La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en `127.0.0.1:8081`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
 
 El renderer `motion.py` existente sigue siendo el motor determinista de composición y movimiento por capas: interpola posición, escala y rotación, cambia variantes faciales y produce fotogramas reales. Esto no debe describirse como animación generativa completa ni como un rig esquelético avanzado. La siguiente etapa del motor 2D añadirá jerarquías de huesos/pivotes y acciones reutilizables; el vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
 
