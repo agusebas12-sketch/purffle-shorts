@@ -195,24 +195,47 @@ def prepare_rig(
         if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
             raise RiggingError(f"Los estados de {node_id} deben cubrir at=0 y at=1.")
         action = node.get("action")
+        actions = node.get("actions")
+        if action is not None and actions is not None:
+            raise RiggingError(f"{node_id} no puede combinar action y actions; usa solo actions.")
         if action is not None:
             if not isinstance(action, dict) or not isinstance(action.get("name"), str):
                 raise RiggingError(f"action de {node_id} debe incluir name.")
+            actions = [action]
+        if actions is not None:
+            if not isinstance(actions, list) or not 1 <= len(actions) <= 8:
+                raise RiggingError(f"actions de {node_id} debe contener entre 1 y 8 acciones.")
+            if "keyframes" in node:
+                raise RiggingError(f"{node_id} no puede declarar keyframes y actions a la vez.")
             try:
-                keyframes = build_action_keyframes(
-                    action["name"], cycles=action.get("cycles", 1),
-                    amplitude=action.get("amplitude", 1.0),
-                )
-                # Action offsets are authored in local pixels. Root offsets are
-                # normalized fractions of the rig canvas, so convert them once.
-                if parent is None:
-                    for frame in keyframes:
-                        frame["x"] /= width
-                        frame["y"] /= height
+                tracks = []
+                for action_index, item in enumerate(actions):
+                    if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                        raise RiggingError(
+                            f"actions[{action_index}] de {node_id} debe incluir name."
+                        )
+                    tracks.append(build_action_keyframes(
+                        item["name"], cycles=item.get("cycles", 1),
+                        amplitude=item.get("amplitude", 1.0),
+                    ))
+                moments = sorted({frame["at"] for track in tracks for frame in track})
+                if len(moments) > 512:
+                    raise RiggingError(f"actions de {node_id} generan más de 512 keyframes.")
+                keyframes = []
+                for moment in moments:
+                    pose = {"at": moment, "easing": "smooth", "rotation": 0.0, "x": 0.0, "y": 0.0}
+                    for track in tracks:
+                        sample = _sample(track, moment)
+                        for axis in ("rotation", "x", "y"):
+                            pose[axis] += sample[axis]
+                    # Action offsets are authored in local pixels. Root offsets
+                    # are normalized fractions of the rig canvas, so convert once.
+                    if parent is None:
+                        pose["x"] /= width
+                        pose["y"] /= height
+                    keyframes.append(pose)
             except ValueError as exc:
                 raise RiggingError(f"Acción no válida en {node_id}: {exc}") from exc
-            if "keyframes" in node:
-                raise RiggingError(f"{node_id} no puede declarar keyframes y action a la vez.")
         else:
             keyframes = _keyframes(node.get("keyframes"), f"{node_id}.keyframes")
         if parent is None:

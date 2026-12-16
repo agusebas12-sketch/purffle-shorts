@@ -175,3 +175,52 @@ def test_new_action_names_reject_invalid_cycles_and_amplitude():
         build_action_keyframes("jump", cycles=0)
     with pytest.raises(AnimationActionError):
         build_action_keyframes("fall", amplitude=3)
+
+
+def test_rig_composes_multiple_actions_additively_on_one_body_part(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40],
+            "actions": [
+                {"name": "breathing", "amplitude": 1.0},
+                {"name": "idle_sway", "amplitude": 0.5},
+            ],
+        }],
+    }
+    rig = prepare_rig(data, tmp_path)
+    frames = rig["nodes"]["torso"]["keyframes"]
+    assert frames[0]["at"] == 0
+    assert frames[-1]["at"] == 1
+    assert all(a["at"] < b["at"] for a, b in zip(frames, frames[1:]))
+    breathing_only = prepare_rig({
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40], "action": {"name": "breathing"},
+        }],
+    }, tmp_path)["nodes"]["torso"]["keyframes"]
+    combined_mid = next(frame for frame in frames if frame["at"] == 0.5)
+    breathing_mid = next(frame for frame in breathing_only if frame["at"] == 0.5)
+    assert combined_mid["y"] == pytest.approx(breathing_mid["y"])
+    assert combined_mid["rotation"] != breathing_mid["rotation"]
+    assert render_rig_frame(rig, 0.5).getbbox() is not None
+
+
+def test_rig_rejects_ambiguous_or_excessive_action_composition(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    node = {
+        "id": "torso", "parent": None, "image": "torso.png",
+        "pivot": [20, 40], "keyframes": [{"at": 0}, {"at": 1}],
+        "action": {"name": "breathing"},
+        "actions": [{"name": "idle_sway"}],
+    }
+    with pytest.raises(RiggingError, match="action y actions"):
+        prepare_rig({"schema_version": 1, "nodes": [node]}, tmp_path)
+    node.pop("action")
+    node.pop("keyframes")
+    node["actions"] = [{"name": "breathing"}] * 9
+    with pytest.raises(RiggingError, match="entre 1 y 8"):
+        prepare_rig({"schema_version": 1, "nodes": [node]}, tmp_path)
