@@ -156,14 +156,31 @@ def _keyframes(layer: dict) -> list[dict]:
         if at <= previous:
             raise MotionRenderError("Los keyframes deben estar ordenados y no repetirse.")
         previous = at
-        clean.append({
+        clean_frame = {
             "at": at,
             "easing": _validated_easing(frame.get("easing", "smooth"), "keyframe.easing"),
             "x": _number(frame.get("x"), "keyframe.x", -1, 2),
             "y": _number(frame.get("y"), "keyframe.y", -1, 2),
             "scale": _number(frame.get("scale", 1), "keyframe.scale", 0.05, 4),
             "rotation": _number(frame.get("rotation", 0), "keyframe.rotation", -180, 180),
-        })
+        }
+        path = frame.get("path")
+        if path is not None:
+            if index == len(frames) - 1:
+                raise MotionRenderError("El último keyframe no puede definir una trayectoria.")
+            if not isinstance(path, dict) or path.get("type") != "quadratic":
+                raise MotionRenderError("path debe ser un objeto con type='quadratic'.")
+            control = path.get("control")
+            if not isinstance(control, list) or len(control) != 2:
+                raise MotionRenderError("path.control debe contener [x, y].")
+            clean_frame["path"] = {
+                "type": "quadratic",
+                "control": [
+                    _number(control[0], "path.control.x", -1, 2),
+                    _number(control[1], "path.control.y", -1, 2),
+                ],
+            }
+        clean.append(clean_frame)
     if clean[0]["at"] != 0 or clean[-1]["at"] != 1:
         raise MotionRenderError("Los keyframes deben cubrir toda la escena: at=0 y at=1.")
     return clean
@@ -342,7 +359,17 @@ def _pose(frames: list[dict], progress: float) -> dict:
             span = right["at"] - left["at"]
             t = (progress - left["at"]) / span
             t = ease_progress(t, left.get("easing", "smooth"))
-            return {key: left[key] + (right[key] - left[key]) * t for key in ("x", "y", "scale", "rotation")}
+            pose = {
+                key: left[key] + (right[key] - left[key]) * t
+                for key in ("x", "y", "scale", "rotation")
+            }
+            path = left.get("path")
+            if path is not None:
+                control_x, control_y = path["control"]
+                inverse = 1.0 - t
+                pose["x"] = inverse * inverse * left["x"] + 2 * inverse * t * control_x + t * t * right["x"]
+                pose["y"] = inverse * inverse * left["y"] + 2 * inverse * t * control_y + t * t * right["y"]
+            return pose
     return frames[-1]
 
 
