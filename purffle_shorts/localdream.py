@@ -169,6 +169,53 @@ def _request_image(
     return _decode_rgb(completed), completed
 
 
+
+def approve_localdream_assets(manifest_path: str | Path, asset_ids: list[str]) -> list[str]:
+    """Approve only reviewed Local Dream assets whose current file still matches its recorded hash."""
+    manifest_file = Path(manifest_path).expanduser().resolve()
+    if not isinstance(asset_ids, list) or not asset_ids or any(not isinstance(item, str) or not item.strip() for item in asset_ids):
+        raise VisualGenerationError("Indica al menos un --approve-asset-id válido.")
+    requested = set(asset_ids)
+    try:
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VisualGenerationError(f"No se pudo leer asset-manifest.json: {exc}") from exc
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
+        raise VisualGenerationError("Se requiere asset-manifest schema_version=1.")
+    matched: dict[str, dict] = {}
+    for group in ("characters", "scenes"):
+        entries = manifest.get(group, [])
+        if not isinstance(entries, list):
+            raise VisualGenerationError(f"{group} debe ser una lista.")
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("asset_id") in requested:
+                matched[str(entry["asset_id"])] = entry
+    missing = requested - set(matched)
+    if missing:
+        raise VisualGenerationError("No existen estos asset_id: " + ", ".join(sorted(missing)))
+    for asset_id, entry in matched.items():
+        if entry.get("provenance") != "generated_with_localdream_android":
+            raise VisualGenerationError(f"{asset_id} no es un recurso generado por Local Dream.")
+        if entry.get("approval_status") not in {"pending_review", "approved"}:
+            raise VisualGenerationError(f"{asset_id} no está pendiente de revisión.")
+        relative = entry.get("generated_path")
+        if not isinstance(relative, str):
+            raise VisualGenerationError(f"{asset_id} no tiene generated_path.")
+        path = (manifest_file.parent / relative).resolve()
+        if manifest_file.parent.resolve() not in path.parents or not path.is_file():
+            raise VisualGenerationError(f"El archivo de {asset_id} no existe o sale del paquete.")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != entry.get("sha256"):
+            raise VisualGenerationError(f"El hash de {asset_id} cambió; no se puede aprobar este archivo.")
+        with Image.open(path) as image:
+            image.verify()
+        entry["approval_status"] = "approved"
+        entry["approved_at"] = datetime.now(timezone.utc).isoformat()
+    temporary = manifest_file.with_name(manifest_file.name + ".tmp")
+    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary.replace(manifest_file)
+    return sorted(requested)
+
 def generate_localdream_visual_assets(
     manifest_path: str | Path,
     *,
