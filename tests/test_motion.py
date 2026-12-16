@@ -395,3 +395,42 @@ def test_rig_frames_are_not_retained_in_full_canvas_sprite_cache(tmp_path: Path)
     compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.1, (width, height), cache)
     compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.2, (width, height), cache)
     assert cache.get("sprite-transforms", {}) == {}
+
+
+
+def test_lip_sync_rejects_malformed_dialogue_and_same_speaker_overlap(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 20), "red").save(tmp_path / "mouth.png")
+    base_rig = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "mouth", "parent": None, "image": "mouth.png",
+            "pivot": [20, 10], "variants": {"closed": "mouth.png"},
+            "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    layer = {
+        "rig": base_rig, "lip_sync_node": "mouth", "lip_sync_speaker": "mara",
+        "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+    }
+    malformed = {
+        "schema_version": 1, "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "dialogue": [{"text": "hola", "start": 0, "end": 1}],
+            "layers": [layer],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="speaker y text válidos"):
+        validate_manifest(malformed, tmp_path)
+    overlap = {
+        "schema_version": 1, "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "dialogue": [
+                {"speaker": "mara", "text": "hola", "start": 0.2, "end": 1.2},
+                {"speaker": "mara", "text": "adiós", "start": 1.0, "end": 1.5},
+            ],
+            "layers": [layer],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="se solapan"):
+        validate_manifest(overlap, tmp_path)
