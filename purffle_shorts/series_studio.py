@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .series import Episode, SeriesProject, episode_manifest, slugify
+from .shot_planning import build_episode_shot_plan
 
 STYLE_GUIDES = {
     "anime": {
@@ -264,6 +265,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
     files = {
         "screenplay.json": manifest,
         "style-guide.json": guide,
+        "shot-plan.json": build_episode_shot_plan(project, episode, guide),
         "continuity-report.json": continuity,
         "asset-manifest.json": {"schema_version": 1, "characters": character_assets, "scenes": assets},
         "motion-manifest.json": motion_manifest,
