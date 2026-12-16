@@ -367,3 +367,31 @@ def test_motion_manifest_connects_dialogue_to_character_mouth_visemes(tmp_path: 
         scenes[0]["background"], scenes[0]["layers"], 0.4, (200, 240)
     )
     assert frame.size == (200, 240)
+
+
+
+def test_rig_frames_are_not_retained_in_full_canvas_sprite_cache(tmp_path: Path):
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    manifest = {
+        "schema_version": 1, "width": 200, "height": 240, "fps": 12,
+        "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "layers": [{
+                "rig": {
+                    "schema_version": 1, "width": 200, "height": 240,
+                    "nodes": [{
+                        "id": "torso", "parent": None, "image": "torso.png",
+                        "pivot": [20, 40],
+                        "keyframes": [{"at": 0, "rotation": 0}, {"at": 1, "rotation": 0}],
+                    }],
+                },
+                "keyframes": [{"at": 0, "x": 0.5, "y": 0.5}, {"at": 1, "x": 0.5, "y": 0.5}],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(manifest, tmp_path)
+    cache = {}
+    compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.1, (width, height), cache)
+    compose_frame(scenes[0]["background"], scenes[0]["layers"], 0.2, (width, height), cache)
+    assert cache.get("sprite-transforms", {}) == {}
