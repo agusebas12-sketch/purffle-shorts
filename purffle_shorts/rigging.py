@@ -305,7 +305,8 @@ def render_rig_frame(
                 for value in transform_cache.values()
             )
             while transform_cache and cached_bytes + item_bytes > _MAX_RIG_TRANSFORM_CACHE_BYTES:
-                _, evicted = transform_cache.popitem()
+                oldest_key = next(iter(transform_cache))
+                evicted = transform_cache.pop(oldest_key)
                 cached_bytes -= evicted[0].width * evicted[0].height * 4
             if item_bytes <= _MAX_RIG_TRANSFORM_CACHE_BYTES:
                 transform_cache[cache_key] = (rotated, rotated_pivot)
