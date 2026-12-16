@@ -145,7 +145,11 @@ def test_import_inherits_hidden_group_visibility_and_group_opacity(tmp_path: Pat
     inventory = json.loads((result / "artwork-inventory.json").read_text(encoding="utf-8"))
     part = inventory["layers"][0]
     assert part["visible"] is False
-    assert part["opacity"] == pytest.approx(0.2)
+    assert part["layer_visible"] is True
+    assert part["group_visible"] is False
+    assert part["opacity"] == pytest.approx(0.4)
+    assert part["group_opacity"] == pytest.approx(0.5)
+    assert part["effective_opacity"] == pytest.approx(0.2)
 
 
 
