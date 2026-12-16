@@ -229,7 +229,8 @@ def compose_frame(
     canvas = cache[background_key].copy()
 
     for layer in layers:
-        if layer.get("rig") is not None:
+        is_rig = layer.get("rig") is not None
+        if is_rig:
             sprite_path = None
             sprite = render_rig_frame(layer["rig"], progress, cache)
             layer_scale_factor = min(
@@ -254,27 +255,35 @@ def compose_frame(
         # Normalize floating-point interpolation noise so an unchanged pose
         # maps to the same cache entry on every frame.
         rotation = round(float(pose["rotation"]), 6)
-        transform_key = (
-            ("rig", id(layer), round(progress, 6)) if sprite_path is None else str(sprite_path.resolve()),
-            target_width, target_height, rotation,
-        )
-        transform_cache = cache.setdefault("sprite-transforms", {})
-        if transform_key not in transform_cache:
-            # Scale/rotation often stay constant for many frames. Reuse the
-            # transformed cut-out instead of resampling it on every frame.
-            transformed = sprite.resize(
-                (target_width, target_height), Image.Resampling.LANCZOS
-            )
+        if is_rig:
+            # A rig is different at nearly every frame. Never retain full-canvas
+            # RGBA poses in the sprite cache; cache only small rotated body-part PNGs.
+            transformed = sprite
+            if (target_width, target_height) != sprite.size:
+                transformed = transformed.resize(
+                    (target_width, target_height), Image.Resampling.LANCZOS
+                )
             if rotation:
                 transformed = transformed.rotate(
                     rotation, resample=Image.Resampling.BICUBIC, expand=True
                 )
-            # Bound memory when a continuously changing scale creates new
-            # transform keys throughout a long render.
-            if len(transform_cache) >= 32:
-                transform_cache.pop(next(iter(transform_cache)))
-            transform_cache[transform_key] = transformed
-        transformed = transform_cache[transform_key]
+        else:
+            transform_key = (
+                str(sprite_path.resolve()), target_width, target_height, rotation,
+            )
+            transform_cache = cache.setdefault("sprite-transforms", {})
+            if transform_key not in transform_cache:
+                transformed = sprite.resize(
+                    (target_width, target_height), Image.Resampling.LANCZOS
+                )
+                if rotation:
+                    transformed = transformed.rotate(
+                        rotation, resample=Image.Resampling.BICUBIC, expand=True
+                    )
+                if len(transform_cache) >= 32:
+                    transform_cache.pop(next(iter(transform_cache)))
+                transform_cache[transform_key] = transformed
+            transformed = transform_cache[transform_key]
         center_x = round(pose["x"] * width)
         center_y = round(pose["y"] * height)
         canvas.alpha_composite(
