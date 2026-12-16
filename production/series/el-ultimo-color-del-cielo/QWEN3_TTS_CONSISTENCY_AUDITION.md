@@ -13,6 +13,6 @@ Esta prueba queda archivada. El creador escuchó las doce salidas de continuidad
 
 Las cuatro identidades definitivas se generan con Qwen3-TTS Base en modo ICL, usando las primeras referencias sintéticas VoiceDesign aprobadas y sus transcripciones exactas. El creador escuchó y aprobó las cuatro muestras Base.
 
-La configuración activa está en `voice-registry.json` y la integración del renderizador se documenta en [Qwen3-TTS production](../../../docs/qwen3-tts-production.md).
+La configuración activa está en `qwen3-voice-registry.json` y la integración del renderizador se documenta en [Qwen3-TTS production](../../../docs/qwen3-tts-production.md).
 
 No modificar el audio V2 aprobado de E001.
