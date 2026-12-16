@@ -278,3 +278,41 @@ def test_rig_can_reuse_cached_artwork_when_remaining_budget_is_zero(tmp_path: Pa
         is second["nodes"]["torso"]["image"]
     )
 
+
+
+def test_rig_actions_support_staggered_start_and_duration(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40],
+            "actions": [{"name": "breathing", "start": 0.25, "end": 0.75}],
+        }],
+    }
+    frames = prepare_rig(data, tmp_path)["nodes"]["torso"]["keyframes"]
+    by_time = {round(frame["at"], 4): frame for frame in frames}
+    assert {0.0, 0.25, 0.5, 0.75, 1.0}.issubset(by_time)
+    assert by_time[0.0]["y"] == pytest.approx(0)
+    assert by_time[0.25]["y"] == pytest.approx(0)
+    assert by_time[0.5]["y"] == pytest.approx(-2 / 240)
+    assert by_time[0.75]["y"] == pytest.approx(0)
+    assert by_time[1.0]["y"] == pytest.approx(0)
+
+
+def test_rig_rejects_invalid_action_timing_windows(tmp_path: Path):
+    _part(tmp_path / "torso.png", "red")
+    data = {
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40],
+            "actions": [{"name": "breathing", "start": 0.8, "end": 0.2}],
+        }],
+    }
+    with pytest.raises(RiggingError, match="end debe ser mayor que start"):
+        prepare_rig(data, tmp_path)
+    data["nodes"][0]["actions"][0]["start"] = 1.1
+    data["nodes"][0]["actions"][0]["end"] = 1
+    with pytest.raises(RiggingError, match="start"):
+        prepare_rig(data, tmp_path)

@@ -257,6 +257,28 @@ Example layer:
 ```
 
 
+### Timed actions across a character rig
+
+A rig part can combine up to eight reusable actions with additive transforms. Each action accepts optional normalized `start` and `end` values (both from 0 to 1; defaults are 0 and 1). The action is retimed into that interval: before its start it contributes no movement, and after its end its final pose is held. This lets a performance stagger anticipation, torso movement, head turns and arm follow-through without hand-authoring every keyframe. Use separate rig nodes for the body parts so their actions can overlap independently.
+
+For example, the torso can begin a turn first, the head can follow slightly later, and an arm can gesture last:
+
+```json
+{
+  "id": "head",
+  "parent": "torso",
+  "image": "head.png",
+  "pivot": [48, 52],
+  "attach": [50, 20],
+  "actions": [
+    {"name": "look_right", "start": 0.18, "end": 0.62},
+    {"name": "head_nod", "start": 0.68, "end": 0.96, "amplitude": 0.55}
+  ]
+}
+```
+
+All timing is deterministic and offline. Existing `action` and `actions` manifests remain compatible; timing fields are optional.
+
 ## Persistent character voice identities
 
 Each series can keep a legacy `voice-registry.json` at its series root (the same directory that contains `episodes/`). For Purffle's approved Qwen3 cast, use `qwen3-voice-registry.json`; the resolver checks this Qwen3-specific file first and falls back to the legacy name. This keeps older local registry files intact during migration. The registry is independent of episode audio plans, so a character's casting and prosody can be reused across every episode and season. The episode audio builder discovers the registry automatically and applies matching stable character IDs; characters not listed keep their episode-level assignment.
