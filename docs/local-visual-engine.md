@@ -66,7 +66,7 @@ Repite --approve-asset-id para cada recurso revisado. La aprobación comprueba q
 
 1. Validar en el Redmi la conexión real de Local Dream y generar un único recurso de prueba con aprobación explícita. CI solo usa un servidor simulado.
 2. Crear y revisar las capas PNG transparentes, pivotes, uniones y variantes faciales reales de Mara; todavía no hay un rig de personaje aprobado ni una prueba visual con arte real.
-3. Integrar un adaptador explícito desde el JSON de timing de Qwen3 al esquema de diálogo de motion-manifest.json. Hoy el renderer acepta timestamps de línea si se le proporcionan, pero no se ha verificado ni implementado la conversión automática desde el archivo de timing de Qwen3.
+3. Usar y validar el puente de timing integrado: `series animate --audio-timing audio-timing.json` convierte las escenas y líneas temporizadas de Qwen3 al manifiesto de movimiento antes de renderizar. La integración tiene pruebas unitarias, pero la sincronía visual final todavía debe validarse con un rig y arte real.
 4. Sustituir o complementar las pistas ortográficas de visemas con alineación fonética real si se necesita sincronía precisa. Las pistas actuales son aproximadas.
 5. Evaluar movimiento de cámara/parallax y, solo después de comprobar compatibilidad y coste, un proveedor opcional de vídeo generativo. No descargar modelos grandes ni habilitar inferencia remota por defecto.
 

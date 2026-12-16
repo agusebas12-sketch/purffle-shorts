@@ -118,3 +118,14 @@ def test_series_visuals_provider_requires_explicit_selection():
     ])
     assert args.provider == "comfyui"
     assert args.workflow == "workflow-api.json"
+
+
+
+def test_series_animate_accepts_qwen3_audio_timing_path():
+    args = build_parser().parse_args([
+        "series", "animate", "--manifest", "motion-manifest.json",
+        "--audio-timing", "audio-timing.json", "--output", "episode-motion.mp4",
+    ])
+    assert args.series_command == "animate"
+    assert args.audio_timing == "audio-timing.json"
+    assert args.output == "episode-motion.mp4"
