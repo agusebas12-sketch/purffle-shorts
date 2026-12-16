@@ -15,17 +15,54 @@ python scripts/import_openraster_character.py \
   production/series/mi-serie/assets/characters/mara-artwork
 ```
 
-El importador escribe PNG RGBA recortados al contenido visible de cada capa y un `artwork-inventory.json` con dimensiones del lienzo, posición original de cada recorte, jerarquía de grupos, orden, visibilidad, opacidad propia de la capa, opacidad heredada del grupo, opacidad efectiva, modo de composición y nombre original. No modifica el ORA ni sobrescribe carpetas existentes. La visibilidad, opacidad y modo de composición se conservan como metadatos: no se aplican destructivamente a los píxeles exportados. El rig/render debe interpretarlos explícitamente antes de reproducir el aspecto compuesto del documento original.
+El importador escribe PNG RGBA recortados al contenido visible de cada capa y un `artwork-inventory.json` con dimensiones del lienzo, posición original de cada recorte, jerarquía de grupos, orden, visibilidad, opacidad propia de la capa, opacidad heredada del grupo, opacidad efectiva, modo de composición y nombre original. No modifica el ORA ni sobrescribe carpetas existentes.
 
-## De inventario a rig
+## De inventario a rig validado
 
-La importación **no inventa** articulaciones ni posiciones anatómicas. El inventario conserva la ubicación de cada pieza en el lienzo, pero el rig aún requiere definir explícitamente:
-- una única parte raíz (normalmente torso o cuerpo);
-- `parent` para cada parte;
-- `pivot` local de rotación y `attach` en la parte padre;
-- acciones/keyframes y variantes faciales alineadas.
+El conversor siguiente transforma el inventario en el formato que ya consume el renderer Pillow de Purffle. **No adivina anatomía, padres, pivotes, puntos de unión, profundidad ni movimientos**: todos esos datos deben estar escritos en un JSON de autoría. Esto evita que un personaje cambie de proporciones o que las articulaciones queden mal conectadas.
 
-Después se valida y renderiza con el formato jerárquico documentado en [local-visual-engine.md](local-visual-engine.md). Este límite es intencional: inferir pivotes y uniones desde nombres o coordenadas sin revisión produciría articulaciones rotas y cambios de identidad.
+Crea `rig-authoring.json` junto al inventario. Ejemplo mínimo (las coordenadas de `pivot` son locales al PNG; `attach` son locales a la imagen del padre):
+
+```json
+{
+  "schema_version": 1,
+  "width": 360,
+  "height": 640,
+  "root_position": [0.5, 0.72],
+  "nodes": [
+    {
+      "id": "torso",
+      "layer_id": "torso",
+      "parent": null,
+      "pivot": [90, 150],
+      "z": 0,
+      "keyframes": [{"at": 0}, {"at": 1}]
+    },
+    {
+      "id": "head",
+      "layer_id": "head",
+      "parent": "torso",
+      "pivot": [60, 60],
+      "attach": [90, 12],
+      "z": 2,
+      "keyframes": [{"at": 0}, {"at": 1}]
+    }
+  ]
+}
+```
+
+Después ejecuta:
+
+```bash
+python scripts/build_rig_from_inventory.py \
+  production/series/mi-serie/assets/characters/mara-artwork/artwork-inventory.json \
+  production/series/mi-serie/assets/characters/mara-artwork/rig-authoring.json \
+  production/series/mi-serie/assets/characters/mara-artwork/rig.json
+```
+
+El conversor reutiliza el validador de producción `prepare_rig`; por tanto, comprueba jerarquía, raíz única, ciclos, PNG, pivotes, uniones, keyframes, variantes y límites de memoria antes de escribir. El archivo de salida debe ser nuevo y nunca se sobrescribe. Las rutas de imágenes permanecen relativas al paquete de arte.
+
+**Límites explícitos:** por ahora se rechazan capas ocultas, con opacidad distinta de 100% o con modos de composición distintos de normal (`svg:src-over`), porque el renderer todavía no reproduce esas propiedades. No se descartan ni se aplanan silenciosamente. Corrige esas propiedades en el documento ORA o no incluyas esas capas en el mapeo.
 
 ## Límites de seguridad
 
@@ -34,4 +71,4 @@ Después se valida y renderiza con el formato jerárquico documentado en [local-
 - Lienzo: hasta 4096 px por lado y 32 MP.
 - Máximo 64 capas; cada PNG hasta 16 MP; suma de píxeles de capas hasta 32 MP.
 - Se rechazan rutas ZIP inseguras, capas sin alpha visible, formatos inesperados y destinos existentes.
-- La herramienta es local/offline; no llama a Local Dream, servicios cloud ni APIs de pago.
+- La importación, conversión, rigging y render son locales/offline; no llaman a servicios cloud ni APIs de pago.
