@@ -19,6 +19,8 @@ from PIL import Image, ImageOps
 from .animation_actions import build_spanish_viseme_keyframes
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 
+_MAX_TOTAL_MANIFEST_RIG_PIXELS = 64 * 1024 * 1024
+
 
 class MotionRenderError(ValueError):
     """Invalid motion manifest or unavailable local rendering dependency."""
@@ -81,6 +83,8 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
         raise MotionRenderError("El manifiesto necesita al menos una escena.")
     total = 0.0
     prepared = []
+    rig_image_cache: dict[Path, Image.Image] = {}
+    total_rig_image_pixels = 0
     for index, scene in enumerate(scenes, 1):
         if not isinstance(scene, dict):
             raise MotionRenderError(f"Escena {index} no válida.")
@@ -150,7 +154,13 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                     except ValueError as exc:
                         raise MotionRenderError(f"No se pudo preparar el lip-sync aproximado: {exc}") from exc
                 try:
-                    rig = prepare_rig(rig_data, base)
+                    rig = prepare_rig(
+                        rig_data, base, image_cache=rig_image_cache,
+                        max_total_pixels=(
+                            _MAX_TOTAL_MANIFEST_RIG_PIXELS - total_rig_image_pixels
+                        ),
+                    )
+                    total_rig_image_pixels += rig["image_pixels"]
                 except RiggingError as exc:
                     raise MotionRenderError(f"Rig 2D no válido: {exc}") from exc
                 clean_layers.append({
