@@ -103,3 +103,21 @@ def test_qwen3_registry_requires_reference_text_and_fixed_seed():
         invalid.pop(key)
         with pytest.raises(VoiceRegistryError):
             validate_voice_registry({"schema_version": 1, "characters": {"mara": invalid}})
+
+
+def test_qwen3_registry_takes_precedence_over_legacy_registry(tmp_path):
+    series = tmp_path / "series"
+    episode = series / "episodes" / "episode-002" / "production"
+    episode.mkdir(parents=True)
+    legacy = series / "voice-registry.json"
+    qwen = series / "qwen3-voice-registry.json"
+    legacy.write_text(
+        '{"schema_version":1,"characters":{"mara":{"voice_id":"legacy"}}}',
+        encoding="utf-8",
+    )
+    qwen.write_text(
+        '{"schema_version":1,"characters":{"mara":{"voice_id":"qwen3","engine":"qwen3_tts_cpp",'
+        '"reference_audio":"voices/mara.wav","reference_text":"Referencia exacta.","seed":42}}}',
+        encoding="utf-8",
+    )
+    assert find_voice_registry(episode / "audio-plan.json") == qwen
