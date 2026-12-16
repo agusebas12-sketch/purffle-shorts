@@ -46,6 +46,8 @@ def apply_audio_timing(data: dict, timing: dict) -> dict:
     dialogue = timing.get("dialogue")
     if not isinstance(motion_scenes, list) or not motion_scenes:
         raise MotionRenderError("El manifiesto de movimiento necesita escenas.")
+    if any(not isinstance(scene, dict) for scene in motion_scenes):
+        raise MotionRenderError("Cada escena del manifiesto de movimiento debe ser un objeto.")
     if not isinstance(audio_scenes, list) or len(audio_scenes) != len(motion_scenes):
         raise MotionRenderError("El timing de audio debe contener exactamente las mismas escenas que el manifiesto.")
     if not isinstance(dialogue, list):
@@ -117,6 +119,8 @@ def apply_audio_timing(data: dict, timing: dict) -> dict:
         })
 
     for index, scene in enumerate(aligned["scenes"]):
+        if len(scene["dialogue"]) > 500:
+            raise MotionRenderError(f"La escena {index} supera el límite de 500 intervenciones.")
         intervals: dict[str, list[tuple[float, float]]] = {}
         for line in scene["dialogue"]:
             intervals.setdefault(line["speaker"], []).append((line["start"], line["end"]))
