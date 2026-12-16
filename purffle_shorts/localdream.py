@@ -85,10 +85,8 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
         )
     elif kind == "transparent_character_pose":
         suffix = (
-            "Single full-body original 2D anime character in a clear expressive action pose, "
-            "preserve the exact face, hairstyle, costume and proportions of the reference sprite, "
-            "complete readable silhouette, solid pure magenta background RGB 255 0 255, "
-            "no shadows, no scenery, no extra people, no text."
+            "Full-body anime character in a clear expressive pose, match reference face, hair and outfit, "
+            "clean readable silhouette, pure magenta background RGB 255 0 255, no scenery, text or extra people."
         )
     elif kind == "scene_keyframe":
         suffix = (
@@ -429,7 +427,11 @@ def generate_localdream_visual_assets(
             elif asset["kind"] == "transparent_character_pose":
                 from .visuals import _remove_magenta_key
 
+                if not isinstance(asset["reference_image"], str) or not asset["reference_image"]:
+                    raise LocalDreamError(f"La pose {asset['asset_id']} necesita un sprite de referencia.")
                 image = _remove_magenta_key(image)
+                if image.getchannel("A").getextrema()[0] == 255:
+                    raise LocalDreamError(f"No se detectó el fondo magenta de la pose {asset['asset_id']}.")
                 bounds = image.getchannel("A").getbbox()
                 if bounds is None:
                     raise LocalDreamError(f"La pose {asset['asset_id']} quedó completamente transparente.")
