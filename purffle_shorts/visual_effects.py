@@ -1,9 +1,11 @@
 """Deterministic, bounded particle and atmosphere effects for offline 2D scenes."""
 from __future__ import annotations
+
 import math
 import random
 import re
 from typing import Any
+
 from PIL import Image, ImageDraw
 
 class VisualEffectsError(ValueError):
