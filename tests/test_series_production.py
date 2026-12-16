@@ -252,7 +252,7 @@ def test_build_audio_manifest_does_not_fall_back_to_legacy_voice_registry(tmp_pa
 def test_produce_episode_fails_early_when_scene_artwork_is_missing(tmp_path: Path):
     _package(tmp_path)
     (tmp_path / "assets" / "scenes" / "scene.png").unlink()
-    with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes.*--workflow"):
+    with pytest.raises(SeriesProductionError, match="Faltan 1 imágenes.*--localdream"):
         produce_episode(tmp_path, tmp_path / "renders" / "episode-short.mp4")
 
 
