@@ -103,6 +103,8 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             if rig_data is not None:
                 if "sprite" in layer or layer.get("variants") or layer.get("state_keyframes"):
                     raise MotionRenderError("Una capa rig no puede combinarse con sprite ni variantes clásicas.")
+                if not isinstance(rig_data, dict):
+                    raise MotionRenderError("rig debe ser un objeto JSON.")
                 rig_data = copy.deepcopy(rig_data)
                 lip_sync_node = layer.get("lip_sync_node")
                 if lip_sync_node is not None:
@@ -111,6 +113,13 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                     dialogue = scene.get("dialogue", [])
                     if not isinstance(dialogue, list):
                         raise MotionRenderError("dialogue debe ser una lista de intervenciones temporizadas.")
+                    for line_index, line in enumerate(dialogue):
+                        if not isinstance(line, dict) or not isinstance(line.get("speaker"), str) or not line["speaker"].strip() or not isinstance(line.get("text"), str):
+                            raise MotionRenderError(f"dialogue[{line_index}] necesita speaker y text válidos.")
+                        _number(line.get("start"), f"dialogue[{line_index}].start", 0, 86400)
+                        _number(line.get("end"), f"dialogue[{line_index}].end", 0, 86400)
+                        if line["end"] <= line["start"]:
+                            raise MotionRenderError(f"dialogue[{line_index}].end debe ser posterior a start.")
                     speaker = layer.get("lip_sync_speaker")
                     if speaker is not None:
                         if not isinstance(speaker, str) or not speaker.strip():
