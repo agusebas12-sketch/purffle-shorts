@@ -31,8 +31,10 @@ class OpenRasterImportError(ValueError):
 
 
 def _safe_member(name: str) -> str:
+    if not name or "\\" in name or "\x00" in name:
+        raise OpenRasterImportError("El archivo ORA contiene una ruta interna no segura.")
     path = PurePosixPath(name)
-    if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+    if path.is_absolute() or (path.parts and ":" in path.parts[0]) or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
         raise OpenRasterImportError("El archivo ORA contiene una ruta interna no segura.")
     return str(path)
 
@@ -152,11 +154,21 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
             for index, layer in enumerate(layers):
                 raw = archive.read(layer["src"])
                 try:
-                    with Image.open(BytesIO(raw)) as opened:
-                        if opened.format != "PNG":
-                            raise OpenRasterImportError(f"La capa {layer['name']} no es PNG.")
-                        image = opened.convert("RGBA")
-                except (OSError, Image.DecompressionBombError) as exc:
+                    import warnings
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", Image.DecompressionBombWarning)
+                        with Image.open(BytesIO(raw)) as opened:
+                            if opened.format != "PNG":
+                                raise OpenRasterImportError(f"La capa {layer['name']} no es PNG.")
+                            source_width, source_height = opened.size
+                            if (
+                                source_width > _MAX_CANVAS_SIDE
+                                or source_height > _MAX_CANVAS_SIDE
+                                or source_width * source_height > _MAX_LAYER_PIXELS
+                            ):
+                                raise OpenRasterImportError(f"La capa {layer['name']} supera 16 megapíxeles.")
+                            image = opened.convert("RGBA")
+                except (OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
                     raise OpenRasterImportError(f"No se pudo decodificar la capa {layer['name']}: {exc}") from exc
                 pixels = image.width * image.height
                 if image.width > _MAX_CANVAS_SIDE or image.height > _MAX_CANVAS_SIDE or pixels > _MAX_LAYER_PIXELS:
@@ -171,7 +183,7 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                 cropped = image.crop(bounds)
                 slug = _slug(layer["name"], f"layer-{index+1:02d}")
                 if slug in used_names:
-                    slug = f"{slug}-{index+1:02d}"
+                    slug = f"{slug}-{index+1}"
                 used_names.add(slug)
                 relative = f"parts/{index+1:02d}-{slug}.png"
                 left, top, right, bottom = bounds
@@ -185,6 +197,7 @@ def import_openraster(source: str | Path, destination: str | Path) -> Path:
                     "visible": layer["visible"],
                     "opacity": layer["opacity"],
                     "composite_op": layer["composite_op"],
+                    "stack_order": layer["stack_order"],
                     "alpha_bounds_in_source": [left, top, right, bottom],
                 })
                 # Defer writes until the entire archive has passed validation.
