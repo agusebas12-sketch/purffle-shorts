@@ -136,7 +136,7 @@ Los nodos de un rig pueden usar una acción predefinida en lugar de keyframes es
 }
 ```
 
-Acciones disponibles: `breathing`, `head_nod`, `look_left`, `look_right`, `wave`, `idle_sway`, `walk`, `run` y `gesture`. Se pueden repetir entre 1 y 20 ciclos. Son pistas deterministas de movimiento, no una interpretación automática de la escena. La acción se asigna a la parte adecuada (por ejemplo, `wave` a un brazo y `head_nod` a la cabeza).
+Acciones disponibles: `breathing`, `head_nod`, `look_left`, `look_right`, `wave`, `idle_sway`, `walk`, `run` y `gesture`. Se pueden repetir entre 1 y 20 ciclos. Son pistas deterministas de movimiento, no una interpretación automática de la escena. La acción se asigna a la parte adecuada (por ejemplo, `wave` a un brazo y `head_nod` a la cabeza). Para caminar o correr en el sitio, asigna la misma acción a cada pierna con amplitudes opuestas (`1` y `-1`); el desplazamiento global del personaje se anima con los keyframes de la capa.
 
 Los nodos faciales pueden declarar PNG alternativos con el mismo tamaño y estados temporizados. Para una boca, los estados sugeridos son `closed`, `open`, `wide`, `round` y `teeth`; para los ojos, `open` y `closed`. El helper `build_blink_keyframes` crea parpadeos y `build_spanish_viseme_keyframes` transforma intervenciones con `text`, `start` y `end` (segundos absolutos) en cambios de visema relativos a una escena.
 
