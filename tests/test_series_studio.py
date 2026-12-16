@@ -66,6 +66,10 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     item.characters[0].visual_description = "Joven de cabello negro, abrigo azul y ojos grises."
     output = build_production_pack(item, episode, tmp_path / "pack")
     assert (output / "storyboard.md").is_file()
+    shot_plan = json.loads((output / "shot-plan.json").read_text(encoding="utf-8"))
+    assert shot_plan["shots"][0]["characters"][0]["character_id"] == "lira"
+    assert "cabello negro" in shot_plan["shots"][0]["image_prompt"]
+    assert shot_plan["shots"][0]["motion_intent"]["requires_motion_design"] is True
     assets = json.loads((output / "asset-manifest.json").read_text(encoding="utf-8"))
     assert assets["schema_version"] == 1
     assert assets["scenes"][0]["provenance"] == "prompt_only_no_image_generated"
