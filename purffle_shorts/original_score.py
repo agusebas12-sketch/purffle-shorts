@@ -34,7 +34,6 @@ def _write_stereo(path: Path, duration: float, render_sample) -> Path:
     return path
 
 
-
 def _score_sample(t: float, _index: int) -> tuple[float, float]:
     # Three harmonic chapters: D-minor radio mystery, suspended photo reveal,
     # then a G-minor/A-suspended threshold cadence.
