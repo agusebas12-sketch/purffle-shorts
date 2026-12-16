@@ -74,7 +74,7 @@ def prepare_effects(data: Any = None) -> list[dict]:
             "seed": seed, "opacity": _number(raw.get("opacity", 0.72), f"{label}.opacity", 0, 1),
             "size": _number(raw.get("size", 3), f"{label}.size", 1, 64),
             "speed": _number(raw.get("speed", 1), f"{label}.speed", 0, 3),
-            "direction": _number(raw.get("direction", 90), f"{label}.direction", -180, 180),
+            "direction": _number(raw.get("direction", 0), f"{label}.direction", -180, 180),
             "color": color,
             "region": {"x": x, "y": y, "width": rw, "height": rh},
         })
