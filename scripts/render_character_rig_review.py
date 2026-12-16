@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path, PurePosixPath
 
-from PIL import Image, ImageOps, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from purffle_shorts.motion import (
     MotionRenderError,
@@ -43,7 +43,7 @@ def build_character_review(
     if rig_file.is_symlink() or not rig_file.is_file():
         raise ValueError("El rig debe ser un archivo JSON normal existente.")
     root = rig_file.parent
-    background_file = _inside(root, background, "background")
+    _inside(root, background, "background")
     try:
         rig = json.loads(rig_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
