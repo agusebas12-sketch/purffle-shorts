@@ -132,10 +132,14 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                                 f"Las intervenciones de {speaker_id} se solapan; no se puede sincronizar una sola boca."
                             )
                     speaker = layer.get("lip_sync_speaker")
-                    if speaker is not None:
-                        if not isinstance(speaker, str) or not speaker.strip():
-                            raise MotionRenderError("lip_sync_speaker debe ser un identificador de personaje.")
-                        dialogue = [line for line in dialogue if isinstance(line, dict) and line.get("speaker") == speaker]
+                    if not isinstance(speaker, str) or not speaker.strip():
+                        raise MotionRenderError(
+                            "Una boca con lip_sync_node necesita lip_sync_speaker para no mezclar personajes."
+                        )
+                    dialogue = [
+                        line for line in dialogue
+                        if isinstance(line, dict) and line.get("speaker") == speaker
+                    ]
                     mouth_nodes = [node for node in rig_data.get("nodes", []) if isinstance(node, dict) and node.get("id") == lip_sync_node]
                     if len(mouth_nodes) != 1:
                         raise MotionRenderError(f"lip_sync_node inexistente o ambiguo: {lip_sync_node}")
