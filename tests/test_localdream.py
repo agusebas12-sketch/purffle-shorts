@@ -294,6 +294,76 @@ def test_localdream_character_sprite_uses_model_sheet_as_img2img_reference(tmp_p
     assert generation["reference_image"] == "assets/characters/mara-reference.png"
     assert generation["denoise_strength"] == 0.58
 
+def test_localdream_character_pose_uses_sprite_reference_and_matches_canvas_size(tmp_path: Path):
+    from PIL import ImageDraw
+
+    base_sprite = tmp_path / "assets/characters/mara-sprite.png"
+    base_sprite.parent.mkdir(parents=True)
+    Image.new("RGBA", (80, 140), (0, 0, 0, 0)).save(base_sprite)
+    manifest = {
+        "schema_version": 1,
+        "characters": [
+            {
+                "asset_id": "character-mara-sprite",
+                "kind": "transparent_character_sprite",
+                "character_id": "mara",
+                "status": "generated",
+                "suggested_path": "assets/characters/mara-sprite.png",
+            },
+            {
+                "asset_id": "character-mara-scene-001-action",
+                "kind": "transparent_character_pose",
+                "character_id": "mara",
+                "pose_role": "action",
+                "prompt": "Mara, navy jacket, amber eyes. Peak action pose: reaches for the radio.",
+                "suggested_path": "assets/characters/mara/poses/scene-001-action.png",
+                "reference_image": "assets/characters/mara-sprite.png",
+                "denoise_strength": 0.58,
+            },
+        ],
+        "scenes": [],
+    }
+    manifest_path = tmp_path / "asset-manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    class PoseSession(Session):
+        def post(self, url, json, timeout, **kwargs):
+            if not url.endswith("/generate"):
+                return super().post(url, json, timeout, **kwargs)
+            self.calls.append(url)
+            self.prompt_payloads.append(json)
+            width, height = json["width"], json["height"]
+            image = Image.new("RGB", (width, height), (255, 0, 255))
+            draw = ImageDraw.Draw(image)
+            draw.ellipse((150, 70, 235, 250), fill=(20, 40, 60))
+            draw.rectangle((165, 220, 220, 580), fill=(20, 40, 60))
+            payload = {
+                "type": "complete",
+                "image": base64.b64encode(image.tobytes()).decode("ascii"),
+                "width": width,
+                "height": height,
+                "channels": 3,
+                "seed": json["seed"],
+                "generation_time_ms": 1234,
+            }
+            return Response(lines=["event: complete", "data: " + json_module_dumps(payload), ""])
+
+    session = PoseSession()
+    result = generate_localdream_visual_assets(manifest_path, session=session)
+    assert result == [tmp_path / "assets/characters/mara/poses/scene-001-action.png"]
+    with Image.open(result[0]) as pose:
+        assert pose.size == (80, 140)
+        assert pose.mode == "RGBA"
+        assert pose.getchannel("A").getextrema()[0] == 0
+    payload = session.prompt_payloads[-1]
+    assert "image" in payload
+    assert payload["denoise_strength"] == 0.58
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    generation = saved["characters"][1]["generation"]
+    assert generation["generation_mode"] == "img2img"
+    assert generation["reference_image"] == "assets/characters/mara-sprite.png"
+
+
 def test_localdream_reference_image_must_exist_inside_package_before_request(tmp_path: Path):
     manifest_path = make_manifest(tmp_path)
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
