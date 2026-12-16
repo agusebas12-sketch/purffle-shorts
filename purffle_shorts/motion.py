@@ -17,7 +17,7 @@ from typing import Any
 from PIL import Image, ImageOps
 
 from .animation_actions import build_spanish_viseme_keyframes
-from .camera_motion import CameraMotionError, apply_camera, prepare_camera
+from .camera_motion import CameraMotionError, apply_camera, camera_pose, prepare_camera
 from .motion_easing import ease_progress, validate_easing
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 from .visual_effects import VisualEffectsError, prepare_effects, render_effects
@@ -275,6 +275,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
                 clean_layers.append({
                     "sprite": None, "rig": rig, "keyframes": _keyframes(layer),
                     "variants": {}, "state_keyframes": [],
+                    "parallax": _number(layer.get("parallax", 1), "layer.parallax", 0, 2),
                 })
                 continue
             sprite = _asset_path(base, str(layer.get("sprite", "")), "sprite")
@@ -309,6 +310,7 @@ def validate_manifest(data: dict, base: Path) -> tuple[int, int, int, list[dict]
             clean_layers.append({
                 "sprite": sprite, "rig": None, "keyframes": _keyframes(layer),
                 "variants": variants, "state_keyframes": clean_states,
+                "parallax": _number(layer.get("parallax", 1), "layer.parallax", 0, 2),
             })
         animation_duration = _number(
             scene.get("animation_duration", duration),
@@ -380,6 +382,7 @@ def compose_frame(
             centering=(0.5, 0.5),
         ).convert("RGBA")
     canvas = cache[background_key].copy()
+    camera_sample = camera_pose(camera, progress, size) if camera is not None else {"x": 0.0, "y": 0.0}
 
     for layer in layers:
         is_rig = layer.get("rig") is not None
@@ -437,8 +440,12 @@ def compose_frame(
                     transform_cache.pop(next(iter(transform_cache)))
                 transform_cache[transform_key] = transformed
             transformed = transform_cache[transform_key]
-        center_x = round(pose["x"] * width)
-        center_y = round(pose["y"] * height)
+        parallax = layer.get("parallax", 1.0)
+        # The final camera transform moves every pixel by -camera offset. Apply
+        # the inverse differential offset here so each layer travels at its
+        # authored depth while the default factor (1) remains unchanged.
+        center_x = round(pose["x"] * width - (parallax - 1.0) * camera_sample["x"] * width)
+        center_y = round(pose["y"] * height - (parallax - 1.0) * camera_sample["y"] * height)
         canvas.alpha_composite(
             transformed, (center_x - transformed.width // 2, center_y - transformed.height // 2)
         )
