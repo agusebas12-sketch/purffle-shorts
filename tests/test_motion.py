@@ -803,3 +803,66 @@ def test_manifest_rejects_path_on_last_keyframe(tmp_path: Path):
     }
     with pytest.raises(MotionRenderError, match="último keyframe"):
         validate_manifest(data, tmp_path)
+
+
+def test_background_parallax_scales_and_rolls_independently_of_foreground(tmp_path: Path):
+    background = Image.new("RGB", (160, 160), "navy")
+    draw = ImageDraw.Draw(background)
+    draw.rectangle((20, 20, 60, 60), fill="red")
+    background.save(tmp_path / "bg.png")
+    Image.new("RGBA", (24, 24), "lime").save(tmp_path / "hero.png")
+    manifest = {
+        "schema_version": 1, "width": 160, "height": 160, "fps": 12,
+        "scenes": [{
+            "duration": 2, "background": "bg.png",
+            "camera": {"keyframes": [
+                {"at": 0, "zoom": 1, "rotation": 0},
+                {"at": 1, "zoom": 2, "rotation": 10},
+            ]},
+            "background_parallax": 0,
+            "layers": [{
+                "sprite": "hero.png", "parallax": 1,
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(manifest, tmp_path)
+    scene = scenes[0]
+    static_depth = compose_frame(
+        scene["background"], scene["layers"], 1, (width, height),
+        camera=scene["camera"], background_parallax=0,
+    )
+    global_depth = compose_frame(
+        scene["background"], scene["layers"], 1, (width, height),
+        camera=scene["camera"], background_parallax=1,
+    )
+    assert static_depth.size == global_depth.size == (160, 160)
+    assert static_depth.tobytes() != global_depth.tobytes()
+    # The foreground retains its ordinary global camera response at p=1.
+    assert static_depth.getpixel((80, 80)) != (0, 255, 0)
+
+
+def test_default_background_parallax_remains_pixel_identical(tmp_path: Path):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {"schema_version": 1, "width": 160, "height": 160, "scenes": [{
+        "duration": 2, "background": "bg.png", "layers": [],
+        "camera": {"keyframes": [
+            {"at": 0, "zoom": 1, "rotation": 0},
+            {"at": 1, "zoom": 1.8, "rotation": 8},
+        ]},
+    }]}
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    scene = scenes[0]
+    implicit = compose_frame(
+        scene["background"], [], 0.7, (width, height), camera=scene["camera"]
+    )
+    explicit = compose_frame(
+        scene["background"], [], 0.7, (width, height), camera=scene["camera"],
+        background_parallax=1,
+    )
+    assert implicit.tobytes() == explicit.tobytes()
+
+
