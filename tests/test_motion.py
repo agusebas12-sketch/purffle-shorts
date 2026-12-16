@@ -654,3 +654,24 @@ def test_manifest_without_effects_keeps_static_frame_unchanged(tmp_path: Path):
     width, height, _, scenes = validate_manifest(data, tmp_path)
     frame = compose_frame(scenes[0]["background"], [], 0.5, (width, height), effects=scenes[0]["effects"])
     assert frame.getpixel((80, 80)) == (0, 0, 128)
+
+
+@pytest.mark.parametrize("kind", [
+    "rain", "snow", "smoke", "dust", "fire", "water", "electricity",
+    "magic", "energy", "explosion", "speed_lines", "impact", "flash",
+])
+def test_each_visual_effect_type_renders(tmp_path: Path, kind: str):
+    Image.new("RGB", (160, 160), "navy").save(tmp_path / "bg.png")
+    data = {
+        "schema_version": 1, "width": 160, "height": 160,
+        "scenes": [{
+            "duration": 2, "background": "bg.png", "layers": [],
+            "effects": [{"type": kind, "at": 0, "duration": 1, "count": 12, "seed": 17}],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(data, tmp_path)
+    frame = compose_frame(
+        scenes[0]["background"], [], 0.5, (width, height),
+        effects=scenes[0]["effects"],
+    )
+    assert frame.tobytes() != Image.new("RGB", (width, height), "navy").tobytes()
