@@ -396,6 +396,8 @@ def generate_localdream_visual_assets(
         if asset["reference_image"] is not None:
             reference_payload = _load_reference_image(manifest_file.parent, asset["reference_image"])
             _validate_denoise_strength(asset["denoise_strength"])
+        if asset["kind"] == "transparent_character_pose" and reference_payload is None:
+            raise LocalDreamError(f"La pose {asset['asset_id']} necesita un sprite de referencia img2img.")
         try:
             image, result = _request_image(
                 session, base_url, prompt=prompt, negative_prompt=negative_prompt,
