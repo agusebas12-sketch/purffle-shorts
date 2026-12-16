@@ -54,6 +54,16 @@ def _safe_output(root: Path, relative: str) -> Path:
         raise VisualGenerationError("Los recursos visuales deben guardarse como PNG.")
     return target
 
+def _new_output(root: Path, relative: str) -> Path:
+    """Return a safe destination only when it does not already contain an asset."""
+    target = _safe_output(root, relative)
+    if target.exists():
+        raise VisualGenerationError(
+            f"El destino ya existe y está protegido contra sobrescritura: {target}. "
+            "Aprueba o archiva el recurso existente antes de elegir otra ruta."
+        )
+    return target
+
 
 def _assets(data: dict, *, allow_empty: bool = False) -> list[dict]:
     if not isinstance(data, dict) or data.get("schema_version") != 1:
@@ -192,9 +202,12 @@ def generate_visual_assets(
         raise VisualGenerationError(f"No se pudo leer el manifiesto/workflow JSON: {exc}") from exc
     assets = _assets(manifest)
     base_url = _local_server(server, allow_remote)
+    # Check every destination before the first request so an existing/approved PNG
+    # cannot be overwritten and a later collision cannot leave a partial batch.
+    outputs = {asset["path"]: _new_output(root, asset["path"]) for asset in assets}
     generated: list[Path] = []
     for asset in assets:
-        output = _safe_output(root, asset["path"])
+        output = outputs[asset["path"]]
         output.parent.mkdir(parents=True, exist_ok=True)
         payload = _inject_prompt(workflow, positive_node, negative_node, asset["prompt"], negative_prompt)
         try:
@@ -346,9 +359,9 @@ def generate_cloudflare_visual_assets(
     else:
         assets = [asset for asset in assets if asset["kind"] != "character_reference"]
     # Validate every destination before reading or reserving the daily usage ledger.
-    # A malformed manifest must never consume the generation allowance.
+    # Existing artwork is immutable by default, even if a stale manifest says "needed".
     for asset in assets:
-        _safe_output(root, asset["path"])
+        _new_output(root, asset["path"])
     if not assets:
         return []
     ledger = Path.home() / ".purffle" / "cloudflare-ai-usage.json"
