@@ -12,6 +12,8 @@ from typing import Any
 
 from PIL import Image
 
+from .animation_actions import build_action_keyframes
+
 
 class RiggingError(ValueError):
     """Invalid 2D character rig or missing artwork."""
@@ -50,8 +52,8 @@ def _keyframes(value: Any, label: str) -> list[dict[str, float]]:
         frames.append({
             "at": at,
             "rotation": _finite(frame.get("rotation", 0), f"{label}.rotation", -180, 180),
-            "x": _finite(frame.get("x", 0), f"{label}.x", -2, 2),
-            "y": _finite(frame.get("y", 0), f"{label}.y", -2, 2),
+            "x": _finite(frame.get("x", 0), f"{label}.x", -4096, 4096),
+            "y": _finite(frame.get("y", 0), f"{label}.y", -4096, 4096),
         })
     if frames[0]["at"] != 0 or frames[-1]["at"] != 1:
         raise RiggingError(f"{label}: los keyframes deben cubrir at=0 y at=1.")
@@ -111,6 +113,57 @@ def prepare_rig(data: dict, base: Path) -> dict:
                 image = source.convert("RGBA")
         except OSError as exc:
             raise RiggingError(f"No se pudo leer el PNG de {node_id}: {exc}") from exc
+        variants_data = node.get("variants", {})
+        if not isinstance(variants_data, dict):
+            raise RiggingError(f"variants debe ser un mapa de estados a PNG en {node_id}.")
+        variants = {}
+        for state, variant_relative in variants_data.items():
+            if not isinstance(state, str) or not state or not isinstance(variant_relative, str):
+                raise RiggingError(f"Variante facial no válida en {node_id}.")
+            variant_path = (root / variant_relative).resolve()
+            if root not in variant_path.parents or not variant_path.is_file() or variant_path.suffix.lower() != ".png":
+                raise RiggingError(f"PNG de variante inexistente o fuera del paquete para {node_id}: {variant_relative}")
+            try:
+                with Image.open(variant_path) as source:
+                    variants[state] = source.convert("RGBA")
+            except OSError as exc:
+                raise RiggingError(f"No se pudo leer la variante {state} de {node_id}: {exc}") from exc
+            if variants[state].size != image.size:
+                raise RiggingError(f"Todas las variantes de {node_id} deben tener el mismo tamaño.")
+        state_frames = node.get("state_keyframes", [])
+        if not isinstance(state_frames, list):
+            raise RiggingError(f"state_keyframes debe ser una lista en {node_id}.")
+        clean_states = []
+        previous_state_at = -1.0
+        for state_frame in state_frames:
+            if not isinstance(state_frame, dict) or state_frame.get("state") not in variants:
+                raise RiggingError(f"Cada estado de {node_id} debe referenciar una variante existente.")
+            at = _finite(state_frame.get("at"), f"{node_id}.state_keyframe.at", 0, 1)
+            if at <= previous_state_at:
+                raise RiggingError(f"Los estados de {node_id} deben estar ordenados y no repetirse.")
+            previous_state_at = at
+            clean_states.append({"at": at, "state": state_frame["state"]})
+        if clean_states and (clean_states[0]["at"] != 0 or clean_states[-1]["at"] != 1):
+            raise RiggingError(f"Los estados de {node_id} deben cubrir at=0 y at=1.")
+        action = node.get("action")
+        if action is not None:
+            if not isinstance(action, dict) or not isinstance(action.get("name"), str):
+                raise RiggingError(f"action de {node_id} debe incluir name.")
+            try:
+                keyframes = build_action_keyframes(
+                    action["name"], cycles=action.get("cycles", 1),
+                    amplitude=action.get("amplitude", 1.0),
+                )
+            except ValueError as exc:
+                raise RiggingError(f"Acción no válida en {node_id}: {exc}") from exc
+            if "keyframes" in node:
+                raise RiggingError(f"{node_id} no puede declarar keyframes y action a la vez.")
+        else:
+            keyframes = _keyframes(node.get("keyframes"), f"{node_id}.keyframes")
+        if parent is None:
+            for frame in keyframes:
+                _finite(frame["x"], f"{node_id}.root.x", -2, 2)
+                _finite(frame["y"], f"{node_id}.root.y", -2, 2)
         pivot = _point(node.get("pivot"), f"{node_id}.pivot", 4096)
         if not (0 <= pivot[0] <= image.width and 0 <= pivot[1] <= image.height):
             raise RiggingError(f"El pivote de {node_id} queda fuera de su PNG.")
@@ -123,7 +176,8 @@ def prepare_rig(data: dict, base: Path) -> dict:
         prepared[node_id] = {
             "id": node_id, "parent": parent, "image": image,
             "pivot": pivot, "attach": attach, "z": z,
-            "keyframes": _keyframes(node.get("keyframes"), f"{node_id}.keyframes"),
+            "keyframes": keyframes, "variants": variants,
+            "state_keyframes": clean_states,
         }
     if len(root_ids) != 1:
         raise RiggingError("El rig debe tener exactamente una parte raíz (parent: null).")
@@ -183,6 +237,13 @@ def render_rig_frame(rig: dict, progress: float) -> Image.Image:
     for node in sorted(rig["nodes"].values(), key=lambda item: (item["z"], item["id"])):
         pivot_x, pivot_y, angle = resolve(node["id"])
         image = node["image"]
+        if node["state_keyframes"]:
+            active_state = node["state_keyframes"][0]["state"]
+            for state_frame in node["state_keyframes"]:
+                if state_frame["at"] > progress:
+                    break
+                active_state = state_frame["state"]
+            image = node["variants"][active_state]
         radians = math.radians(angle)
         cosine, sine = math.cos(radians), math.sin(radians)
         local_x, local_y = node["pivot"]
