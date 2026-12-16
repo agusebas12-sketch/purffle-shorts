@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import os
+import shutil
 import subprocess
 import wave
 from pathlib import Path
