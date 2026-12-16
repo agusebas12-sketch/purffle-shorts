@@ -83,6 +83,13 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
             "Full-body anime character, centered neutral standing pose, complete silhouette, "
             "flat pure magenta background RGB 255 0 255, no shadows, no scenery, no text."
         )
+    elif kind == "transparent_character_pose":
+        suffix = (
+            "Single full-body original 2D anime character in a clear expressive action pose, "
+            "preserve the exact face, hairstyle, costume and proportions of the reference sprite, "
+            "complete readable silhouette, solid pure magenta background RGB 255 0 255, "
+            "no shadows, no scenery, no extra people, no text."
+        )
     elif kind == "scene_keyframe":
         suffix = (
             "Original 2D anime background, cinematic cel shading, empty environment only, "
@@ -419,6 +426,24 @@ def generate_localdream_visual_assets(
                 if bounds is None:
                     raise LocalDreamError(f"El sprite {asset['asset_id']} quedó transparente.")
                 image = ImageOps.expand(image.crop(bounds), border=8, fill=(0, 0, 0, 0))
+            elif asset["kind"] == "transparent_character_pose":
+                from .visuals import _remove_magenta_key
+
+                image = _remove_magenta_key(image)
+                bounds = image.getchannel("A").getbbox()
+                if bounds is None:
+                    raise LocalDreamError(f"La pose {asset['asset_id']} quedó completamente transparente.")
+                image = image.crop(bounds)
+                reference_path = (manifest_file.parent / asset["reference_image"]).resolve()
+                with Image.open(reference_path) as reference:
+                    target_size = reference.size
+                image.thumbnail(target_size, Image.Resampling.LANCZOS)
+                canvas = Image.new("RGBA", target_size, (0, 0, 0, 0))
+                canvas.alpha_composite(
+                    image,
+                    ((target_size[0] - image.width) // 2, target_size[1] - image.height),
+                )
+                image = canvas
             elif asset["kind"] == "scene_keyframe":
                 image = ImageOps.fit(
                     image.convert("RGB"), (720, 1280), method=Image.Resampling.LANCZOS,
