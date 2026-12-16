@@ -15,6 +15,17 @@ from purffle_shorts.series_production import (
 
 def _package(root: Path):
     (root / "asset-manifest.json").write_text(json.dumps({"characters": [], "scenes": []}), encoding="utf-8")
+    (root / "qwen3-voice-registry.json").write_text(json.dumps({
+        "schema_version": 1,
+        "characters": {
+            "lira": {"voice_id": "purffle-lira-qwen3", "engine": "qwen3_tts_cpp",
+                     "locale": "es-419", "reference_audio": "voices/lira.wav",
+                     "reference_text": "Referencia de Lira.", "seed": 42},
+            "noah": {"voice_id": "purffle-noah-qwen3", "engine": "qwen3_tts_cpp",
+                     "locale": "es-419", "reference_audio": "voices/noah.wav",
+                     "reference_text": "Referencia de Noah.", "seed": 73},
+        },
+    }), encoding="utf-8")
     (root / "audio-plan.json").write_text(json.dumps({
         "voices": [
             {"character_id": "lira", "character_name": "Lira", "status": "unassigned"},
@@ -39,15 +50,16 @@ def _package(root: Path):
     Image.new("RGB", (8, 8), "navy").save(background)
 
 
-def test_build_audio_manifest_assigns_free_voices_and_matches_scene_timing(tmp_path: Path):
+def test_build_audio_manifest_uses_only_registered_qwen3_voices_and_matches_scene_timing(tmp_path: Path):
     _package(tmp_path)
     output = build_audio_manifest(tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
                                   tmp_path / "audio-manifest.json")
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["characters"] == {
-        "lira": "es-MX-DaliaNeural",
-        "noah": "es-MX-JorgeNeural",
+        "lira": "purffle-lira-qwen3",
+        "noah": "purffle-noah-qwen3",
     }
+    assert {row["engine"] for row in data["voice_configs"].values()} == {"qwen3_tts_cpp"}
     assert data["scenes"] == [{
         "duration": 30.0,
         "dialogue": [
@@ -220,53 +232,19 @@ def test_dialogue_scheduler_rejects_speech_that_exceeds_scene_duration():
 
 
 
-def test_build_audio_manifest_defaults_to_mexican_spanish_when_voice_is_unassigned(tmp_path: Path):
-    _package(tmp_path)
-    plan_path = tmp_path / "audio-plan.json"
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    for row in plan["voices"]:
-        row.pop("voice", None)
-    plan_path.write_text(json.dumps(plan), encoding="utf-8")
-
-    output = build_audio_manifest(
-        plan_path, tmp_path / "motion-manifest.json", tmp_path / "audio-manifest.json",
-    )
-    manifest = json.loads(output.read_text(encoding="utf-8"))
-    assert manifest["characters"] == {
-        "lira": "es-MX-DaliaNeural",
-        "noah": "es-MX-JorgeNeural",
-    }
-
-
-def test_build_audio_manifest_uses_series_wide_chatterbox_cast(tmp_path: Path):
+def test_build_audio_manifest_does_not_fall_back_to_legacy_voice_registry(tmp_path: Path):
     episode = tmp_path / "episodes" / "episode-001" / "production"
     episode.mkdir(parents=True)
     _package(episode)
     (tmp_path / "voice-registry.json").write_text(json.dumps({
         "schema_version": 1,
-        "characters": {
-            "lira": {
-                "engine": "chatterbox", "voice_id": "lira-v1",
-                "model": "multilingual-v3", "locale": "es-MX",
-                "reference_audio": "voice-references/lira.wav",
-                "exaggeration": 0.7, "cfg_weight": 0.4,
-            },
-            "noah": {
-                "engine": "chatterbox", "voice_id": "noah-v1",
-                "model": "multilingual-v3", "locale": "es-MX",
-                "reference_audio": "voice-references/noah.wav",
-            },
-        },
+        "characters": {"lira": {"voice_id": "legacy", "engine": "edge_tts"},
+                       "noah": {"voice_id": "legacy", "engine": "edge_tts"}},
     }), encoding="utf-8")
-    output = build_audio_manifest(
-        episode / "audio-plan.json", episode / "motion-manifest.json",
-        episode / "audio-manifest.json",
-    )
-    data = json.loads(output.read_text(encoding="utf-8"))
-    assert data["characters"]["lira"] == "lira-v1"
-    assert data["voice_configs"]["lira"]["engine"] == "chatterbox"
-    assert data["voice_configs"]["lira"]["reference_audio"] == "voice-references/lira.wav"
-    assert data["voice_reference_root"] == str(tmp_path.resolve())
+    (episode / "qwen3-voice-registry.json").unlink()
+    with pytest.raises(SeriesProductionError, match="Falta qwen3-voice-registry.json"):
+        build_audio_manifest(episode / "audio-plan.json", episode / "motion-manifest.json",
+                             episode / "audio-manifest.json")
 
 
 def test_produce_episode_fails_early_when_scene_artwork_is_missing(tmp_path: Path):
@@ -496,7 +474,7 @@ def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Pa
             }
         },
     }
-    (tmp_path / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
+    (tmp_path / "qwen3-voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
     output = build_audio_manifest(
         tmp_path / "audio-plan.json", tmp_path / "motion-manifest.json",
         tmp_path / "audio-manifest.json",
@@ -509,29 +487,19 @@ def test_build_audio_manifest_carries_qwen3_base_icl_voice_identity(tmp_path: Pa
     assert manifest["voice_reference_root"] == str(tmp_path.resolve())
 
 
-def test_qwen3_production_guard_preserves_episode_001_approved_audio_v2(tmp_path: Path):
+def test_e001_is_no_longer_blocked_from_qwen3_audio_manifest_creation(tmp_path: Path):
     series = tmp_path / "series"
     production_dir = series / "episodes" / "episode-001" / "production"
     production_dir.mkdir(parents=True)
     _package(production_dir)
-    registry = {
-        "schema_version": 1,
-        "characters": {
-            "mara": {
-                "voice_id": "purffle-mara-qwen3-base-v1",
-                "engine": "qwen3_tts_cpp",
-                "reference_audio": "voices/qwen3-tts/references/mara.wav",
-                "reference_text": "Referencia sintética.",
-                "seed": 42,
-            }
-        },
-    }
-    (series / "voice-registry.json").write_text(json.dumps(registry), encoding="utf-8")
-    output = production_dir / "renders" / "episode-001.mp4"
-    with pytest.raises(SeriesProductionError, match="E001 está protegido"):
-        produce_episode(production_dir, output)
-    assert not output.exists()
-
+    output = build_audio_manifest(
+        production_dir / "audio-plan.json",
+        production_dir / "motion-manifest.json",
+        tmp_path / "e001-qwen3-audio-manifest.json",
+    )
+    manifest = json.loads(output.read_text(encoding="utf-8"))
+    assert set(manifest["voice_configs"]) == {"lira", "noah"}
+    assert all(row["engine"] == "qwen3_tts_cpp" for row in manifest["voice_configs"].values())
 
 
 @pytest.mark.parametrize("episode_number", [2, 3, 4, 5])
