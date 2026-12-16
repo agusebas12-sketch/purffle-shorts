@@ -3,12 +3,28 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
+from purffle_shorts.motion_easing import ease_progress
 from purffle_shorts.motion import (
     MotionRenderError,
     _pose,
     compose_frame,
     validate_manifest,
 )
+
+
+@pytest.mark.parametrize(
+    ("curve", "expected"),
+    [
+        ("smooth", 0.15625),
+        ("linear", 0.25),
+        ("ease_in", 0.0625),
+        ("ease_out", 0.4375),
+        ("ease_in_out", 0.1464466094),
+        ("hold", 0.0),
+    ],
+)
+def test_supported_easing_curves_are_normalized(curve, expected):
+    assert ease_progress(0.25, curve) == pytest.approx(expected)
 
 
 def test_compose_frame_reuses_transformed_sprite_across_frames(tmp_path, monkeypatch):
