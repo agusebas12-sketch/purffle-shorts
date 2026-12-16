@@ -207,8 +207,12 @@ def compose_frame(
         if layer.get("rig") is not None:
             sprite_path = None
             sprite = render_rig_frame(layer["rig"], progress)
+            layer_scale_factor = min(
+                width / layer["rig"]["width"], height / layer["rig"]["height"]
+            )
         else:
             sprite_path = layer["sprite"]
+            layer_scale_factor = scale_factor
             if layer.get("state_keyframes"):
                 active_state = layer["state_keyframes"][0]["state"]
                 for state_frame in layer["state_keyframes"]:
@@ -220,8 +224,8 @@ def compose_frame(
                 cache, ("sprite", sprite_path.resolve()), sprite_path, "RGBA"
             )
         pose = _pose(layer["keyframes"], progress)
-        target_width = max(1, round(sprite.width * pose["scale"] * scale_factor))
-        target_height = max(1, round(sprite.height * pose["scale"] * scale_factor))
+        target_width = max(1, round(sprite.width * pose["scale"] * layer_scale_factor))
+        target_height = max(1, round(sprite.height * pose["scale"] * layer_scale_factor))
         # Normalize floating-point interpolation noise so an unchanged pose
         # maps to the same cache entry on every frame.
         rotation = round(float(pose["rotation"]), 6)
