@@ -76,6 +76,24 @@ def _sample(frames: list[dict[str, float]], progress: float) -> dict[str, float]
     return dict(frames[-1])
 
 
+def _load_rig_png(path: Path, label: str, remaining_pixels: int) -> tuple[Image.Image, int]:
+    """Check PNG dimensions and aggregate budget before allocating decoded RGBA pixels."""
+    try:
+        with Image.open(path) as source:
+            if source.format != "PNG":
+                raise RiggingError(f"{label} no contiene datos PNG válidos.")
+            width, height = source.size
+            pixels = width * height
+            if width > 4096 or height > 4096 or pixels > 16777216:
+                raise RiggingError(f"{label} supera el límite seguro de 4096 px / 16 MP.")
+            if pixels > remaining_pixels:
+                raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
+            image = source.convert("RGBA")
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise RiggingError(f"No se pudo leer {label}: {exc}") from exc
+    return image, pixels
+
+
 def prepare_rig(data: dict, base: Path) -> dict:
     """Validate a rig and load its PNG parts once for the full render."""
     if not isinstance(data, dict) or data.get("schema_version") != 1:
@@ -112,16 +130,10 @@ def prepare_rig(data: dict, base: Path) -> dict:
         path = (root / relative).resolve()
         if root not in path.parents or not path.is_file() or path.suffix.lower() != ".png":
             raise RiggingError(f"PNG inexistente o fuera del paquete para {node_id}: {relative}")
-        try:
-            with Image.open(path) as source:
-                image = source.convert("RGBA")
-        except OSError as exc:
-            raise RiggingError(f"No se pudo leer el PNG de {node_id}: {exc}") from exc
-        if image.width > 4096 or image.height > 4096 or image.width * image.height > 16777216:
-            raise RiggingError(f"El PNG de {node_id} supera el límite seguro de 4096 px / 16 MP.")
-        total_image_pixels += image.width * image.height
-        if total_image_pixels > _MAX_TOTAL_RIG_PIXELS:
-            raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
+        image, image_pixels = _load_rig_png(
+            path, f"el PNG de {node_id}", _MAX_TOTAL_RIG_PIXELS - total_image_pixels
+        )
+        total_image_pixels += image_pixels
         variants_data = node.get("variants", {})
         if not isinstance(variants_data, dict):
             raise RiggingError(f"variants debe ser un mapa de estados a PNG en {node_id}.")
@@ -132,19 +144,13 @@ def prepare_rig(data: dict, base: Path) -> dict:
             variant_path = (root / variant_relative).resolve()
             if root not in variant_path.parents or not variant_path.is_file() or variant_path.suffix.lower() != ".png":
                 raise RiggingError(f"PNG de variante inexistente o fuera del paquete para {node_id}: {variant_relative}")
-            try:
-                with Image.open(variant_path) as source:
-                    variants[state] = source.convert("RGBA")
-            except OSError as exc:
-                raise RiggingError(f"No se pudo leer la variante {state} de {node_id}: {exc}") from exc
-            if (variants[state].width > 4096 or variants[state].height > 4096
-                or variants[state].width * variants[state].height > 16777216):
-                raise RiggingError(f"La variante {state} de {node_id} supera el límite seguro de 16 MP.")
+            variants[state], variant_pixels = _load_rig_png(
+                variant_path, f"la variante {state} de {node_id}",
+                _MAX_TOTAL_RIG_PIXELS - total_image_pixels,
+            )
             if variants[state].size != image.size:
                 raise RiggingError(f"Todas las variantes de {node_id} deben tener el mismo tamaño.")
-            total_image_pixels += variants[state].width * variants[state].height
-            if total_image_pixels > _MAX_TOTAL_RIG_PIXELS:
-                raise RiggingError("El conjunto de PNG del rig supera el presupuesto total de 32 MP.")
+            total_image_pixels += variant_pixels
         state_frames = node.get("state_keyframes", [])
         if not isinstance(state_frames, list):
             raise RiggingError(f"state_keyframes debe ser una lista en {node_id}.")
