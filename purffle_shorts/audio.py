@@ -141,8 +141,9 @@ def _synthesize_qwen3_tts(
         raise AudioProductionError(f"Qwen3-TTS no generó el WAV: {detail}")
     try:
         with wave.open(str(wav_path), "rb") as wav:
-            if wav.getnframes() <= 0 or wav.getnchannels() not in (1, 2):
-                raise AudioProductionError("Qwen3-TTS generó un WAV vacío o con canales no válidos.")
+            if (wav.getnframes() <= 0 or wav.getnchannels() != 1
+                    or wav.getframerate() != 24000 or wav.getsampwidth() != 2):
+                raise AudioProductionError("Qwen3-TTS debe producir WAV PCM mono, 24 kHz y 16-bit.")
     except (OSError, wave.Error) as exc:
         raise AudioProductionError(f"Qwen3-TTS generó un WAV ilegible: {exc}") from exc
     ffmpeg_bin = shutil.which("ffmpeg")
