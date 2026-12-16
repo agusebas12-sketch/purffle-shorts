@@ -207,3 +207,22 @@ def test_root_breathing_action_uses_small_normalized_canvas_offsets(tmp_path: Pa
     frames = rig["nodes"]["torso"]["keyframes"]
     assert max(abs(frame["y"]) for frame in frames) <= 2 / 240
     assert any(frame["y"] < 0 for frame in frames)
+
+
+
+def test_rig_rejects_oversized_png_before_rgba_decode(tmp_path: Path, monkeypatch):
+    Image.new("RGBA", (4097, 1), "red").save(tmp_path / "oversized.png")
+
+    def unexpected_decode(self, *args, **kwargs):
+        pytest.fail("No debe decodificarse un PNG que supera el límite de dimensiones.")
+
+    monkeypatch.setattr(Image.Image, "convert", unexpected_decode)
+    data = {
+        "schema_version": 1,
+        "nodes": [{
+            "id": "part", "parent": None, "image": "oversized.png",
+            "pivot": [0, 0], "keyframes": [{"at": 0}, {"at": 1}],
+        }],
+    }
+    with pytest.raises(RiggingError, match="límite seguro"):
+        prepare_rig(data, tmp_path)
