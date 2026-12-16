@@ -86,8 +86,8 @@ def prepare_rig(data: dict, base: Path) -> dict:
         raise RiggingError("El lienzo del rig debe medir entre 64 y 2048 px por lado.")
     root_position = _point(data.get("root_position", [0.5, 0.72]), "root_position", 1.5)
     nodes = data.get("nodes")
-    if not isinstance(nodes, list) or not nodes:
-        raise RiggingError("El rig necesita al menos una parte en nodes.")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 64:
+        raise RiggingError("El rig necesita entre 1 y 64 partes en nodes.")
     prepared: dict[str, dict] = {}
     root_ids = []
     for index, node in enumerate(nodes):
@@ -113,6 +113,8 @@ def prepare_rig(data: dict, base: Path) -> dict:
                 image = source.convert("RGBA")
         except OSError as exc:
             raise RiggingError(f"No se pudo leer el PNG de {node_id}: {exc}") from exc
+        if image.width > 4096 or image.height > 4096 or image.width * image.height > 16777216:
+            raise RiggingError(f"El PNG de {node_id} supera el límite seguro de 4096 px / 16 MP.")
         variants_data = node.get("variants", {})
         if not isinstance(variants_data, dict):
             raise RiggingError(f"variants debe ser un mapa de estados a PNG en {node_id}.")
@@ -128,6 +130,9 @@ def prepare_rig(data: dict, base: Path) -> dict:
                     variants[state] = source.convert("RGBA")
             except OSError as exc:
                 raise RiggingError(f"No se pudo leer la variante {state} de {node_id}: {exc}") from exc
+            if (variants[state].width > 4096 or variants[state].height > 4096
+                or variants[state].width * variants[state].height > 16777216):
+                raise RiggingError(f"La variante {state} de {node_id} supera el límite seguro de 16 MP.")
             if variants[state].size != image.size:
                 raise RiggingError(f"Todas las variantes de {node_id} deben tener el mismo tamaño.")
         state_frames = node.get("state_keyframes", [])
