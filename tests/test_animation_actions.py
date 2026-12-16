@@ -137,3 +137,41 @@ def test_negative_action_amplitude_mirrors_opposite_limb_motion():
     ]
     with pytest.raises(AnimationActionError, match="al menos 0.05"):
         build_action_keyframes("walk", amplitude=0)
+
+
+def test_expanded_actions_cover_story_and_physical_performance_beats():
+    expected = {
+        "crouch", "jump", "land", "recoil", "flinch", "reach",
+        "point", "shrug", "turn", "stumble", "fall", "cheer",
+    }
+    for name in expected:
+        frames = build_action_keyframes(name)
+        assert frames[0]["at"] == 0
+        assert frames[-1]["at"] == 1
+        assert all(
+            left["at"] < right["at"]
+            for left, right in zip(frames, frames[1:])
+        )
+        assert all(
+            set(frame) == {"at", "rotation", "x", "y"}
+            for frame in frames
+        )
+
+
+def test_translational_actions_produce_local_offsets_and_mirror():
+    recoil = build_action_keyframes("recoil", amplitude=1)
+    mirrored = build_action_keyframes("recoil", amplitude=-1)
+    assert any(frame["x"] != 0 for frame in recoil)
+    assert [frame["x"] for frame in mirrored] == [
+        -frame["x"] for frame in recoil
+    ]
+    assert [frame["y"] for frame in mirrored] == [
+        -frame["y"] for frame in recoil
+    ]
+
+
+def test_new_action_names_reject_invalid_cycles_and_amplitude():
+    with pytest.raises(AnimationActionError):
+        build_action_keyframes("jump", cycles=0)
+    with pytest.raises(AnimationActionError):
+        build_action_keyframes("fall", amplitude=3)

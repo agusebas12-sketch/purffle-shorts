@@ -271,3 +271,12 @@ Ejemplo de manifiesto:
 `at` y `duration` son fracciones de la duración de la escena. `seed` hace reproducible la distribución; `count`, `opacity`, `size`, `speed`, `direction` y `region` permiten ajustar densidad, apariencia y zona. Los valores omitidos usan valores predeterminados por tipo. El color opcional usa `#RRGGBB`.
 
 Los límites por escena son 16 emisores, 256 partículas por emisor y 512 partículas en total. Se rechazan tipos desconocidos, regiones fuera del lienzo, duraciones fuera de escena, valores no finitos y parámetros fuera de rango. Los efectos no descargan modelos, no hacen llamadas de red y no alteran recursos de episodios. La implementación dibuja partículas 2D estilizadas; no es simulación física ni generación de efectos de calidad cinematográfica automática. La calidad y el rendimiento en el Redmi aún requieren una prueba real con arte y escenas aprobadas.
+
+
+## Biblioteca ampliada de acciones de personaje
+
+La biblioteca determinista incluye ahora pistas reutilizables para beats de actuación y movimiento: crouch, jump, land, recoil, flinch, reach, point, shrug, turn, stumble, fall y cheer, además de las acciones de base (breathing, head_nod, look_left, look_right, wave, idle_sway, walk, run y gesture).
+
+Cada acción genera keyframes normalizados con rotación y desplazamientos locales X/Y. Asigna cada pista a la parte adecuada del rig: por ejemplo, jump/land al torso o raíz, reach/point a un brazo, turn a cabeza o torso, y walk/run a las piernas con amplitudes opuestas. Los desplazamientos de una parte hija se expresan en píxeles locales; los de la raíz se convierten a fracciones del lienzo. amplitude negativo permite invertir una pista y cycles repetirla.
+
+Estas pistas son bloques de movimiento editables, no comprensión automática del guion, física simulada ni una coreografía completa. La actuación final requiere combinar acciones de varias partes, ajustar tiempos y revisar el resultado con arte real. Las acciones no están asociadas a ningún género: pueden servir para drama, comedia, aventura, fantasía o acción.
