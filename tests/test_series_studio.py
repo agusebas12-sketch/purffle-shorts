@@ -82,6 +82,8 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     assert {item["pose_role"] for item in poses} == {"anticipation", "action"}
     assert all(item["reference_image"] == sprite["suggested_path"] for item in poses)
     assert all(item["denoise_strength"] == 0.58 for item in poses)
+    assert all(item["prompt"].startswith("Lira:") for item in poses)
+    assert all(len(item["prompt"].split()) < 35 for item in poses)
     motion = json.loads((output / "motion-manifest.json").read_text(encoding="utf-8"))
     assert motion["schema_version"] == 1
     assert motion["scenes"][0]["background"] == assets["scenes"][0]["suggested_path"]
