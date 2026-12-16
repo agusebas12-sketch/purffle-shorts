@@ -345,6 +345,26 @@ def produce_episode(
         if not generated:
             raise SeriesProductionError("ComfyUI no generó ningún recurso visual.")
 
+    # Generated Local Dream artwork is never consumed until the creator has
+    # reviewed it and explicitly approved its unchanged SHA-256.
+    asset_data = _read_json(required["assets"], "asset-manifest.json")
+    pending_review = [
+        str(item.get("asset_id", item.get("suggested_path", "unknown")))
+        for group in ("characters", "scenes")
+        for item in asset_data.get(group, [])
+        if isinstance(item, dict)
+        and item.get("provenance") == "generated_with_localdream_android"
+        and item.get("approval_status") != "approved"
+    ]
+    if pending_review:
+        sample = ", ".join(pending_review[:8])
+        raise SeriesProductionError(
+            "Hay recursos Local Dream pendientes de revisión y aprobación explícita: "
+            + sample
+            + ". Revisa los PNG y ejecuta 'series visuals --manifest asset-manifest.json "
+            "--approve-asset-id <asset_id>' antes de renderizar."
+        )
+
     # Fail early with an actionable message instead of reaching the renderer with a
     # production-pack template that contains prompts but no actual artwork.
     references: list[str] = []
