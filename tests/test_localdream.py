@@ -9,8 +9,8 @@ from purffle_shorts.localdream import (
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
     _localdream_server,
-    approve_localdream_assets,
     _validate_settings,
+    approve_localdream_assets,
     generate_localdream_visual_assets,
 )
 from purffle_shorts.visuals import VisualGenerationError
