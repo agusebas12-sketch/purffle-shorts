@@ -387,3 +387,28 @@ A child rig part can optionally use `follow_through` to lag behind its parent's 
 
 La propiedad `background_parallax` también modula ahora el zoom y el giro de cámara, además del paneo. El valor predeterminado `1` conserva la respuesta global anterior; `0` mantiene el fondo estable frente al zoom y al giro, y `2` acentúa ambos movimientos como un plano cercano. Los factores intermedios producen respuestas graduales. La compensación diferencial se aplica antes de la transformación global de cámara, por lo que se combina con el movimiento de personajes y mantiene el encuadre final. El cambio es determinista y no modifica manifiestos existentes.
 
+
+## Reproducible diagnostic scene for the 2D rig engine
+
+Purffle includes a small offline diagnostic scene generator. It creates a schematic
+character from separate transparent PNG body parts, a background and a motion
+manifest, then validates and samples three poses. By default it also exports an
+MP4 through the existing local FFmpeg renderer:
+
+```bash
+python -m purffle_shorts.animation_demo --output-dir /tmp/purffle-animation-demo
+```
+
+To validate and inspect the PNGs/manifest without FFmpeg:
+
+```bash
+python -m purffle_shorts.animation_demo --output-dir /tmp/purffle-animation-demo --no-render
+```
+
+Use a new or empty output directory: existing generated files are never overwritten.
+The demo is synthetic diagnostic artwork, not an anime character, production asset,
+or evidence of finished visual quality. It exercises hierarchical part attachment,
+arm/leg/head motion, hair follow-through, camera zoom, frame composition and (when
+FFmpeg is available) MP4 export. Real character artwork still needs to be authored
+or generated, split into coherent layers, rigged, and reviewed on the target device.
+The generator is offline and does not upload, publish, or modify episode assets.
