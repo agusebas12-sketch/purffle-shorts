@@ -16,7 +16,10 @@ def test_qwen3_voice_profiles_cover_the_four_approved_characters():
     data = json.loads(PROFILE.read_text(encoding="utf-8"))
     assert data["schema_version"] == 1
     assert set(CHARACTERS) <= set(data["characters"])
-    assert data["status"] == "first_auditions_approved_consistency_test_pending"
+    assert data["status"] == "production_voices_approved_by_creator"
+    assert data["consistency_audition_status"] == "rejected_not_used"
+    assert data["production_engine"]["mode"] == "Base_ICL"
+    assert data["production_engine"]["model_sha256"] == "ea393ebaf2167ea23ce9fc18b093822851358a950d7075cd47ab4f6ce23e887d"
 
 
 def test_voice_profiles_use_distinct_fixed_seeds_and_two_consistency_lines():
