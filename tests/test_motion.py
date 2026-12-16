@@ -3,13 +3,13 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from purffle_shorts.motion_easing import ease_progress
 from purffle_shorts.motion import (
     MotionRenderError,
     _pose,
     compose_frame,
     validate_manifest,
 )
+from purffle_shorts.motion_easing import ease_progress
 
 
 @pytest.mark.parametrize(
