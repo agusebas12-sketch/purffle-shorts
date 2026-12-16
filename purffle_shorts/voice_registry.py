@@ -108,7 +108,7 @@ def apply_voice_registry(
             raise VoiceRegistryError(f"Motor de voz no compatible para {character_id}: {identity['engine']}.")
         if identity["engine"] in {"chatterbox", "qwen3_tts_cpp"} and not identity.get("reference_audio"):
             raise VoiceRegistryError(
-                f"El personaje {character_id} usa Chatterbox pero no tiene reference_audio; "
+                f"El personaje {character_id} usa un motor basado en referencia pero no tiene reference_audio; "
                 "añade una grabación propia o autorizada en la carpeta de la serie."
             )
         row["voice"] = identity["voice_id"]
