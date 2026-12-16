@@ -169,6 +169,15 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                     if entry is None:
                         continue
                     reference = entry.get("reference_image")
+                    if reference is None and entry.get("kind") == "transparent_character_sprite":
+                        character_id = entry.get("character_id")
+                        reference = next((
+                            candidate.get("suggested_path")
+                            for candidate in manifest.get("characters", [])
+                            if isinstance(candidate, dict)
+                            and candidate.get("kind") == "character_reference"
+                            and candidate.get("character_id") == character_id
+                        ), None)
                     if reference is None:
                         continue
                     if not isinstance(reference, str) or not reference.strip():
@@ -221,6 +230,15 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
                 if entry is None:
                     continue
                 reference = entry.get("reference_image")
+                if reference is None and entry.get("kind") == "transparent_character_sprite":
+                    character_id = entry.get("character_id")
+                    reference = next((
+                        candidate.get("suggested_path")
+                        for candidate in manifest.get("characters", [])
+                        if isinstance(candidate, dict)
+                        and candidate.get("kind") == "character_reference"
+                        and candidate.get("character_id") == character_id
+                    ), None)
                 if reference is None:
                     continue
                 if not isinstance(reference, str) or not reference.strip():
