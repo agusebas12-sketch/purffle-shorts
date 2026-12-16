@@ -214,18 +214,42 @@ def prepare_rig(
                         raise RiggingError(
                             f"actions[{action_index}] de {node_id} debe incluir name."
                         )
-                    tracks.append(build_action_keyframes(
+                    start = _finite(
+                        item.get("start", 0), f"{node_id}.actions[{action_index}].start", 0, 1
+                    )
+                    end = _finite(
+                        item.get("end", 1), f"{node_id}.actions[{action_index}].end", 0, 1
+                    )
+                    if end <= start:
+                        raise RiggingError(
+                            f"actions[{action_index}] de {node_id}: end debe ser mayor que start."
+                        )
+                    local_frames = build_action_keyframes(
                         item["name"], cycles=item.get("cycles", 1),
                         amplitude=item.get("amplitude", 1.0),
-                    ))
-                moments = sorted({frame["at"] for track in tracks for frame in track})
+                    )
+                    track = [
+                        {
+                            **frame,
+                            "at": start + (end - start) * frame["at"],
+                        }
+                        for frame in local_frames
+                    ]
+                    tracks.append((track, start, end))
+                moments = sorted({
+                    0.0, 1.0,
+                    *(frame["at"] for track, _, _ in tracks for frame in track),
+                })
                 if len(moments) > 512:
                     raise RiggingError(f"actions de {node_id} generan más de 512 keyframes.")
                 keyframes = []
                 for moment in moments:
                     pose = {"at": moment, "easing": "smooth", "rotation": 0.0, "x": 0.0, "y": 0.0}
-                    for track in tracks:
-                        sample = _sample(track, moment)
+                    for track, start, end in tracks:
+                        if moment < start:
+                            continue
+                        progress = min(1.0, (moment - start) / (end - start))
+                        sample = _sample(track, progress)
                         for axis in ("rotation", "x", "y"):
                             pose[axis] += sample[axis]
                     # Action offsets are authored in local pixels. Root offsets
