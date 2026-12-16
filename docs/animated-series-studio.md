@@ -136,7 +136,7 @@ Run:
 purffle-shorts series animate --manifest path/to/motion.json --output renders/scene-motion.mp4
 ```
 
-The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
+The renderer uses Pillow and the local FFmpeg binary. It supports 12–30 FPS, 160–1920 px dimensions and up to 15 minutes per manifest. It validates assets, durations and keyframe coverage before rendering. Every body-part, character-layer and camera keyframe can optionally set an `easing` value that controls the segment leading to the next pose: `smooth` (default, backward compatible), `linear`, `ease_in`, `ease_out`, `ease_in_out` or `hold`. `hold` keeps the current pose until the next keyframe; `ease_in` accelerates, `ease_out` decelerates, and `ease_in_out` eases both ends. The setting is shared by flat sprites, hierarchical rigs and camera tracks so character and camera timing can be authored consistently. It does not call any network service, generate artwork, add dialogue audio, upload or publish. For polished character animation, later work still needs generated/hand-authored model sheets, rigging, facial animation and dialogue synchronization.
 
 
 ### Integrated production handoff

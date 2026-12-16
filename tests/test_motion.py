@@ -67,6 +67,16 @@ def test_compose_frame_center_crops_background_without_stretching(tmp_path: Path
     assert frame.getpixel((99, 50)) == (0, 128, 0)
     assert frame.getpixel((50, 50)) == (0, 128, 0)
 
+def test_keyframes_support_linear_and_ease_out_segments():
+    frames = [
+        {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0, "easing": "linear"},
+        {"at": 1, "x": 0.9, "y": 0.5, "scale": 2, "rotation": 20},
+    ]
+    assert _pose(frames, 0.25)["x"] == pytest.approx(0.3)
+    frames[0]["easing"] = "ease_out"
+    assert _pose(frames, 0.25)["x"] == pytest.approx(0.55)
+
+
 def test_keyframes_interpolate_with_smoothstep():
     frames = [
         {"at": 0, "x": 0.1, "y": 0.5, "scale": 1, "rotation": 0},
@@ -76,6 +86,14 @@ def test_keyframes_interpolate_with_smoothstep():
     assert pose["x"] == pytest.approx(0.5)
     assert pose["scale"] == pytest.approx(1.5)
     assert pose["rotation"] == pytest.approx(10)
+
+
+def test_manifest_rejects_unknown_keyframe_easing(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (64, 128), (255, 0, 0, 255)).save(tmp_path / "hero.png")
+    data = {"schema_version": 1, "scenes": [{"duration": 2, "background": "bg.png", "layers": [{"sprite": "hero.png", "keyframes": [{"at": 0, "x": 0.2, "y": 0.7, "easing": "bounce"}, {"at": 1, "x": 0.8, "y": 0.7}]}]}]}
+    with pytest.raises(MotionRenderError, match="easing"):
+        validate_manifest(data, tmp_path)
 
 
 def test_manifest_requires_full_scene_keyframe_coverage(tmp_path: Path):

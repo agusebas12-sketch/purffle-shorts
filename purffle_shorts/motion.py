@@ -20,6 +20,7 @@ from .animation_actions import build_spanish_viseme_keyframes
 from .camera_motion import CameraMotionError, apply_camera, prepare_camera
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 from .visual_effects import VisualEffectsError, prepare_effects, render_effects
+from .motion_easing import ease_progress, validate_easing
 
 _MAX_TOTAL_MANIFEST_RIG_PIXELS = 64 * 1024 * 1024
 
@@ -135,6 +136,13 @@ def apply_audio_timing(data: dict, timing: dict) -> dict:
     return aligned
 
 
+def _validated_easing(value: Any, label: str) -> str:
+    try:
+        return validate_easing(value)
+    except ValueError as exc:
+        raise MotionRenderError(f"{label}: {exc}") from exc
+
+
 def _keyframes(layer: dict) -> list[dict]:
     frames = layer.get("keyframes")
     if not isinstance(frames, list) or len(frames) < 2:
@@ -150,6 +158,7 @@ def _keyframes(layer: dict) -> list[dict]:
         previous = at
         clean.append({
             "at": at,
+            "easing": _validated_easing(frame.get("easing", "smooth"), "keyframe.easing"),
             "x": _number(frame.get("x"), "keyframe.x", -1, 2),
             "y": _number(frame.get("y"), "keyframe.y", -1, 2),
             "scale": _number(frame.get("scale", 1), "keyframe.scale", 0.05, 4),
@@ -326,8 +335,7 @@ def _pose(frames: list[dict], progress: float) -> dict:
         if left["at"] <= progress <= right["at"]:
             span = right["at"] - left["at"]
             t = (progress - left["at"]) / span
-            # Smoothstep eases motion at both ends of each keyframe segment.
-            t = t * t * (3 - 2 * t)
+            t = ease_progress(t, left.get("easing", "smooth"))
             return {key: left[key] + (right[key] - left[key]) * t for key in ("x", "y", "scale", "rotation")}
     return frames[-1]
 

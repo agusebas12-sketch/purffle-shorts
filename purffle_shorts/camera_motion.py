@@ -6,6 +6,8 @@ from typing import Any
 
 from PIL import Image
 
+from .motion_easing import ease_progress, validate_easing
+
 
 class CameraMotionError(ValueError):
     """Invalid camera track or impact event."""
@@ -18,6 +20,13 @@ def _finite(value: Any, label: str, low: float, high: float) -> float:
     if not math.isfinite(result) or not low <= result <= high:
         raise CameraMotionError(f"{label} fuera de rango ({low}–{high}).")
     return result
+
+
+def _camera_easing(value: Any, index: int) -> str:
+    try:
+        return validate_easing(value)
+    except ValueError as exc:
+        raise CameraMotionError(f"camera.keyframes[{index}].easing: {exc}") from exc
 
 
 def prepare_camera(data: Any = None) -> dict:
@@ -43,6 +52,7 @@ def prepare_camera(data: Any = None) -> dict:
         previous = at
         frames.append({
             "at": at,
+            "easing": _camera_easing(frame.get("easing", "smooth"), index),
             "x": _finite(frame.get("x", 0), "camera.x", -0.5, 0.5),
             "y": _finite(frame.get("y", 0), "camera.y", -0.5, 0.5),
             "zoom": _finite(frame.get("zoom", 1), "camera.zoom", 1, 3),
@@ -80,7 +90,7 @@ def camera_pose(camera: dict, progress: float, size: tuple[int, int]) -> dict[st
     for left, right in zip(frames, frames[1:]):
         if left["at"] <= progress <= right["at"]:
             t = (progress - left["at"]) / (right["at"] - left["at"])
-            t = t * t * (3 - 2 * t)
+            t = ease_progress(t, left.get("easing", "smooth"))
             pose = {
                 key: left[key] + (right[key] - left[key]) * t
                 for key in ("x", "y", "zoom", "rotation")

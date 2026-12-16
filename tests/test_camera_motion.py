@@ -27,6 +27,16 @@ def test_camera_track_interpolates_pan_and_zoom():
     assert pose == {"x": 0.1, "y": -0.1, "zoom": 1.5, "rotation": 4.0}
 
 
+def test_camera_track_supports_linear_and_hold_easing():
+    camera = prepare_camera({"keyframes": [{"at": 0, "x": 0, "easing": "linear"}, {"at": 1, "x": 0.2}]})
+    assert camera_pose(camera, 0.25, (100, 100))["x"] == pytest.approx(0.05)
+    held = prepare_camera({"keyframes": [{"at": 0, "x": 0, "easing": "hold"}, {"at": 1, "x": 0.2}]})
+    assert camera_pose(held, 0.75, (100, 100))["x"] == 0
+    assert camera_pose(held, 1, (100, 100))["x"] == pytest.approx(0.2)
+    with pytest.raises(CameraMotionError, match="easing"):
+        prepare_camera({"keyframes": [{"at": 0, "easing": "bounce"}, {"at": 1}]})
+
+
 def test_impact_shake_is_deterministic_and_decays_to_zero():
     camera = prepare_camera({
         "shake_events": [
