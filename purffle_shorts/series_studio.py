@@ -235,10 +235,11 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
                     "scene_number": scene.number,
                     "pose_role": pose_role,
                     "status": "needed",
+                    # The img2img reference already carries the character design; keep text
+                    # focused on the action so the 77-token SD1.5 prompt budget is respected.
                     "prompt": " ".join(filter(None, [
-                        character.visual_description,
-                        f"{pose_instruction}: {action_text}.",
-                        f"Scene emotion and visual cue: {scene.visual_prompt[:120]}" if scene.visual_prompt else "",
+                        f"{character.name}: {pose_instruction.lower()}.",
+                        action_text[:140],
                     ])),
                     "suggested_path": pose_path,
                     "reference_image": base_sprite,
