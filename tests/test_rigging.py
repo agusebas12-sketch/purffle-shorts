@@ -92,3 +92,57 @@ def test_rig_rejects_duplicate_ids_and_out_of_bounds_pivots(tmp_path: Path):
     data["nodes"][0]["pivot"] = [500, 500]
     with pytest.raises(RiggingError, match="pivote"):
         prepare_rig(data, tmp_path)
+
+
+def test_motion_manifest_can_render_a_rig_layer(tmp_path: Path):
+    from purffle_shorts.motion import compose_frame, validate_manifest
+
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "background.png")
+    rig_data = _rig(tmp_path)
+    manifest = {
+        "schema_version": 1,
+        "width": 200,
+        "height": 240,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "background.png",
+            "layers": [{
+                "rig": rig_data,
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.6},
+                    {"at": 1, "x": 0.5, "y": 0.6},
+                ],
+            }],
+        }],
+    }
+    width, height, _, scenes = validate_manifest(manifest, tmp_path)
+    frame = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.5, (width, height)
+    )
+    assert frame.size == (200, 240)
+    assert frame.getpixel((100, 144)) != (0, 0, 128)
+
+
+def test_motion_manifest_rejects_mixed_rig_and_flat_sprite(tmp_path: Path):
+    from purffle_shorts.motion import MotionRenderError, validate_manifest
+
+    Image.new("RGB", (200, 240), "navy").save(tmp_path / "background.png")
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "flat.png")
+    manifest = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "background.png",
+            "layers": [{
+                "sprite": "flat.png",
+                "rig": _rig(tmp_path),
+                "keyframes": [
+                    {"at": 0, "x": 0.5, "y": 0.5},
+                    {"at": 1, "x": 0.5, "y": 0.5},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="no puede combinarse"):
+        validate_manifest(manifest, tmp_path)
