@@ -709,3 +709,97 @@ def test_each_visual_effect_type_renders(tmp_path: Path, kind: str):
         effects=scenes[0]["effects"],
     )
     assert frame.tobytes() != Image.new("RGB", (width, height), "navy").tobytes()
+
+
+def test_keyframes_support_quadratic_character_trajectories():
+    frames = [
+        {
+            "at": 0, "x": 0.0, "y": 0.0, "scale": 1, "rotation": 0,
+            "path": {"type": "quadratic", "control": [0.5, 0.0]},
+        },
+        {"at": 1, "x": 1.0, "y": 1.0, "scale": 1, "rotation": 0},
+    ]
+    pose = _pose(frames, 0.5)
+    assert pose["x"] == pytest.approx(0.5)
+    assert pose["y"] == pytest.approx(0.25)
+    assert _pose(frames, 1.0)["x"] == pytest.approx(1.0)
+    assert _pose(frames, 1.0)["y"] == pytest.approx(1.0)
+
+
+def test_manifest_accepts_quadratic_character_trajectory(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (32, 48), "red").save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {
+                        "at": 0, "x": 0.1, "y": 0.8,
+                        "path": {"type": "quadratic", "control": [0.5, 0.2]},
+                    },
+                    {"at": 1, "x": 0.9, "y": 0.8},
+                ],
+            }],
+        }],
+    }
+    _, _, _, scenes = validate_manifest(data, tmp_path)
+    pose = _pose(scenes[0]["layers"][0]["keyframes"], 0.5)
+    assert pose["x"] == pytest.approx(0.5)
+    assert pose["y"] == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        {"type": "cubic", "control": [0.5, 0.2]},
+        {"type": "quadratic", "control": [0.5]},
+        {"type": "quadratic", "control": [3.0, 0.2]},
+    ],
+)
+def test_manifest_rejects_invalid_quadratic_trajectory(tmp_path: Path, path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (32, 48), "red").save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.1, "y": 0.8, "path": path},
+                    {"at": 1, "x": 0.9, "y": 0.8},
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="path"):
+        validate_manifest(data, tmp_path)
+
+
+def test_manifest_rejects_path_on_last_keyframe(tmp_path: Path):
+    Image.new("RGB", (320, 320), "navy").save(tmp_path / "bg.png")
+    Image.new("RGBA", (32, 48), "red").save(tmp_path / "hero.png")
+    data = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "bg.png",
+            "layers": [{
+                "sprite": "hero.png",
+                "keyframes": [
+                    {"at": 0, "x": 0.1, "y": 0.8},
+                    {
+                        "at": 1, "x": 0.9, "y": 0.8,
+                        "path": {"type": "quadratic", "control": [0.5, 0.2]},
+                    },
+                ],
+            }],
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="último keyframe"):
+        validate_manifest(data, tmp_path)
