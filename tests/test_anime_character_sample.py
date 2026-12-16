@@ -9,6 +9,7 @@ from PIL import Image
 
 from scripts.create_anime_character_sample import build_sample_package
 from scripts.render_character_rig_review import build_character_review
+from purffle_shorts.rigging import prepare_rig, render_rig_frame
 
 
 def test_anime_sample_generates_separate_transparent_parts_and_expression_variants(tmp_path: Path):
@@ -24,6 +25,13 @@ def test_anime_sample_generates_separate_transparent_parts_and_expression_varian
         with Image.open(root / node["image"]) as image:
             assert image.mode == "RGBA"
             assert image.getchannel("A").getextrema()[0] == 0
+    rendered = render_rig_frame(prepare_rig(rig, root), 0.5)
+    bounds = rendered.getchannel("A").getbbox()
+    assert bounds is not None
+    left, top, right, bottom = bounds
+    assert 0 <= left < right <= 360
+    assert 0 <= top < bottom <= 640
+    assert bottom > 500, "The complete lower body should be visible in frame."
 
 
 def test_anime_sample_renders_a_real_review_video_when_ffmpeg_is_available(tmp_path: Path):
