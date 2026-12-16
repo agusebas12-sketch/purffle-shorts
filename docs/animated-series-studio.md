@@ -355,3 +355,29 @@ Ejemplo para una escena con un personaje cercano y otro elemento más lejano:
 La propiedad es opcional, se valida antes del render y no cambia los manifiestos existentes. La composición sigue siendo determinista y offline.
 
 La imagen de fondo principal también admite `background_parallax` a nivel de escena (mismo rango 0–2 y valor predeterminado 1). Por ejemplo, usa `background_parallax: 0` para mantener el plano lejano estable mientras una capa de personaje con `parallax: 2` acentúa el desplazamiento del primer plano. Así se obtiene profundidad relativa real entre el fondo de la escena y sus capas móviles sin alterar la duración ni el encuadre base.
+
+
+
+### Secondary motion and follow-through
+
+A child rig part can optionally use `follow_through` to lag behind its parent's rotation while remaining attached at the current joint. This adds controlled overlap to hair, loose clothing, accessories and other secondary parts without changing the main body pose or requiring frame-by-frame keyframes.
+
+```json
+{
+  "id": "hair_back",
+  "parent": "head",
+  "image": "hair-back.png",
+  "pivot": [24, 18],
+  "attach": [24, 12],
+  "follow_through": {
+    "delay": 0.08,
+    "strength": 0.55
+  },
+  "keyframes": [
+    {"at": 0, "rotation": 0},
+    {"at": 1, "rotation": 0}
+  ]
+}
+```
+
+`delay` is a normalized scene-time offset from 0 to 0.25 (default 0.06); `strength` ranges from 0 to 1 (default 0.5). The renderer samples the parent's earlier orientation and applies a bounded angular lag to the child part, while keeping its joint position attached to the parent's current pose. The calculation is deterministic, stateless and offline, so frames can be rendered independently or in sequence with identical results. Omit the property for the original rigid hierarchy. This is a lightweight follow-through approximation, not a full cloth or hair physics simulation.
