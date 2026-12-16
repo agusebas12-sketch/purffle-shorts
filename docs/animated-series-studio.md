@@ -322,7 +322,7 @@ Cada capa de personaje (sprite plano o rig 2D) puede declarar un factor opcional
 - `1` (predeterminado): movimiento normal, idéntico al comportamiento anterior.
 - `2`: plano cercano con desplazamiento relativo exagerado.
 
-Los valores intermedios permiten graduar la profundidad. El factor también responde al desplazamiento de cámara producido por los eventos de vibración. El zoom y la rotación cinematográficos siguen aplicándose globalmente a toda la composición; esta primera versión de parallax modifica únicamente la respuesta al paneo, no simula profundidad 3D ni genera capas de fondo automáticamente.
+Los valores intermedios permiten graduar la profundidad. El factor también responde al desplazamiento de cámara producido por los eventos de vibración. En las capas de personajes y rigs, el mismo factor modula el zoom y el giro de cámara: `0` compensa esos cambios, `1` conserva el movimiento global y `2` los acentúa. El fondo principal sigue modulando únicamente el paneo en esta versión; el zoom y el giro del fondo permanecen globales. Esto crea profundidad 2D por planos, no simula geometría 3D ni genera capas de fondo automáticamente.
 
 Ejemplo para una escena con un personaje cercano y otro elemento más lejano:
 
