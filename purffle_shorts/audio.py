@@ -460,6 +460,7 @@ def render_dialogue_audio(
                 dialogue_timing.append({
                     "scene_index": scene_index,
                     "character_id": line["character_id"],
+                    "text": line["text"],
                     "start": dialogue_start,
                     "end": dialogue_start + clip_duration,
                 })
