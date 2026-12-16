@@ -14,7 +14,6 @@ from PIL import Image
 
 from .animation_actions import build_action_keyframes
 
-
 _MAX_TOTAL_RIG_PIXELS = 32 * 1024 * 1024
 _MAX_RIG_TRANSFORM_CACHE_BYTES = 64 * 1024 * 1024
 
