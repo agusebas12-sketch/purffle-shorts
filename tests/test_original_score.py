@@ -16,7 +16,7 @@ def test_e001_score_generator_creates_original_stereo_pcm_assets(tmp_path):
         assert audio.getsampwidth() == 2
         assert audio.getframerate() == SAMPLE_RATE
         assert audio.getnframes() == round(SAMPLE_RATE * DURATION)
-    for key, path in assets.items():
+    for path in assets.values():
         assert path.stat().st_size > 44
         with wave.open(str(path), "rb") as audio:
             assert audio.getnchannels() == 2
