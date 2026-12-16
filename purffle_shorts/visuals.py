@@ -54,6 +54,8 @@ def _safe_output(root: Path, relative: str) -> Path:
         raise VisualGenerationError("Los recursos visuales deben guardarse como PNG.")
     return target
 
+
+
 def _new_output(root: Path, relative: str) -> Path:
     """Return a safe destination only when it does not already contain an asset."""
     target = _safe_output(root, relative)
