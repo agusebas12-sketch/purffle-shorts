@@ -25,11 +25,14 @@ def validate_voice_registry(data: Any) -> dict[str, Any]:
         if not isinstance(character_id, str) or not character_id.strip() or not isinstance(row, dict):
             raise VoiceRegistryError("Identidad de personaje no válida.")
         voice_id = row.get("voice_id")
-        engine = row.get("engine", "edge_tts")
+        engine = row.get("engine")
         if not isinstance(voice_id, str) or not voice_id.strip() or len(voice_id) > 160:
             raise VoiceRegistryError(f"voice_id no válido para {character_id}.")
-        if not isinstance(engine, str) or not engine.strip() or len(engine) > 80:
-            raise VoiceRegistryError(f"Motor de voz no válido para {character_id}.")
+        if engine != "qwen3_tts_cpp":
+            raise VoiceRegistryError(
+                f"Purffle solo admite Qwen3-TTS local para {character_id}; "
+                f"motor recibido: {engine!r}."
+            )
         locale = row.get("locale", "es-MX")
         if not isinstance(locale, str) or not locale.strip() or len(locale) > 32:
             raise VoiceRegistryError(f"Locale no válido para {character_id}.")
@@ -48,14 +51,6 @@ def validate_voice_registry(data: Any) -> dict[str, Any]:
                 raise VoiceRegistryError(f"reference_text no válido para {character_id}.")
             if not reference_audio:
                 raise VoiceRegistryError(f"El personaje {character_id} usa Qwen3-TTS pero no tiene reference_audio.")
-        if engine == "chatterbox":
-            model = row.get("model", "multilingual-v3")
-            if model != "multilingual-v3":
-                raise VoiceRegistryError(f"Modelo Chatterbox no compatible para {character_id}: {model}.")
-            for key, default in (("exaggeration", 0.5), ("cfg_weight", 0.5)):
-                value = row.get(key, default)
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-                    raise VoiceRegistryError(f"{key} debe estar entre 0 y 1 para {character_id}.")
         prosody = row.get("prosody", {})
         if not isinstance(prosody, dict):
             raise VoiceRegistryError(f"prosody debe ser un objeto para {character_id}.")
@@ -73,12 +68,9 @@ def find_voice_registry(audio_plan_path: str | Path) -> Path | None:
     """Find the series registry above an episode's production directory."""
     current = Path(audio_plan_path).expanduser().resolve().parent
     for parent in (current, *current.parents):
-        # Prefer the Qwen3-specific registry so an older local voice-registry.json
-        # can remain untouched during migration and coexist as a legacy fallback.
-        for filename in ("qwen3-voice-registry.json", "voice-registry.json"):
-            candidate = parent / filename
-            if candidate.is_file():
-                return candidate
+        candidate = parent / "qwen3-voice-registry.json"
+        if candidate.is_file():
+            return candidate
     return None
 
 
@@ -107,9 +99,9 @@ def apply_voice_registry(
         identity = identities.get(character_id)
         if identity is None:
             continue
-        if identity["engine"] not in {"edge_tts", "chatterbox", "qwen3_tts_cpp"}:
-            raise VoiceRegistryError(f"Motor de voz no compatible para {character_id}: {identity['engine']}.")
-        if identity["engine"] in {"chatterbox", "qwen3_tts_cpp"} and not identity.get("reference_audio"):
+        if identity["engine"] != "qwen3_tts_cpp":
+            raise VoiceRegistryError(f"Purffle solo admite Qwen3-TTS local para {character_id}.")
+        if not identity.get("reference_audio"):
             raise VoiceRegistryError(
                 f"El personaje {character_id} usa un motor basado en referencia pero no tiene reference_audio; "
                 "añade una grabación propia o autorizada en la carpeta de la serie."
@@ -124,7 +116,5 @@ def apply_voice_registry(
             "reference_text": identity.get("reference_text"),
             "seed": identity.get("seed"),
             "style": identity.get("style"),
-            "exaggeration": identity.get("exaggeration", 0.5),
-            "cfg_weight": identity.get("cfg_weight", 0.5),
         }
     return result

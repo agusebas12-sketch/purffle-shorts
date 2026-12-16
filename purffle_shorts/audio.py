@@ -1,7 +1,8 @@
 """Character dialogue audio production for Purffle series.
 
-Uses the free Edge TTS service only when explicitly invoked. Voice assignments and
-all media inputs are local files; no upload or publishing is performed.
+New production dialogue uses only the locally installed Qwen3-TTS Base ICL engine.
+Legacy Edge/Chatterbox manifests remain readable for inspection but cannot be rendered.
+No media is uploaded or published.
 """
 from __future__ import annotations
 
@@ -347,7 +348,7 @@ def render_dialogue_audio(
     manifest_path: str | Path,
     output_path: str | Path,
     *,
-    synthesize=_synthesize_edge,
+    synthesize=None,
     ffmpeg: str | None = None,
     ffprobe: str | None = None,
     timing_output: str | Path | None = None,
@@ -361,6 +362,20 @@ def render_dialogue_audio(
     except (OSError, json.JSONDecodeError) as exc:
         raise AudioProductionError(f"No se pudo leer el manifiesto: {exc}") from exc
     prepared = validate_audio_manifest(data, manifest_path.parent)[0]
+    if synthesize is None:
+        speakers = {
+            line["character_id"]
+            for scene in prepared["scenes"]
+            for line in scene["dialogue"]
+        }
+        for character_id in sorted(speakers):
+            config = prepared["voice_configs"].get(character_id, {})
+            if config.get("engine") != "qwen3_tts_cpp":
+                raise AudioProductionError(
+                    f"Producción bloqueada para {character_id}: Purffle solo utiliza "
+                    "Qwen3-TTS local (engine=qwen3_tts_cpp). Los manifiestos históricos "
+                    "Edge/Chatterbox se conservan para consulta y no pueden sintetizarse."
+                )
     binary = ffmpeg or shutil.which("ffmpeg")
     if not binary:
         raise AudioProductionError("FFmpeg no está instalado.")
@@ -383,32 +398,18 @@ def render_dialogue_audio(
                 target = work / f"dialogue-{clip_index:04d}.mp3"
                 character_id = line["character_id"]
                 voice = data["characters"][character_id]
-                profile = prepared["voice_profiles"].get(character_id, {})
                 voice_config = prepared["voice_configs"].get(character_id, {})
-                engine = voice_config.get("engine", "edge_tts")
-                if engine == "qwen3_tts_cpp" and synthesize is _synthesize_edge:
+                if synthesize is None:
+                    # Qwen3 is the only production synthesis engine; errors are fatal.
+                    # There is deliberately no Edge TTS or Chatterbox fallback.
                     await asyncio.to_thread(
                         _synthesize_qwen3_tts, line["text"], target,
                         reference_audio=voice_config["reference_audio"],
                         reference_text=voice_config["reference_text"],
                         seed=voice_config["seed"],
                     )
-                elif engine == "chatterbox" and synthesize is _synthesize_edge:
-                    await asyncio.to_thread(
-                        _synthesize_chatterbox, line["text"], target,
-                        reference_audio=voice_config["reference_audio"],
-                        exaggeration=voice_config["exaggeration"],
-                        cfg_weight=voice_config["cfg_weight"],
-                    )
-                elif synthesize is _synthesize_edge:
-                    await synthesize(
-                        line["text"], voice, target,
-                        rate=profile.get("rate", "+0%"),
-                        pitch=profile.get("pitch", "+0Hz"),
-                        volume=profile.get("volume", "+0%"),
-                    )
                 else:
-                    # Keep custom/test synthesizers compatible with the original 3-argument API.
+                    # Explicitly injected synthesizers are a test seam, not a production fallback.
                     await synthesize(line["text"], voice, target)
                 if not target.is_file() or target.stat().st_size == 0:
                     raise AudioProductionError(f"No se generó el diálogo {clip_index}.")
