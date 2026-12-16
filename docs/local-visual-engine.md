@@ -4,9 +4,9 @@
 
 Purffle sigue siendo la automatización que produce capítulos de anime verticales; Local Dream es solo un proveedor local de imágenes. Esta integración no convierte Local Dream en el producto ni añade una interfaz manual de producción.
 
-El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en \`127.0.0.1:8081\`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
+El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en `127.0.0.1:8081`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
 
-El renderer \`motion.py\` existente sigue siendo el motor determinista de composición y movimiento por capas: interpola posición, escala y rotación, cambia variantes faciales y produce fotogramas reales. Esto no debe describirse como animación generativa completa ni como un rig esquelético avanzado. La siguiente etapa del motor 2D añadirá jerarquías de huesos/pivotes y acciones reutilizables; el vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
+El renderer `motion.py` existente sigue siendo el motor determinista de composición y movimiento por capas: interpola posición, escala y rotación, cambia variantes faciales y produce fotogramas reales. Esto no debe describirse como animación generativa completa ni como un rig esquelético avanzado. La siguiente etapa del motor 2D añadirá jerarquías de huesos/pivotes y acciones reutilizables; el vídeo generativo será un adaptador opcional separado, no el camino predeterminado.
 
 ## Requisitos en Android
 
@@ -19,26 +19,26 @@ La API solo arranca después de cargar un modelo. Si Purffle recibe conexión re
 
 ## Preflight sin generar
 
-\`\`\`bash
+```bash
 purffle-shorts series visuals --manifest path/to/asset-manifest.json --dry-run
-\`\`\`
+```
 
 ## Generación local explícita
 
-\`\`\`bash
+```bash
 purffle-shorts series visuals \\
   --manifest path/to/asset-manifest.json \\
   --provider localdream
-\`\`\`
+```
 
 Valores predeterminados conservadores para SD1.5:
 - 384 × 672 (ambos múltiplos de 8; aproximadamente la misma cantidad de píxeles que 512 × 512).
 - 20 pasos.
 - CFG 7.0.
-- DPM++ 2M + Karras (\`dpm_karras\`).
-- OpenCL desactivado por defecto. Solo activar \`--use-opencl\` después de comprobar estabilidad y temperatura en el teléfono.
+- DPM++ 2M + Karras (`dpm_karras`).
+- OpenCL desactivado por defecto. Solo activar `--use-opencl` después de comprobar estabilidad y temperatura en el teléfono.
 
-Se pueden ajustar con \`--width\`, \`--height\`, \`--steps\`, \`--cfg\` y \`--scheduler\`. El tamaño solicitado es para SD1.5 CPU/OpenCL; no se debe cambiar a NPU sin seleccionar primero en Local Dream la resolución exacta que exige ese modo.
+Se pueden ajustar con `--width`, `--height`, `--steps`, `--cfg` y `--scheduler`. El tamaño solicitado es para SD1.5 CPU/OpenCL; no se debe cambiar a NPU sin seleccionar primero en Local Dream la resolución exacta que exige ese modo.
 
 La integración cuenta tokens antes de cada generación y rechaza prompts que superen el límite CLIP informado por el backend. El flujo SSE se interpreta y el resultado RGB crudo se decodifica según las dimensiones devueltas por Local Dream. Los fondos se adaptan al lienzo 720×1280. Los sprites transparentes usan la clave magenta ya prevista por los prompts del proyecto; se debe revisar el recorte de bordes.
 
