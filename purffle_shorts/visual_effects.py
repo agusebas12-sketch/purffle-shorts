@@ -1,4 +1,5 @@
 """Deterministic, bounded particle and atmosphere effects for offline 2D scenes."""
+
 from __future__ import annotations
 
 import math
