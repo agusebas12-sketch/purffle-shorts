@@ -441,7 +441,12 @@ def generate_localdream_visual_assets(
                 reference_path = (manifest_file.parent / asset["reference_image"]).resolve()
                 with Image.open(reference_path) as reference:
                     target_size = reference.size
-                image.thumbnail(target_size, Image.Resampling.LANCZOS)
+                fit_scale = min(target_size[0] / image.width, target_size[1] / image.height)
+                fitted_size = (
+                    max(1, round(image.width * fit_scale)),
+                    max(1, round(image.height * fit_scale)),
+                )
+                image = image.resize(fitted_size, Image.Resampling.LANCZOS)
                 canvas = Image.new("RGBA", target_size, (0, 0, 0, 0))
                 canvas.alpha_composite(
                     image,
