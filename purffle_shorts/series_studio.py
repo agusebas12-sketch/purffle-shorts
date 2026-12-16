@@ -204,6 +204,8 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
                 "prompt": " ".join(filter(None, [guide["medium"], character.visual_description,
                                                   "Full-body isolated character cut-out, neutral standing pose, transparent background, clean silhouette, no text, preserve exact model-sheet design."])),
                 "suggested_path": f"assets/characters/{character.id}-sprite.png",
+                "reference_image": f"assets/characters/{character.id}-reference.png",
+                "denoise_strength": 0.58,
                 "provenance": "prompt_only_no_image_generated",
             },
         ])

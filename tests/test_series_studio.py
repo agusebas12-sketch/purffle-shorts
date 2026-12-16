@@ -72,6 +72,8 @@ def test_production_pack_exports_editable_manifests(tmp_path: Path):
     assert assets["scenes"][0]["suggested_path"].endswith("scene-001-estacion-abandonada.png")
     sprite = next(item for item in assets["characters"] if item["kind"] == "transparent_character_sprite")
     assert sprite["suggested_path"] == "assets/characters/lira-sprite.png"
+    assert sprite["reference_image"] == "assets/characters/lira-reference.png"
+    assert sprite["denoise_strength"] == 0.58
     motion = json.loads((output / "motion-manifest.json").read_text(encoding="utf-8"))
     assert motion["schema_version"] == 1
     assert motion["scenes"][0]["background"] == assets["scenes"][0]["suggested_path"]

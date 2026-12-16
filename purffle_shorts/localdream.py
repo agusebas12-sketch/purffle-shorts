@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import io
 import json
 import re
 from datetime import datetime, timezone
@@ -26,6 +27,7 @@ class LocalDreamError(ValueError):
 DEFAULT_SERVER = "http://127.0.0.1:8081"
 DEFAULT_WIDTH = 384
 DEFAULT_HEIGHT = 672
+MAX_REFERENCE_IMAGE_BYTES = 12 * 1024 * 1024
 SCHEDULERS = {
     "dpm", "dpm_karras", "dpm_sde", "dpm_sde_karras",
     "euler_a", "euler_a_karras", "eulera", "euler",
@@ -87,11 +89,53 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
             "no people, no characters, no text, vertical 9:16."
         )
     elif kind == "character_reference":
-        suffix = "Single anime character portrait, preserve outfit and proportions, plain background, no text."
+        suffix = (
+            "Professional 2D anime character turnaround model sheet, same character shown "
+            "front view, side view and three-quarter view, consistent face, hair, outfit and "
+            "body proportions in every view, clean ink line art, flat cel colors, plain light "
+            "background, no labels, no text."
+        )
     else:
         suffix = "Original 2D anime illustration, vertical 9:16, no text."
     return (value + ". " + suffix).strip()
 
+
+
+def _load_reference_image(root: Path, relative: str) -> str:
+    """Load a confined PNG/JPEG reference and encode it for Local Dream img2img."""
+    if not isinstance(relative, str) or not relative.strip():
+        raise LocalDreamError("reference_image debe ser una ruta relativa no vacía.")
+    base = root.resolve()
+    candidate = base / relative
+    if candidate.is_symlink():
+        raise LocalDreamError(f"La imagen de referencia no existe o sale del paquete: {relative}")
+    path = candidate.resolve()
+    if base not in path.parents or not path.is_file():
+        raise LocalDreamError(f"La imagen de referencia no existe o sale del paquete: {relative}")
+    if path.stat().st_size > MAX_REFERENCE_IMAGE_BYTES:
+        raise LocalDreamError(
+            f"La imagen de referencia supera el límite de {MAX_REFERENCE_IMAGE_BYTES // (1024 * 1024)} MiB."
+        )
+    try:
+        with Image.open(path) as source:
+            if source.format not in {"PNG", "JPEG"}:
+                raise LocalDreamError("La imagen de referencia debe ser PNG o JPEG.")
+            source.verify()
+        with Image.open(path) as source:
+            normalized = source.convert("RGB")
+            buffer = io.BytesIO()
+            normalized.save(buffer, format="PNG", optimize=True)
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, LocalDreamError):
+            raise
+        raise LocalDreamError(f"No se pudo leer la imagen de referencia {relative}: {exc}") from exc
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _validate_denoise_strength(value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.1 <= float(value) <= 1.0:
+        raise LocalDreamError("denoise_strength debe estar entre 0.1 y 1.0.")
+    return float(value)
 
 
 def _validate_settings(width: int, height: int, steps: int, cfg: float, scheduler: str) -> None:
@@ -163,6 +207,8 @@ def _request_image(
     scheduler: str,
     use_opencl: bool,
     timeout: int,
+    reference_image: str | None = None,
+    denoise_strength: float = 0.55,
 ) -> tuple[Image.Image, dict]:
     token_response = session.post(
         f"{base_url}/tokenize", json={"prompt": prompt}, timeout=30,
@@ -179,9 +225,7 @@ def _request_image(
             "Acorta el prompt; no se ha generado ninguna imagen."
         )
 
-    response = session.post(
-        f"{base_url}/generate",
-        json={
+    request_payload = {
             "prompt": prompt,
             "negative_prompt": negative_prompt,
             "steps": steps,
@@ -192,7 +236,13 @@ def _request_image(
             "height": height,
             "use_opencl": bool(use_opencl),
             "show_diffusion_process": False,
-        },
+        }
+    if reference_image is not None:
+        request_payload["image"] = reference_image
+        request_payload["denoise_strength"] = _validate_denoise_strength(denoise_strength)
+    response = session.post(
+        f"{base_url}/generate",
+        json=request_payload,
         timeout=timeout,
         stream=True,
         proxies={"http": None, "https": None},
@@ -301,6 +351,14 @@ def generate_localdream_visual_assets(
         for item in manifest.get(group, [])
         if isinstance(item, dict) and isinstance(item.get("suggested_path"), str)
     }
+    reference_by_character = {
+        item.get("character_id"): item.get("suggested_path")
+        for item in manifest.get("characters", [])
+        if isinstance(item, dict)
+        and item.get("kind") == "character_reference"
+        and isinstance(item.get("character_id"), str)
+        and isinstance(item.get("suggested_path"), str)
+    }
     assets = []
     for item in selected:
         asset = by_path.get(item["path"])
@@ -311,6 +369,11 @@ def generate_localdream_visual_assets(
             "kind": str(asset.get("kind", "")),
             "prompt": str(asset["prompt"]),
             "path": str(asset["suggested_path"]),
+            "reference_image": asset.get("reference_image") or (
+                reference_by_character.get(asset.get("character_id"))
+                if asset.get("kind") == "transparent_character_sprite" else None
+            ),
+            "denoise_strength": asset.get("denoise_strength", 0.55),
             "entry": asset,
         })
 
@@ -324,11 +387,16 @@ def generate_localdream_visual_assets(
     for asset in assets:
         prompt = _compact_localdream_prompt(asset["prompt"], asset["kind"])[:4096]
         seed = int.from_bytes(hashlib.sha256(asset["asset_id"].encode("utf-8")).digest()[:4], "big")
+        reference_payload = None
+        if asset["reference_image"] is not None:
+            reference_payload = _load_reference_image(manifest_file.parent, asset["reference_image"])
+            _validate_denoise_strength(asset["denoise_strength"])
         try:
             image, result = _request_image(
                 session, base_url, prompt=prompt, negative_prompt=negative_prompt,
                 seed=seed, width=width, height=height, steps=steps, cfg=cfg,
                 scheduler=scheduler, use_opencl=use_opencl, timeout=timeout,
+                reference_image=reference_payload, denoise_strength=asset["denoise_strength"],
             )
         except requests.RequestException as exc:
             raise LocalDreamError(
@@ -382,6 +450,9 @@ def generate_localdream_visual_assets(
                 "requested_width": width,
                 "requested_height": height,
                 "use_opencl": bool(use_opencl),
+                "reference_image": asset["reference_image"],
+                "denoise_strength": asset["denoise_strength"] if asset["reference_image"] else None,
+                "generation_mode": "img2img" if asset["reference_image"] else "txt2img",
                 "generation_time_ms": result.get("generation_time_ms"),
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             },

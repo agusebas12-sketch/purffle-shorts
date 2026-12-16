@@ -300,3 +300,23 @@ Una parte del rig puede combinar hasta ocho acciones reutilizables con la propie
 ```
 
 Cada pista conserva su ciclo y amplitud; las traslaciones de partes raíz se normalizan al lienzo y las de partes hijas permanecen en píxeles locales. El límite es de ocho acciones y 512 instantes compuestos por parte para mantener acotado el coste. La composición es determinista y local: no añade llamadas de red, generación de recursos ni publicación.
+
+
+## Consistencia de personaje mediante img2img local
+
+El manifiesto puede declarar en un recurso una imagen de referencia ya generada dentro del mismo paquete:
+
+```json
+{
+  "asset_id": "character-mara-sprite",
+  "kind": "transparent_character_sprite",
+  "prompt": "Mara, short black hair with one blue streak, amber eyes, dark blue work jacket, full-body standing pose.",
+  "suggested_path": "assets/characters/mara-sprite.png",
+  "reference_image": "assets/characters/mara-reference.png",
+  "denoise_strength": 0.58
+}
+```
+
+Local Dream envía la imagen como PNG base64 en el campo `image` del endpoint `/generate`, lo que activa img2img. `denoise_strength` controla cuánto se transforma la referencia (0.1–1.0); valores menores conservan más la composición y el diseño, mientras que valores mayores permiten más cambios. La imagen debe existir dentro del paquete, ser PNG/JPEG y no superar 12 MiB. El archivo de referencia nunca se modifica.
+
+El exportador de paquetes ahora enlaza cada sprite al model sheet del mismo personaje y solicita una transformación img2img moderada. En manifiestos anteriores que no incluyan el campo explícito, el adaptador deduce la ruta buscando el recurso `character_reference` con el mismo `character_id`. Los model sheets deben generarse antes que sus sprites (el orden del manifiesto ya lo garantiza). Esto ofrece una señal visual real de identidad en vez de pedir al modelo que reinvente el personaje desde texto en cada recurso. No garantiza identidad perfecta: el resultado sigue pendiente de aprobación humana y depende del modelo cargado en Local Dream. Si el model sheet aún no existe, la generación se detiene antes de enviar la petición de ese recurso.
