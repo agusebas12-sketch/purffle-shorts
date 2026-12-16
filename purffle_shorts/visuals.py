@@ -136,6 +136,32 @@ def preview_cloudflare_visual_assets(manifest_path: str | Path) -> list[dict[str
         try:
             motion = json.loads(motion_path.read_text(encoding="utf-8"))
             required_paths = _motion_required_paths(motion)
+            entries_by_path = {
+                entry.get("suggested_path"): entry
+                for group in ("characters", "scenes")
+                for entry in manifest.get(group, [])
+                if isinstance(entry, dict) and isinstance(entry.get("suggested_path"), str)
+            }
+            # Include reference-image dependencies recursively. A sprite may depend on
+            # a model sheet, while an acting pose depends on that sprite.
+            changed = True
+            while changed:
+                changed = False
+                for relative in tuple(required_paths):
+                    entry = entries_by_path.get(relative)
+                    if entry is None:
+                        continue
+                    reference = entry.get("reference_image")
+                    if reference is None:
+                        continue
+                    if not isinstance(reference, str) or not reference.strip():
+                        raise VisualGenerationError(
+                            f"La referencia de imagen de {entry.get('asset_id', relative)} no es válida."
+                        )
+                    _safe_output(root, reference)
+                    if reference not in required_paths:
+                        required_paths.add(reference)
+                        changed = True
             pending_paths = {asset["path"] for asset in assets}
             # Validate every motion reference before quota reservation or network calls.
             # A path marked generated but missing on disk must not silently skip generation.
