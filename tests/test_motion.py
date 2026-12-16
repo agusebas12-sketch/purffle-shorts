@@ -546,3 +546,16 @@ def test_apply_audio_timing_rejects_stale_or_invalid_timing(broken):
     manifest = {"schema_version": 1, "scenes": [{"duration": 2, "layers": []}]}
     with pytest.raises(MotionRenderError):
         apply_audio_timing(manifest, broken)
+
+
+def test_apply_audio_timing_rejects_non_object_motion_scene():
+    from purffle_shorts.motion import apply_audio_timing
+
+    manifest = {"schema_version": 1, "scenes": ["not-an-object"]}
+    timing = {
+        "duration": 2,
+        "scenes": [{"scene_index": 0, "start": 0, "duration": 2}],
+        "dialogue": [],
+    }
+    with pytest.raises(MotionRenderError, match="Cada escena"):
+        apply_audio_timing(manifest, timing)
