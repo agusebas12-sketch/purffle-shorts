@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from purffle_shorts.original_score import generate_e001_soundtrack
-from purffle_shorts.soundtrack import mix_approved_dialogue
+from purffle_shorts.original_score import generate_e001_soundtrack  # noqa: E402
+from purffle_shorts.soundtrack import mix_approved_dialogue  # noqa: E402
 
 
 def main() -> int:
