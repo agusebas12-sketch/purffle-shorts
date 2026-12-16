@@ -2,7 +2,10 @@ import pytest
 from PIL import Image
 
 from purffle_shorts.camera_motion import (
-    CameraMotionError, apply_camera, camera_pose, prepare_camera,
+    CameraMotionError,
+    apply_camera,
+    camera_pose,
+    prepare_camera,
 )
 
 
