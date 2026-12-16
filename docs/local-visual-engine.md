@@ -62,12 +62,15 @@ Repite --approve-asset-id para cada recurso revisado. La aprobación comprueba q
 - La compatibilidad de GPU/NPU depende del backend real de Local Dream. La integración usa CPU/OpenCL según configuración explícita; no asume acceso a Adreno ni a Hexagon.
 - No se genera ningún recurso de E001–E005 durante tests o CI. No se renderiza un episodio completo ni se publica nada.
 
-## Próxima etapa
+## Trabajo pendiente antes de considerar terminado el motor visual/animación
 
-1. Validar la conexión API y una sola imagen de prueba en el Redmi, después de que el creador lo autorice.
-2. Ampliar el renderer 2D con jerarquías de huesos/pivotes, ciclos de movimiento y poses reutilizables, manteniendo FFmpeg/Pillow como renderizador offline.
-3. Añadir sincronización labial por visemas a partir del timing Qwen3 y variantes de boca aprobadas.
-4. Evaluar un proveedor de vídeo generativo opcional solo cuando existan datos reales de compatibilidad y coste. No descargar modelos grandes ni habilitar inferencia remota por defecto.
+1. Validar en el Redmi la conexión real de Local Dream y generar un único recurso de prueba con aprobación explícita. CI solo usa un servidor simulado.
+2. Crear y revisar las capas PNG transparentes, pivotes, uniones y variantes faciales reales de Mara; todavía no hay un rig de personaje aprobado ni una prueba visual con arte real.
+3. Integrar un adaptador explícito desde el JSON de timing de Qwen3 al esquema de diálogo de motion-manifest.json. Hoy el renderer acepta timestamps de línea si se le proporcionan, pero no se ha verificado ni implementado la conversión automática desde el archivo de timing de Qwen3.
+4. Sustituir o complementar las pistas ortográficas de visemas con alineación fonética real si se necesita sincronía precisa. Las pistas actuales son aproximadas.
+5. Evaluar movimiento de cámara/parallax y, solo después de comprobar compatibilidad y coste, un proveedor opcional de vídeo generativo. No descargar modelos grandes ni habilitar inferencia remota por defecto.
+
+La implementación de esta PR es una base determinista de rigging 2D, no un motor de animación de anime terminado. No debe cerrarse la fase de animación ni iniciarse la prueba integral de producción hasta validar un personaje real de principio a fin.
 
 
 ## Rig 2D jerárquico (primera implementación)
