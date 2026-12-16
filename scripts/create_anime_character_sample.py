@@ -20,7 +20,6 @@ INK = "#30243b"
 SKIN = "#f3c7ad"
 HAIR = "#29243d"
 HAIR_LIGHT = "#59416e"
-PURPLE = "#8054b8"
 HOODIE = "#282b46"
 TRIM = "#a58be0"
 
@@ -160,13 +159,13 @@ def build_sample_package(output_dir: str | Path, *, render: bool = True) -> Path
     neutral = _track(0, 0, 0)
     rig = {
         "schema_version": 1, "width": WIDTH, "height": HEIGHT,
-        "root_position": [0.5, 0.73],
+        "root_position": [0.5, 0.42],
         "nodes": [
             {"id": "legs", "parent": "torso", "image": "legs.png", "pivot": [75, 12], "attach": [90, 218], "z": 1,
              "keyframes": _track(-2, 3, -2)},
             {"id": "shoes", "parent": "legs", "image": "shoes.png", "pivot": [75, 10], "attach": [75, 158], "z": 2, "keyframes": neutral},
             {"id": "torso", "parent": None, "image": "torso.png", "pivot": [90, 20], "z": 4,
-             "keyframes": _track(-2, 2, -2, y=3)},
+             "keyframes": _track(-2, 2, -2)},
             {"id": "neck", "parent": "torso", "image": "neck.png", "pivot": [27, 8], "attach": [90, 12], "z": 5, "keyframes": neutral},
             {"id": "left_upper_arm", "parent": "torso", "image": "upper_arm.png", "pivot": [32, 16], "attach": [20, 53], "z": 3,
              "keyframes": _track(-24, 22, -24)},
