@@ -251,3 +251,19 @@ def test_rig_honors_remaining_manifest_pixel_budget(tmp_path: Path):
     with pytest.raises(RiggingError, match="presupuesto total de píxeles"):
         prepare_rig(data, tmp_path, max_total_pixels=100)
 
+
+def test_rig_can_reuse_cached_artwork_when_remaining_budget_is_zero(tmp_path: Path):
+    data = _rig(tmp_path)
+    shared_images = {}
+    first = prepare_rig(data, tmp_path, image_cache=shared_images)
+    second = prepare_rig(
+        data, tmp_path, image_cache=shared_images, max_total_pixels=0
+    )
+
+    assert first["image_pixels"] > 0
+    assert second["image_pixels"] == 0
+    assert (
+        first["nodes"]["torso"]["image"]
+        is second["nodes"]["torso"]["image"]
+    )
+
