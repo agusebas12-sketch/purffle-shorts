@@ -46,7 +46,13 @@ La integración cuenta tokens antes de cada generación y rechaza prompts que su
 
 Cada imagen nueva se guarda en una ruta que debe estar libre. No se sobrescriben imágenes existentes. El manifiesto registra proveedor, modelo seleccionado en la app (el nombre exacto aún no se expone por el endpoint), prompt positivo/negativo, seed determinista, pasos, CFG, scheduler, resolución, tiempo informado, fecha, dimensiones y SHA-256.
 
-Las imágenes nuevas quedan con \`approval_status: pending_review\`. Que el archivo se haya generado no significa que el creador haya aprobado su diseño o continuidad. Solo después de revisar el recurso debe cambiarse su estado de aprobación mediante el flujo de revisión previsto. Las pruebas usan un servidor simulado: CI nunca llama Local Dream ni genera imágenes reales.
+Las imágenes nuevas quedan con approval_status: pending_review. Que el archivo se haya generado no significa que el creador haya aprobado su diseño o continuidad. Abre los PNG y revísalos antes de aprobarlos:
+
+```bash
+purffle-shorts series visuals --manifest path/to/asset-manifest.json --approve-asset-id mara-sprite
+```
+
+Repite --approve-asset-id para cada recurso revisado. La aprobación comprueba que el PNG existe y que su SHA-256 no ha cambiado desde la generación. El renderer de episodios bloquea cualquier recurso Local Dream que siga pendiente. Después de aprobarlos, ejecuta series produce sin volver a activar generación visual. Las pruebas usan un servidor simulado: CI nunca llama Local Dream ni genera imágenes reales.
 
 ## Límites conocidos
 
