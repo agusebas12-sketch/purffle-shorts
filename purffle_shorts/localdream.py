@@ -9,7 +9,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,7 +18,6 @@ from PIL import Image, ImageOps
 
 from .visuals import (
     VisualGenerationError,
-    _assets,
     _cloudflare_sprite_prompt,
     _new_output,
     preview_cloudflare_visual_assets,
