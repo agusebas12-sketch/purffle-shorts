@@ -272,11 +272,28 @@ def prepare_rig(
         z = node.get("z", index)
         if isinstance(z, bool) or not isinstance(z, int) or not -1000 <= z <= 1000:
             raise RiggingError(f"z debe ser entero entre -1000 y 1000 en {node_id}.")
+        follow_through = node.get("follow_through")
+        if follow_through is not None:
+            if parent is None or not isinstance(follow_through, dict):
+                raise RiggingError(
+                    f"follow_through de {node_id} solo admite un objeto en partes hijas."
+                )
+            follow_through = {
+                "delay": _finite(
+                    follow_through.get("delay", 0.06),
+                    f"{node_id}.follow_through.delay", 0, 0.25,
+                ),
+                "strength": _finite(
+                    follow_through.get("strength", 0.5),
+                    f"{node_id}.follow_through.strength", 0, 1,
+                ),
+            }
         prepared[node_id] = {
             "id": node_id, "parent": parent, "image": image,
             "pivot": pivot, "attach": attach, "z": z,
             "keyframes": keyframes, "variants": variants,
             "state_keyframes": clean_states,
+            "follow_through": follow_through,
         }
     if len(root_ids) != 1:
         raise RiggingError("El rig debe tener exactamente una parte raíz (parent: null).")
@@ -309,15 +326,18 @@ def render_rig_frame(
     """Render one transparent character pose, rotating only each small cut-out PNG."""
     progress = _finite(progress, "progress", 0, 1)
     width, height = rig["width"], rig["height"]
-    world: dict[str, tuple[float, float, float]] = {}
+    world: dict[tuple[str, float], tuple[float, float, float]] = {}
     root_x, root_y = rig["root_position"]
     root_x, root_y = root_x * width, root_y * height
 
-    def resolve(node_id: str) -> tuple[float, float, float]:
-        if node_id in world:
-            return world[node_id]
+    def resolve(
+        node_id: str, at_progress: float = progress
+    ) -> tuple[float, float, float]:
+        cache_key = (node_id, round(at_progress, 9))
+        if cache_key in world:
+            return world[cache_key]
         node = rig["nodes"][node_id]
-        pose = _sample(node["keyframes"], progress)
+        pose = _sample(node["keyframes"], at_progress)
         parent_id = node["parent"]
         if parent_id is None:
             result = (
@@ -326,7 +346,7 @@ def render_rig_frame(
                 pose["rotation"],
             )
         else:
-            parent_x, parent_y, parent_angle = resolve(parent_id)
+            parent_x, parent_y, parent_angle = resolve(parent_id, at_progress)
             parent = rig["nodes"][parent_id]
             dx = node["attach"][0] - parent["pivot"][0]
             dy = node["attach"][1] - parent["pivot"][1]
@@ -335,12 +355,21 @@ def render_rig_frame(
             attach_y = parent_y + math.sin(angle) * dx + math.cos(angle) * dy
             offset_x = math.cos(angle) * pose["x"] - math.sin(angle) * pose["y"]
             offset_y = math.sin(angle) * pose["x"] + math.cos(angle) * pose["y"]
+            child_angle = parent_angle + pose["rotation"]
+            follow = node["follow_through"]
+            if follow is not None:
+                delayed_progress = max(0.0, at_progress - follow["delay"])
+                delayed_parent_angle = resolve(parent_id, delayed_progress)[2]
+                angular_lag = (
+                    (delayed_parent_angle - parent_angle + 180.0) % 360.0
+                ) - 180.0
+                child_angle += angular_lag * follow["strength"]
             result = (
                 attach_x + offset_x,
                 attach_y + offset_y,
-                parent_angle + pose["rotation"],
+                child_angle,
             )
-        world[node_id] = result
+        world[cache_key] = result
         return result
 
     canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
