@@ -92,3 +92,51 @@ def test_parallax_rejects_invalid_values(tmp_path, value):
     }
     with pytest.raises(MotionRenderError, match="parallax"):
         validate_manifest(manifest, tmp_path)
+
+def test_scene_background_parallax_controls_backdrop_depth(tmp_path):
+    from PIL import ImageDraw
+
+    background = Image.new("RGB", (320, 320), "black")
+    ImageDraw.Draw(background).rectangle((150, 150, 169, 169), fill="white")
+    background.save(tmp_path / "background.png")
+    manifest = {
+        "schema_version": 1,
+        "width": 320,
+        "height": 320,
+        "fps": 12,
+        "scenes": [{
+            "duration": 2,
+            "background": "background.png",
+            "background_parallax": 0,
+            "camera": {
+                "keyframes": [
+                    {"at": 0, "x": 0.1, "y": 0, "zoom": 1, "rotation": 0},
+                    {"at": 1, "x": 0.1, "y": 0, "zoom": 1, "rotation": 0},
+                ],
+            },
+        }],
+    }
+    _, _, _, scenes = validate_manifest(manifest, tmp_path)
+    frame = compose_frame(
+        scenes[0]["background"], scenes[0]["layers"], 0.5, (320, 320),
+        camera=scenes[0]["camera"],
+        background_parallax=scenes[0]["background_parallax"],
+    )
+    left, _, right, _ = frame.getchannel("R").getbbox()
+    # The backdrop plane cancels the 32px camera pan and remains centered.
+    assert (left + right - 1) / 2 == pytest.approx(160, abs=1)
+
+
+@pytest.mark.parametrize("value", [-0.01, 2.01, True, "1"])
+def test_background_parallax_rejects_invalid_values(tmp_path, value):
+    Image.new("RGB", (320, 320), "black").save(tmp_path / "background.png")
+    manifest = {
+        "schema_version": 1,
+        "scenes": [{
+            "duration": 2,
+            "background": "background.png",
+            "background_parallax": value,
+        }],
+    }
+    with pytest.raises(MotionRenderError, match="background_parallax"):
+        validate_manifest(manifest, tmp_path)
