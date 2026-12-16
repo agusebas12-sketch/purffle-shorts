@@ -206,7 +206,7 @@ def compose_frame(
     for layer in layers:
         if layer.get("rig") is not None:
             sprite_path = None
-            sprite = render_rig_frame(layer["rig"], progress)
+            sprite = render_rig_frame(layer["rig"], progress, cache)
             layer_scale_factor = min(
                 width / layer["rig"]["width"], height / layer["rig"]["height"]
             )
