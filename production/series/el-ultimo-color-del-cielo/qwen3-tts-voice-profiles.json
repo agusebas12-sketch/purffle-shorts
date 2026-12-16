@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "title": "Purffle — identidades de voz Qwen3-TTS VoiceDesign",
-  "status": "first_auditions_approved_consistency_test_pending",
+  "status": "production_voices_approved_by_creator",
   "language": "Spanish",
   "performance_direction": "Español natural con interpretación expresiva de anime. No forzar ni exagerar un acento japonés.",
   "engine": {
@@ -24,7 +24,7 @@
     "codec_chunk_duration": 2,
     "output_folder_must_not_exist": true,
     "outputs_per_character": 3,
-    "note": "Las tres frases por personaje se sintetizan con el mismo prompt y seed para que el usuario compruebe continuidad tímbrica. La semilla no garantiza por sí sola una identidad idéntica entre frases."
+    "note": "Estas muestras de continuidad VoiceDesign se conservaron como prueba histórica, pero fueron rechazadas y nunca se usan como referencias ni como voces de producción."
   },
   "characters": {
     "mara": {
@@ -71,5 +71,21 @@
         "Prométeme que cuidarás de tu hermano."
       ]
     }
+  },
+  "consistency_audition_status": "rejected_not_used",
+  "production_engine": {
+    "name": "qwentts.cpp",
+    "revision": "f7e9ad5",
+    "mode": "Base_ICL",
+    "device": "CPU",
+    "model": "qwen-talker-1.7b-base-Q4_K_M.gguf",
+    "model_sha256": "ea393ebaf2167ea23ce9fc18b093822851358a950d7075cd47ab4f6ce23e887d",
+    "codec": "qwen-tokenizer-12hz-Q4_K_M.gguf",
+    "codec_sha256": "cf3788b4d50aaa665fb6e57c170396aae03a3555fea52d2b5d0cda902d658039",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "sample_format": "wav16",
+    "reference_strategy": "creator_approved_synthetic_voice_design_wav_plus_exact_reference_text",
+    "note": "La consistencia de prompt/seed en VoiceDesign fue rechazada en audición. Las cuatro voces de producción fueron aprobadas con Qwen3-TTS Base ICL a partir de las primeras referencias sintéticas aprobadas."
   }
 }
