@@ -502,7 +502,27 @@ def render_dialogue_audio(
     music_index = None
     if prepared["music"]:
         music_index = len(clips)
-        inputs += ["-stream_loop", "-1", "-i", str(prepared["music"])]
+        # Use a finite demuxer loop count. An infinite -stream_loop can keep
+        # the input alive after atrim has produced the requested audio window,
+        # preventing filters such as sidechaincompress from receiving EOF.
+        music_probe = subprocess.run(
+            [probe_binary or shutil.which("ffprobe"), "-v", "error",
+             "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(prepared["music"])],
+            capture_output=True, text=True, check=False, timeout=15,
+        )
+        try:
+            music_duration = float(music_probe.stdout.strip())
+        except (TypeError, ValueError):
+            music_duration = 0.0
+        if music_probe.returncode or music_duration <= 0:
+            raise AudioProductionError("No se pudo medir la duración de la música.")
+        music_repeats = max(0, int((prepared["duration"] - 1e-9) // music_duration))
+        if music_repeats > 10000:
+            raise AudioProductionError("La música requeriría un número excesivo de repeticiones.")
+        if music_repeats:
+            inputs += ["-stream_loop", str(music_repeats)]
+        inputs += ["-i", str(prepared["music"])]
     effect_indices = []
     for effect in prepared["effects"]:
         effect_indices.append(len(clips) + (1 if music_index is not None else 0) + len(effect_indices))
