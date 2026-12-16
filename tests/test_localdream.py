@@ -231,42 +231,68 @@ def test_localdream_sprite_prompt_keeps_character_identity_and_magenta_key():
 
 
 
-def test_localdream_character_sprite_uses_approved_model_sheet_as_img2img_reference(tmp_path: Path):
+def test_localdream_character_sprite_uses_model_sheet_as_img2img_reference(tmp_path: Path):
     reference = tmp_path / "assets/characters/mara-reference.png"
     reference.parent.mkdir(parents=True)
     Image.new("RGB", (96, 128), "#d8c4ad").save(reference)
     manifest = {
         "schema_version": 1,
-        "characters": [{
-            "asset_id": "character-mara-sprite",
-            "kind": "transparent_character_sprite",
-            "prompt": "Mara, short black hair with one blue streak, amber eyes, dark blue work jacket, full-body standing pose.",
-            "suggested_path": "assets/characters/mara-sprite.png",
-            "reference_image": "assets/characters/mara-reference.png",
-            "denoise_strength": 0.58,
-        }],
+        "characters": [
+            {
+                "asset_id": "character-mara-reference",
+                "kind": "character_reference",
+                "character_id": "mara",
+                "status": "generated",
+                "suggested_path": "assets/characters/mara-reference.png",
+            },
+            {
+                "asset_id": "character-mara-sprite",
+                "kind": "transparent_character_sprite",
+                "character_id": "mara",
+                "prompt": "Mara, short black hair with one blue streak, amber eyes, dark blue work jacket, full-body standing pose.",
+                "suggested_path": "assets/characters/mara-sprite.png",
+                "denoise_strength": 0.58,
+            },
+        ],
         "scenes": [],
     }
     manifest_path = tmp_path / "asset-manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    session = Session(rgb=(20, 40, 60))
 
-    # Use a non-sprite asset in this focused transport test so the fake RGB result
-    # does not need to emulate a magenta-keyed character silhouette.
-    manifest["characters"][0]["kind"] = "scene_keyframe"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    generate_localdream_visual_assets(manifest_path, session=session)
+    class SpriteSession(Session):
+        def post(self, url, json, timeout, **kwargs):
+            if not url.endswith("/generate"):
+                return super().post(url, json, timeout, **kwargs)
+            self.calls.append(url)
+            self.prompt_payloads.append(json)
+            width, height = json["width"], json["height"]
+            raw = bytearray(bytes((255, 0, 255)) * (width * height))
+            center = ((height // 2) * width + width // 2) * 3
+            raw[center:center + 3] = bytes((20, 40, 60))
+            payload = {
+                "type": "complete",
+                "image": base64.b64encode(raw).decode("ascii"),
+                "width": width,
+                "height": height,
+                "channels": 3,
+                "seed": json["seed"],
+                "generation_time_ms": 1234,
+            }
+            return Response(lines=["event: complete", "data: " + json_module_dumps(payload), ""])
 
+    session = SpriteSession()
+    result = generate_localdream_visual_assets(manifest_path, session=session)
+
+    assert result == [tmp_path / "assets/characters/mara-sprite.png"]
     payload = session.prompt_payloads[-1]
     decoded = base64.b64decode(payload["image"], validate=True)
     assert decoded[:4] == bytes((137, 80, 78, 71))
     assert payload["denoise_strength"] == 0.58
     saved = json.loads(manifest_path.read_text(encoding="utf-8"))
-    generation = saved["characters"][0]["generation"]
+    generation = saved["characters"][1]["generation"]
     assert generation["generation_mode"] == "img2img"
     assert generation["reference_image"] == "assets/characters/mara-reference.png"
     assert generation["denoise_strength"] == 0.58
-
 
 def test_localdream_reference_image_must_exist_inside_package_before_request(tmp_path: Path):
     manifest_path = make_manifest(tmp_path)
