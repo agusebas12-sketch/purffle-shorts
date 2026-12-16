@@ -116,6 +116,6 @@ Ejemplo esquemático de una capa:
 }
 ```
 
-Los valores de pivote y attach se expresan en píxeles de los PNG de cada parte. La posición raíz y los desplazamientos locales de keyframes son proporcionales al lienzo cuando corresponda; las rotaciones se expresan en grados. El orden de composición usa `z`. El rig se renderiza como una capa RGBA y el renderer de escenas aplica después posición, escala y rotación globales.
+Los valores de pivote y attach se expresan en píxeles de los PNG de cada parte. La posición raíz y sus desplazamientos de keyframes se expresan como fracciones del lienzo; los desplazamientos de las partes hijas se expresan en píxeles del sistema local del padre. Las rotaciones se expresan en grados. El orden de composición usa `z`. El rig se renderiza como una capa RGBA y el renderer de escenas aplica después posición, escala y rotación globales.
 
 Esta primera versión proporciona jerarquía y movimiento articulado básico; no genera automáticamente recortes corporales ni crea actuaciones complejas. Los PNG por partes, pivotes, puntos de unión y curvas de movimiento deben estar preparados en el paquete. El siguiente paso es añadir plantillas de acciones reutilizables (respirar, parpadear, hablar, girar cabeza y gesticular), sincronización de boca con los tiempos Qwen3 y pruebas visuales con personajes reales. No se han creado ni aprobado sprites de Mara ni de ningún otro personaje.
