@@ -415,3 +415,73 @@ def test_cloudflare_rejects_undeclared_facial_variant_before_quota_or_api(tmp_pa
 
     assert not session.called
     assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
+
+
+
+def test_comfyui_refuses_to_overwrite_an_existing_asset_before_network(tmp_path: Path):
+    manifest = {
+        "schema_version": 1,
+        "characters": [{
+            "asset_id": "hero", "prompt": "original anime hero",
+            "suggested_path": "assets/hero.png",
+        }],
+        "scenes": [],
+    }
+    manifest_path = tmp_path / "assets.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    workflow_path = tmp_path / "workflow.json"
+    workflow_path.write_text(json.dumps({
+        "6": {"inputs": {"text": ""}}, "7": {"inputs": {"text": ""}},
+    }), encoding="utf-8")
+    output = tmp_path / "assets/hero.png"
+    output.parent.mkdir()
+    output.write_bytes(b"approved-artwork")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe iniciarse ComfyUI si el destino ya existe.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="protegido contra sobrescritura"):
+        generate_visual_assets(manifest_path, workflow_path, session=session)
+
+    assert not session.called
+    assert output.read_bytes() == b"approved-artwork"
+
+
+def test_cloudflare_refuses_existing_asset_before_quota_or_network(tmp_path: Path, monkeypatch):
+    from purffle_shorts.visuals import generate_cloudflare_visual_assets
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    manifest_path = tmp_path / "asset-manifest.json"
+    manifest_path.write_text(json.dumps({
+        "schema_version": 1,
+        "characters": [],
+        "scenes": [{
+            "asset_id": "scene", "kind": "scene_keyframe",
+            "prompt": "anime workshop", "suggested_path": "assets/scene.png",
+        }],
+    }), encoding="utf-8")
+    output = tmp_path / "assets/scene.png"
+    output.parent.mkdir()
+    output.write_bytes(b"approved-artwork")
+
+    class Session:
+        called = False
+
+        def post(self, *args, **kwargs):
+            self.called = True
+            raise AssertionError("No debe llamarse a Cloudflare si el destino ya existe.")
+
+    session = Session()
+    with pytest.raises(VisualGenerationError, match="protegido contra sobrescritura"):
+        generate_cloudflare_visual_assets(
+            manifest_path, account_id="account", api_token="token", session=session,
+        )
+
+    assert not session.called
+    assert output.read_bytes() == b"approved-artwork"
+    assert not (tmp_path / "home/.purffle/cloudflare-ai-usage.json").exists()
