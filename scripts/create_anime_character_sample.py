@@ -162,7 +162,7 @@ def build_sample_package(output_dir: str | Path, *, render: bool = True) -> Path
         "schema_version": 1, "width": WIDTH, "height": HEIGHT,
         "root_position": [0.5, 0.73],
         "nodes": [
-            {"id": "legs", "parent": None, "image": "legs.png", "pivot": [75, 12], "z": 1,
+            {"id": "legs", "parent": "torso", "image": "legs.png", "pivot": [75, 12], "attach": [90, 218], "z": 1,
              "keyframes": _track(-2, 3, -2)},
             {"id": "shoes", "parent": "legs", "image": "shoes.png", "pivot": [75, 10], "attach": [75, 158], "z": 2, "keyframes": neutral},
             {"id": "torso", "parent": None, "image": "torso.png", "pivot": [90, 20], "z": 4,
