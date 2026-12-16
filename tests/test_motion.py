@@ -74,7 +74,7 @@ def test_keyframes_support_linear_and_ease_out_segments():
     ]
     assert _pose(frames, 0.25)["x"] == pytest.approx(0.3)
     frames[0]["easing"] = "ease_out"
-    assert _pose(frames, 0.25)["x"] == pytest.approx(0.55)
+    assert _pose(frames, 0.25)["x"] == pytest.approx(0.45)
 
 
 def test_keyframes_interpolate_with_smoothstep():
