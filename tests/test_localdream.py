@@ -7,8 +7,8 @@ from PIL import Image
 
 from purffle_shorts.localdream import (
     DEFAULT_HEIGHT,
-    LocalDreamError,
     DEFAULT_WIDTH,
+    LocalDreamError,
     _compact_localdream_prompt,
     _localdream_server,
     _validate_settings,
