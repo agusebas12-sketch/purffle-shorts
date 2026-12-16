@@ -32,7 +32,7 @@ def build_action_keyframes(
         raise AnimationActionError("cycles debe ser un entero entre 1 y 20.")
     amplitude = _number(amplitude, "amplitude", 0.05, 2.0)
     patterns = {
-        "breathing": [(0, 0, 0), (0.25, 0, -0.7), (0.5, 0, -1.0), (0.75, 0, -0.7), (1, 0, 0)],
+        "breathing": [(0, 0, 0), (0.25, -0.5, 0), (0.5, -0.8, 0), (0.75, -0.5, 0), (1, 0, 0)],
         "head_nod": [(0, 0, 0), (0.28, 8, 0), (0.55, -3, 0), (0.78, 2, 0), (1, 0, 0)],
         "look_left": [(0, 0, 0), (0.3, -18, 0), (0.72, -18, 0), (1, 0, 0)],
         "look_right": [(0, 0, 0), (0.3, 18, 0), (0.72, 18, 0), (1, 0, 0)],
