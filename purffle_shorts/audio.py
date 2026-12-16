@@ -551,20 +551,21 @@ def render_dialogue_audio(
             f"atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[music]"
         )
         if voice_labels and prepared["music_ducking"]:
-            # The sidechain signal must span the full scene. FFmpeg's
-            # sidechaincompress can stop at the shorter key input; dialogue
-            # commonly ends before the soundtrack, truncating or stalling the
-            # final mix on some FFmpeg builds. Pad only the control signal:
-            # the audible voice bus remains unchanged.
-            filters.append(
-                f"[voicebus]apad=whole_dur={prepared['duration']},"
-                f"atrim=0:{prepared['duration']},asetpts=PTS-STARTPTS[voicekey]"
-            )
-            filters.append(
-                "[music][voicekey]sidechaincompress=threshold=0.025:ratio=8:"
-                "attack=20:release=450:makeup=1[ducked]"
-            )
-            final_labels.append("[ducked]")
+            # Avoid sidechaincompress framesync: attenuate the score only
+            # during measured dialogue intervals. This is deterministic,
+            # keeps the music timeline intact, and works across FFmpeg builds.
+            intervals = [
+                f"between(t\\,{line['start']:.6f}\\,{line['end']:.6f})"
+                for line in dialogue_timing
+            ]
+            if intervals:
+                enable = "+".join(intervals)
+                filters.append(
+                    f"[music]volume=0.25:enable='{enable}'[ducked]"
+                )
+                final_labels.append("[ducked]")
+            else:
+                final_labels.append("[music]")
         else:
             final_labels.append("[music]")
 
