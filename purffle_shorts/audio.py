@@ -569,7 +569,7 @@ def render_dialogue_audio(
     filters.append(
         "".join(final_labels)
         + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2,"
-          f"apad,atrim=0:{prepared['duration']},"
+          f"apad=pad_dur={prepared['duration']},atrim=0:{prepared['duration']},"
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -577,7 +577,10 @@ def render_dialogue_audio(
     # looping music inputs must never keep an offline render alive indefinitely.
     render_timeout = max(30.0, min(180.0, prepared["duration"] * 4 + 30))
     command = [
-        binary, "-y", "-loglevel", "error", *inputs,
+        binary, "-y", "-loglevel", "error",
+        # Serialize this small graph: FFmpeg's default filter-graph worker pool
+        # can stall on multi-input framesync graphs on constrained CI runners.
+        "-filter_complex_threads", "1", *inputs,
         "-filter_complex", ";".join(filters),
         "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "192k",
         "-t", f"{prepared['duration']:.6f}", str(output_path),
