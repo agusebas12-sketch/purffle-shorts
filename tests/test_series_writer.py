@@ -107,7 +107,7 @@ def test_screenplay_accepts_scene_performance_cues_for_two_speakers():
     result = generate_screenplay(project, episode, FakeLLM(data), "short")
     assert result["screenplay"][0]["performance"]["lira"]["emotion"] == "fear held beneath a calm voice"
 
- 
+
 def test_screenplay_prompt_requires_character_spoken_dialogue_not_default_narration():
     project, episode = make_project()
     system, user = screenplay_prompt(project, episode, "short")
