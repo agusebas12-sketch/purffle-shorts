@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
+import threading
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +29,8 @@ class CloudVideoError(ValueError):
 # verification yet. Add an exact owner/name only after that verification.
 VERIFIED_FREE_SPACES: frozenset[str] = frozenset()
 DEFAULT_MAX_OUTPUT_BYTES = 250 * 1024 * 1024
+DEFAULT_PROVIDER_TIMEOUT_SECONDS = 900
+DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS = 30
 
 
 @contextmanager
@@ -224,6 +228,54 @@ def _copy_exclusive(source: Path, directory_fd: int, filename: str, max_output_b
             pass
 
 
+
+def _create_client_with_timeout(client_factory, space_id: str, *, token: str | None,
+                                timeout_seconds: int):
+    """Initialize Gradio in a daemon thread with a bounded wait."""
+    result_queue: queue.Queue = queue.Queue(maxsize=1)
+
+    def initialize() -> None:
+        try:
+            client = client_factory(
+                space_id,
+                token=token,
+                verbose=False,
+                httpx_kwargs={"timeout": DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS},
+            )
+            result_queue.put((True, client))
+        except BaseException as exc:
+            result_queue.put((False, exc))
+
+    worker = threading.Thread(target=initialize, name="purffle-gradio-init", daemon=True)
+    worker.start()
+    worker.join(timeout_seconds)
+    if worker.is_alive():
+        raise CloudVideoError(
+            f"La inicialización del Space excedió {timeout_seconds}s; se cancela antes de enviar el trabajo."
+        )
+    try:
+        succeeded, value = result_queue.get_nowait()
+    except queue.Empty as exc:
+        raise CloudVideoError("La inicialización del cliente Gradio terminó sin resultado.") from exc
+    if not succeeded:
+        raise CloudVideoError(f"No se pudo inicializar el cliente Gradio: {value}") from value
+    return value
+
+
+def _submit_with_timeout(client, inputs: list[Any], api_name: str, timeout_seconds: int):
+    """Submit a queued job and enforce a deadline with best-effort cancellation."""
+    job = client.submit(*inputs, api_name=api_name)
+    try:
+        return job.result(timeout=timeout_seconds)
+    except TimeoutError as exc:
+        try:
+            job.cancel()
+        except Exception:
+            pass
+        raise CloudVideoError(
+            f"La generación excedió el límite de {timeout_seconds}s; se solicitó cancelar el trabajo."
+        ) from exc
+
 def render_gradio_space(
     *,
     space_id: str,
@@ -238,6 +290,9 @@ def render_gradio_space(
     client_factory=None,
     ffprobe: str = "ffprobe",
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
+    hf_token: str | None = None,
+    provider_timeout_seconds: int = DEFAULT_PROVIDER_TIMEOUT_SECONDS,
+    client_initialization_timeout_seconds: int = DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Run one explicitly approved job from a repository-verified free Space."""
     if not approve_this_call:
@@ -255,6 +310,13 @@ def render_gradio_space(
         raise CloudVideoError("El presupuesto y la reserva estimada deben ser enteros positivos.")
     if type(max_output_bytes) is not int or max_output_bytes <= 0:
         raise CloudVideoError("max_output_bytes debe ser un entero positivo.")
+    if (type(provider_timeout_seconds) is not int or provider_timeout_seconds <= 0
+            or type(client_initialization_timeout_seconds) is not int
+            or client_initialization_timeout_seconds <= 0):
+        raise CloudVideoError("Los límites de tiempo deben ser enteros positivos.")
+    if hf_token is not None and (not isinstance(hf_token, str) or not hf_token.strip()):
+        raise CloudVideoError("hf_token debe ser una cadena no vacía o None.")
+    token = hf_token or os.environ.get("HF_TOKEN")
     if not isinstance(inputs, list):
         raise CloudVideoError("inputs debe ser una lista de argumentos del endpoint.")
     root = Path(output_root)
@@ -280,11 +342,17 @@ def render_gradio_space(
             os.close(directory_fd)
             raise CloudVideoError("Falta la dependencia opcional gradio_client.") from exc
         client_factory = Client
+    client = None
     try:
-        client = client_factory(space_id)
-    except Exception as exc:
+        client = _create_client_with_timeout(
+            client_factory,
+            space_id,
+            token=token,
+            timeout_seconds=client_initialization_timeout_seconds,
+        )
+    except Exception:
         os.close(directory_fd)
-        raise CloudVideoError(f"No se pudo inicializar el cliente Gradio: {exc}") from exc
+        raise
 
     today = datetime.now(timezone.utc).date().isoformat()
     lock_path = ledger.with_name(ledger.name + ".lock")
@@ -302,7 +370,7 @@ def render_gradio_space(
 
         created_destination = False
         try:
-            result = client.predict(*inputs, api_name=api_name)
+            result = _submit_with_timeout(client, inputs, api_name, provider_timeout_seconds)
             source = _video_path(result)
             if source.stat().st_size > max_output_bytes:
                 raise CloudVideoError(
@@ -347,4 +415,11 @@ def render_gradio_space(
                 os.unlink(filename, dir_fd=directory_fd)
             raise CloudVideoError(f"Falló la generación en el proveedor Gradio: {exc}") from exc
     finally:
+        if client is not None:
+            close = getattr(client, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
         os.close(directory_fd)
