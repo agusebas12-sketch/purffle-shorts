@@ -46,7 +46,54 @@ Documentación oficial:
 - Tarifas: https://docs.dev.runwayml.com/guides/pricing/
 - API: https://docs.dev.runwayml.com/api/
 
-## Ruta gratuita experimental
+## Investigación de proyectos open source y alternativas gratuitas (18-12-2026)
+
+La búsqueda en GitHub encontró proyectos y modelos útiles, pero **no un repositorio que incluya simultáneamente generación de vídeo potente, GPU gratuita garantizada y capacidad demostrada de producir 2–3 capítulos de 45/60 segundos cada día**. GitHub aloja código y workflows; no proporciona por sí mismo la GPU de inferencia. Las demos públicas usan recursos compartidos, colas y cuotas que pueden cambiar o agotarse.
+
+### Candidato open-weight más interesante: LTX-2.5
+
+- Repositorio oficial: https://github.com/Lightricks/LTX-2
+- Pesos: https://huggingface.co/Lightricks/LTX-2.5
+- La versión 2.5 incorpora generación multi-shot nativa, continuidad de identidad/entorno/iluminación/voz entre planos y audio-vídeo sincronizados. Es la coincidencia técnica más cercana a una producción episódica por escenas.
+- El código está bajo Apache 2.0; los pesos tienen licencia LTX-2.x Community License. La página del modelo indica uso comercial/producción sin coste para entidades por debajo de USD 10M de ingresos anuales, sujeto a los términos completos de esa licencia.
+- Requisito práctico: los componentes listados suman alrededor de 66 GiB de descargas de modelo. No es ejecutable en el Redmi ni en el hardware local conocido de Purffle. Necesita GPU de nube o estación de trabajo potente.
+- Conclusión: **candidato prioritario para probar en una GPU cloud gratuita/compartida si se encuentra un endpoint realmente accesible**, pero el modelo abierto no implica inferencia gratuita ni disponibilidad diaria.
+
+### Wan 2.2
+
+- Repositorio oficial: https://github.com/Wan-Video/Wan2.2
+- Dispone de text-to-video, image-to-video, modelos de 5B y 14B, 720p/24fps en la variante TI2V-5B y variantes de animación/reemplazo de personaje.
+- La documentación oficial indica que el modelo 14B requiere GPU de gama alta (la inferencia T2V de referencia indica 80 GB VRAM); la variante 5B está orientada a hardware potente de consumo, como RTX 4090.
+- Hay demos públicas y notebooks comunitarios, pero una demo gratuita compartida no es un servicio de producción con SLA ni cuota garantizada.
+- Conclusión: alternativa open-weight útil para pruebas de planos o clips, pero no se ha demostrado una ruta gratuita sostenible de capítulos completos.
+
+### Demos y herramientas de comunidad
+
+- NiftyVid: https://github.com/IgorCSIS/nifty-vid — proyecto MIT que anima una imagen con Wan 2.2 I2V a través de un Space público de Hugging Face; declara no requerir cuenta ni API key. Es una herramienta de imagen-a-clip corto, no un generador de capítulos narrativos completos, no resuelve continuidad entre escenas y depende de una GPU pública compartida.
+- Wan Video Studio: https://github.com/kyuz0/wan-video-studio — interfaz/workflows de Wan; aporta organización y controles para generación, pero no incluye GPU gratuita garantizada.
+- CogVideo: https://github.com/zai-org/CogVideo — modelos abiertos de texto/imagen a vídeo; opción de investigación, no se ha verificado un endpoint gratis con duración/cadencia adecuada para Purffle.
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI — orquestador visual extensible con workflows de Wan/LTX; es infraestructura de ejecución, no un modelo ni un servicio gratuito de GPU.
+- Catálogos de referencia: https://github.com/backblaze-labs/awesome-video-generation y https://github.com/augstai/awesome-ai-video-generation. Son listas de proyectos, no proveedores de inferencia.
+
+### Límite real de Hugging Face ZeroGPU
+
+La documentación oficial vigente: https://huggingface.co/docs/hub/spaces-zerogpu
+- Cuenta Free: 5 minutos de GPU diarios; usuario no autenticado: 2 minutos.
+- La cola es compartida y la cuota es tiempo de GPU, **no duración de vídeo**.
+- La cuota puede variar según la cuenta y la configuración; al agotarla, no debe suponerse que se puede seguir gratis.
+- Esto no permite prometer 2–3 capítulos diarios sin medir primero el consumo real y la disponibilidad.
+- No se debe permitir que un saldo o créditos de pago activen facturación automática.
+
+### Decisión técnica provisional
+
+1. Mantener el adaptador de proveedor independiente del modelo, para que Purffle pueda probar LTX-2.5, Wan u otro motor sin rehacer narrativa, audio y montaje.
+2. Priorizar una prueba real de LTX-2.5 multi-shot en una instancia gratuita/compartida solo si el proveedor publica claramente cuota, autenticación, límites y no exige pago ni tarjeta.
+3. Mantener Wan 2.2 como segunda opción para generación por escenas/planos, con referencias visuales y continuidad gestionada por Purffle.
+4. No confundir un clip I2V de 3–10 segundos con un capítulo de 45/60 segundos. Si el proveedor solo genera clips cortos, medir la continuidad al concatenarlos y no dar por cumplido el objetivo por duración agregada.
+5. Antes de integrar un Space o API, verificar su estado actual, licencia del modelo, contrato de entrada/salida, tiempo GPU por clip, límites de duración, rate limits, almacenamiento y política de datos. No enviar voces ni referencias privadas hasta revisar retención y condiciones.
+6. No automatizar el uso de demos públicas saltándose colas, límites o autenticación.
+
+## Ruta gratuita experimental actual
 
 La integración experimental purffle_shorts.action_editor usa Action Editor Studio sobre Hugging Face ZeroGPU. Hugging Face documenta 5 minutos de GPU diarios para una cuenta gratuita, con cola compartida. Eso no equivale a cinco minutos de vídeo generado ni garantiza 2–3 capítulos diarios: el consumo real depende del modelo y debe medirse con una prueba autorizada. La integración permanece deshabilitada hasta validar una llamada real y revisar visualmente el MP4. No activar créditos ni facturación automática.
 
@@ -78,6 +125,7 @@ La integración experimental purffle_shorts.action_editor usa Action Editor Stud
 - La voz y el audio local Qwen3 tienen material aprobado que debe preservarse.
 - PR #89 conecta diálogo, timing y render local, pero no genera por sí misma el vídeo final.
 - PR #90 incorpora un adaptador experimental de Action Editor/ZeroGPU, todavía sin prueba real aprobada.
+- La CI de PR #90 falló en Python 3.11 por un único import `uuid` sin uso en `purffle_shorts/action_editor.py`; se eliminó ese import en el commit `c031da0` y se debe volver a ejecutar CI.
 - No se ha generado ni aprobado todavía un capítulo final de 45/60 segundos con un proveedor externo.
 - La generación de 2–3 capítulos diarios aún no está demostrada ni en cuota gratuita ni en coste/tiempo.
 
