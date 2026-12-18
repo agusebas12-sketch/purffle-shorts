@@ -587,9 +587,8 @@ def render_dialogue_audio(
 
     if not final_labels:
         raise AudioProductionError("No hay pistas de audio utilizables.")
-    # Do not feed a single already-mixed bus through amix a second time.
-    # amix is a multi-input framesync filter; a one-input instance is redundant
-    # and has caused FFmpeg builds to stall on short offline dialogue renders.
+    # A single final bus needs no second amix/framesync stage.
+    # Keep amix only when music or effects add additional independent inputs.
     if len(final_labels) == 1:
         final_input = final_labels[0]
     else:
