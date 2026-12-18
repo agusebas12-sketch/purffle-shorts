@@ -1011,7 +1011,7 @@ def cmd_series_outline(args, settings: Settings) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="purffle-shorts", description="Autonomous AI YouTube Shorts studio.")
+    p = argparse.ArgumentParser(prog="purffle-shorts", description="Purffle: automated audiovisual series and short-video production studio.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command")
 
@@ -1100,12 +1100,12 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--env-file")
     v.set_defaults(func=cmd_voices)
 
-    series = sub.add_parser("series", help="create and inspect original animated series projects")
+    series = sub.add_parser("series", help="create and inspect original human-led audiovisual series projects")
     series_sub = series.add_subparsers(dest="series_command", required=True)
     si = series_sub.add_parser("init", help="create a validated series bible (no rendering or publishing)")
     si.add_argument("--title", required=True)
     si.add_argument("--genre", default="drama", help="comma-separated genres, e.g. fantasy,action,mystery")
-    si.add_argument("--visual-style", choices=["anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed"], default="anime")
+    si.add_argument("--visual-style", choices=["realistic", "photorealistic", "live-action", "cinematic", "semi-realistic", "stylized-3d", "3d", "2d", "illustrated", "storybook", "comic", "manhwa", "anime", "mixed"], default="live-action")
     si.add_argument("--formats", choices=["short"], default="short", help="Purffle solo produce capítulos cortos verticales 9:16")
     si.add_argument("--lang", default="es")
     si.add_argument("--audience", default="general")
@@ -1190,7 +1190,7 @@ def build_parser() -> argparse.ArgumentParser:
     pk.set_defaults(func=cmd_series_pack)
 
 
-    sr = series_sub.add_parser("render", help="render an episode from supplied scene artwork; never uploads")
+    sr = series_sub.add_parser("render", help="render an audiovisual episode from supplied scene assets; never uploads")
     sr.add_argument("--series", required=True)
     sr.add_argument("--number", type=int, required=True)
     sr.add_argument("--format", choices=["short"], default="short")

@@ -587,11 +587,19 @@ def render_dialogue_audio(
 
     if not final_labels:
         raise AudioProductionError("No hay pistas de audio utilizables.")
+    # A single final bus needs no second amix/framesync stage.
+    # Keep amix only when music or effects add additional independent inputs.
+    if len(final_labels) == 1:
+        final_input = final_labels[0]
+    else:
+        filters.append(
+            "".join(final_labels)
+            + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2[finalbus]"
+        )
+        final_input = "[finalbus]"
     filters.append(
-        "".join(final_labels)
-        + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2,"
-          f"apad,atrim=0:{prepared['duration']},"
-          "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+        f"{final_input}apad,atrim=0:{prepared['duration']},"
+        "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     # Bound both the encoded duration and the process lifetime. In particular,
