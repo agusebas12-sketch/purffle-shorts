@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - feature/animated-series-studio
+      - automation/pr-security-review
 
 permissions:
   contents: read
