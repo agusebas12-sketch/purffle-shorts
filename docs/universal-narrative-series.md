@@ -13,7 +13,7 @@ A scene may include a `performance` map keyed by character ID. Each character ca
 - `gesture`: meaningful hand or body gestures.
 - `vocal_delivery`: pace, intensity, hesitation, breath and emotional delivery.
 
-The shot planner carries these cues alongside visual identity, dialogue, camera direction and sound notes. Dialogue marks a shot as requiring lip sync, but the plan explicitly does not claim that lip sync has been rendered.
+The shot planner carries these cues alongside visual identity, dialogue, camera direction and sound notes. The existing 2D rig renderer can consume speaker-attributed dialogue timings and generate approximate text-timed Spanish viseme states for an authored mouth node.
 
 ## In-scene character dialogue (default)
 
@@ -21,7 +21,7 @@ Dialogue is diegetic: every spoken line belongs to the visible character identif
 
 External narration and voice-over are disabled by default. Descriptions of action, thoughts and transitions are conveyed through visible acting, dialogue, ambience and editing—not an unrequested narrator. A narrator is allowed only when explicitly requested as a creative mode. During a spoken turn, only its assigned character is the mouth-motion actor; other visible characters are directed as silent listeners with resting mouths and natural reactions.
 
-**Important implementation boundary:** the repository currently has per-character Qwen3 synthesis and speaker-timed audio metadata, but it does not yet contain a connected audio-aligned facial/viseme renderer. Shot plans now encode the speaker/mouth ownership contract and report lip sync as not implemented. Do not mark lip sync complete until the timed dialogue is consumed by a facial renderer and a rendered scene is visually inspected.
+**Important implementation boundary:** an approximate text-timed viseme path already exists in the 2D rig renderer: timed dialogue lines are mapped from Spanish graphemes to authored mouth-state variants for the matching `lip_sync_speaker`. This is not phoneme recognition, forced alignment against the generated waveform, or a guarantee of natural lip articulation. It requires correctly authored mouth variants, accurate line timings, a rigged mouth node and a rendered visual review. Do not describe this approximation as full-quality lip sync.
 
 ## Two-person dramatic-scene validation
 
@@ -32,11 +32,11 @@ The test suite includes a photorealistic two-person conversation with distinct c
 - Screenplay and acting direction: structured in the series model.
 - Character voice identity: retained in the character bible.
 - Voice synthesis and music mix: handled by the separate audio pipeline and its configured local assets.
-- Lip sync: identified as a required downstream capability; this shot plan does not create mouth animation.
+- Lip sync: approximate text-timed Spanish visemes are supported by the 2D rig renderer when speaker timings and mouth variants are supplied; phoneme-level alignment and quality validation remain outstanding.
 - Photorealistic image/video generation: depends on a compatible generation provider and reviewed assets. A prompt or JSON plan is not evidence of realistic output.
 - Remote generation, publishing and paid services remain disabled unless explicitly configured.
 
-The next production milestone is a real two-person relationship/drama scene render using reviewed human-character references, separate approved voice tracks, timed dialogue, facial animation/lip sync, room tone and a restrained music bed. That render must be inspected for identity consistency, natural acting, mouth timing, sound balance and visual quality before the capability can be marked complete.
+The next production milestone is a real two-person relationship/drama scene render using reviewed human-character references, separate approved voice tracks, accurate timed dialogue, authored mouth variants and the existing approximate viseme path, plus room tone and a restrained music bed. Inspect identity consistency, natural acting, mouth timing, sound balance and visual quality; then assess whether phoneme-level alignment is needed.
 
 
 ## Natural human movement
