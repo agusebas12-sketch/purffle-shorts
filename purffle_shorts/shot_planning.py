@@ -42,6 +42,25 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
     performance = _value(scene, "performance", {}) or {}
     dialogue = list(_value(scene, "dialogue", []) or [])
     cast_names = {member["character_id"]: member["name"] for member in cast}
+    speaker_ids = list(dict.fromkeys(
+        str(_value(line, "character_id") or "") for line in dialogue
+        if _value(line, "character_id")
+    ))
+    speaker_turns = [
+        {
+            "character_id": speaker_id,
+            "character_name": cast_names.get(speaker_id, speaker_id),
+            "voice_identity": next((member["voice_identity"] for member in cast if member["character_id"] == speaker_id), ""),
+            "text": str(_value(line, "text") or ""),
+            "mouth_actor": speaker_id,
+        }
+        for line in dialogue
+        for speaker_id in [str(_value(line, "character_id") or "")]
+    ]
+    listening_characters = [
+        member["character_id"] for member in cast
+        if member["character_id"] not in speaker_ids
+    ]
     directed_performance = [
         {
             "character_id": character_id,
@@ -71,6 +90,8 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
         "Respect the selected visual medium and preserve each established character's face, age cues, hair, clothing and proportions.",
         "Use believable anatomy, coherent perspective, motivated lighting and emotionally readable facial and body acting.",
         "Body movement must look ordinary, relaxed and physically continuous: natural weight shifts, grounded foot placement, believable balance, soft starts and stops, and smooth transitions.",
+        "All spoken dialogue is diegetic and comes from the visible character identified as its speaker; do not add an external narrator or voice-over by default.",
+        "During each dialogue turn, only the assigned speaker performs speech mouth shapes; other characters remain non-speaking with resting mouths and natural listening reactions.",
         "For dialogue, favor restrained conversational gestures, small posture adjustments, breathing, blinking, eye contact and listening reactions; avoid looping idle motion, robotic repetition, stiff poses, exaggerated gestures and sudden limb snaps.",
         "Actions must respect contact and object interaction: hands reach before grasping, maintain contact while holding, release before withdrawing, and preserve spatial continuity between shots.",
         "Stage every listed character consistently; avoid generic geometric placeholders or unintended redesigns.",
@@ -92,6 +113,8 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
             "Keep costume, age cues, proportions, screen direction and spatial relationships coherent.",
             "Do not invent additional speaking characters or change the established setting.",
             "Keep each actor's expression, gaze, gesture and vocal delivery consistent with the dramatic beat.",
+            "Dialogue is spoken in-scene by its character_id speaker, never by an unrequested external narrator.",
+            "Only the active speaker receives speech mouth motion; listeners keep resting mouths and perform silent reactions.",
             "Preserve natural body mechanics, grounded balance, subtle breathing and smooth acceleration/deceleration; never use mechanical looping or abrupt pose changes.",
             "Maintain hand-object contact, foot placement, body orientation and screen-space continuity across adjacent shots.",
         ],
@@ -99,13 +122,18 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
         "motion_intent": {
             "description": action,
             "dialogue": dialogue,
+            "dialogue_mode": "in_scene_character_performance",
+            "narration_voiceover": "disabled_unless_explicitly_requested",
+            "speaker_turns": speaker_turns,
+            "listening_characters": listening_characters,
             "performance": directed_performance,
             "audio_notes": _value(scene, "audio_notes"),
             "requires_motion_design": bool(action or dialogue or directed_performance),
             "movement_quality": "natural_grounded_continuous",
             "motion_principles": ["subtle_human_micro-movements", "grounded_weight_and_balance", "smooth_acceleration_and_settling", "continuous_hand_object_contact", "spatial_continuity_between_shots"],
             "requires_lip_sync": bool(dialogue),
-            "lip_sync_status": "requires_audio_timing_and_facial_animation",
+            "lip_sync_status": "not_implemented_pending_speaker_timed_facial_renderer",
+            "mouth_motion_policy": "active_speaker_only_listeners_at_rest",
         },
         "status": "direction_ready_media_not_generated",
     }
@@ -130,10 +158,16 @@ def build_episode_shot_plan(project: Any, episode: Any, guide: dict) -> dict:
             "remote_generation": "disabled_until_explicitly_configured",
             "human_review_required": True,
         },
+        "dialogue_policy": {
+            "default_mode": "in_scene_character_performance",
+            "external_narration": "opt_in_only",
+            "speaker_identity": "dialogue_character_id",
+            "mouth_motion": "active_speaker_only",
+        },
         "capability_boundary": {
             "shot_direction": "structured",
             "audio_synthesis": "separate_audio_pipeline",
-            "lip_sync": "declared_as_requirement_not_rendered_by_this_plan",
+            "lip_sync": "not_implemented_requires_audio_aligned_facial_animation_renderer",
             "visual_generation": "provider_dependent_and_requires_review",
         },
     }
