@@ -519,3 +519,47 @@ def test_renderer_refuses_to_overwrite_existing_outputs_or_workdir(tmp_path):
     with pytest.raises(AudioProductionError, match="no se sobrescribirá"):
         render_dialogue_audio(manifest, output)
     assert output.read_bytes() == b"approved"
+
+ 
+def test_series_audio_manifest_rejects_shared_character_voice_identity(tmp_path):
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "same-voice", "teo": "same-voice"},
+        "scenes": [{"duration": 5, "dialogue": [
+            {"character_id": "mara", "text": "Hola."},
+            {"character_id": "teo", "text": "Adiós."},
+        ]}],
+    }
+    with pytest.raises(AudioProductionError, match="voz distinta"):
+        validate_audio_manifest(data, tmp_path)
+
+
+def test_qwen3_manifest_rejects_shared_reference_between_characters(tmp_path):
+    import wave
+    series = tmp_path / "series"
+    episode = series / "episodes" / "episode-001" / "production"
+    references = series / "voices"
+    references.mkdir(parents=True)
+    episode.mkdir(parents=True)
+    reference = references / "shared.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\x00\x00" * 2400)
+    qwen = {
+        "engine": "qwen3_tts_cpp", "reference_audio": "voices/shared.wav",
+        "reference_text": "Referencia vocal.", "seed": 42,
+    }
+    data = {
+        "schema_version": 1,
+        "characters": {"mara": "mara-v1", "teo": "teo-v1"},
+        "voice_reference_root": str(series),
+        "voice_configs": {"mara": dict(qwen), "teo": dict(qwen)},
+        "scenes": [{"duration": 5, "dialogue": [
+            {"character_id": "mara", "text": "Hola."},
+            {"character_id": "teo", "text": "Adiós."},
+        ]}],
+    }
+    with pytest.raises(AudioProductionError, match="referencia vocal Qwen3 propia"):
+        validate_audio_manifest(data, episode)
