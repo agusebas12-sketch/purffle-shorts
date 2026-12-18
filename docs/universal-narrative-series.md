@@ -29,3 +29,18 @@ The test suite includes a photorealistic two-person conversation with distinct c
 - Remote generation, publishing and paid services remain disabled unless explicitly configured.
 
 The next production milestone is a real two-person relationship/drama scene render using reviewed human-character references, separate approved voice tracks, timed dialogue, facial animation/lip sync, room tone and a restrained music bed. That render must be inspected for identity consistency, natural acting, mouth timing, sound balance and visual quality before the capability can be marked complete.
+
+
+## Natural human movement
+
+Purffle's narrative direction treats everyday body mechanics as a first-class requirement:
+- grounded balance and believable weight shifts;
+- restrained breathing, blinking, gaze changes and listening reactions;
+- soft preparation, execution and settling phases for actions;
+- continuous hand/object contact and consistent foot placement;
+- spatial and body-orientation continuity between adjacent shots;
+- no mechanical idle loops, abrupt pose snaps or exaggerated default gestures.
+
+The deterministic 2D rig renderer includes low-amplitude action profiles for natural idle, breathing, conversation, walking, turning and reaching. Rig action entries can opt into `"motion_quality": "natural"` to use C1-continuous cubic Hermite spline interpolation across generated transform keyframes. Existing rigs retain their standard easing unless they explicitly opt in. Sprite-layer keyframes may also use `"easing": "spline"`.
+
+These primitives improve temporal continuity and provide reusable movement building blocks; they do not infer correct human biomechanics from arbitrary artwork, generate realistic 3D bodies, or guarantee lifelike results. The visual quality gate remains a rendered scene using production-quality character assets, inspected for foot sliding, joint deformation, hand/object contact, balance and continuity. The current action profiles are intentionally subtle and should be assigned to appropriate rig parts rather than applied indiscriminately to an entire character.
