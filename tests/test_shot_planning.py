@@ -133,7 +133,7 @@ def test_dialogue_policy_assigns_each_voice_and_mouth_turn_to_its_character():
     assert [turn["mouth_actor"] for turn in shot["motion_intent"]["speaker_turns"]] == ["elena", "daniel"]
     assert [turn["voice_identity"] for turn in shot["motion_intent"]["speaker_turns"]] == ["Warm alto, restrained.", "Low baritone, hesitant."]
     assert shot["motion_intent"]["listening_characters"] == []
-    assert shot["motion_intent"]["lip_sync_status"] == "not_implemented_pending_speaker_timed_facial_renderer"
+    assert shot["motion_intent"]["lip_sync_status"] == "approximate_text_timed_visemes_available_not_phoneme_aligned"
 
 
 def test_non_speaking_cast_are_marked_as_silent_listeners():
