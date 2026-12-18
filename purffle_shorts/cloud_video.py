@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -191,7 +192,7 @@ def _video_path(result: Any) -> Path:
 
 def _copy_exclusive(source: Path, directory_fd: int, filename: str, max_output_bytes: int) -> None:
     """Copy a bounded file through a held directory fd and link it without overwriting."""
-    temporary_name = f".{filename}.{os.getpid()}.{next(tempfile._get_candidate_names())}.tmp"
+    temporary_name = f".{filename}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     fd = None
     try:
