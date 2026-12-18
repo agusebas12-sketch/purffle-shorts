@@ -113,3 +113,34 @@ def test_two_person_novel_scene_carries_distinct_acting_and_lip_sync_requirement
     assert shot["motion_intent"]["lip_sync_status"] == "requires_audio_timing_and_facial_animation"
     assert shot["motion_intent"]["dialogue"][1]["character_id"] == "daniel"
     assert plan["capability_boundary"]["lip_sync"] == "declared_as_requirement_not_rendered_by_this_plan"
+
+ 
+def test_dialogue_policy_assigns_each_voice_and_mouth_turn_to_its_character():
+    elena = Character(id="elena", name="Elena", role="protagonist", voice_description="Warm alto, restrained.")
+    daniel = Character(id="daniel", name="Daniel", role="supporting", voice_description="Low baritone, hesitant.")
+    scene = Scene(
+        number=1, location="kitchen", characters=["elena", "daniel"],
+        dialogue=[
+            {"character_id": "elena", "text": "Tenemos que hablar."},
+            {"character_id": "daniel", "text": "Lo sé."},
+        ], estimated_seconds=8,
+    )
+    project = SeriesProject(title="Test", genre=["drama"], visual_style="realistic", characters=[elena, daniel])
+    plan = build_episode_shot_plan(project, Episode(number=1, title="Test", scenes=[scene]), {"medium": "live action"})
+    shot = plan["shots"][0]
+    assert plan["dialogue_policy"]["default_mode"] == "in_scene_character_performance"
+    assert plan["dialogue_policy"]["external_narration"] == "opt_in_only"
+    assert [turn["mouth_actor"] for turn in shot["motion_intent"]["speaker_turns"]] == ["elena", "daniel"]
+    assert [turn["voice_identity"] for turn in shot["motion_intent"]["speaker_turns"]] == ["Warm alto, restrained.", "Low baritone, hesitant."]
+    assert shot["motion_intent"]["listening_characters"] == []
+    assert shot["motion_intent"]["lip_sync_status"] == "not_implemented_pending_speaker_timed_facial_renderer"
+
+
+def test_non_speaking_cast_are_marked_as_silent_listeners():
+    elena = Character(id="elena", name="Elena", role="protagonist")
+    daniel = Character(id="daniel", name="Daniel", role="supporting")
+    lucia = Character(id="lucia", name="Lucia", role="supporting")
+    scene = Scene(number=1, location="room", characters=["elena", "daniel", "lucia"],
+                  dialogue=[{"character_id": "elena", "text": "Hola."}], estimated_seconds=5)
+    brief = build_shot_brief(scene, [elena, daniel, lucia], {"medium": "realistic"})
+    assert brief["motion_intent"]["listening_characters"] == ["daniel", "lucia"]
