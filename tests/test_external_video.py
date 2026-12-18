@@ -105,6 +105,47 @@ def test_sync_labs_free_trial_caps_duration_and_zero_cost():
     assert session.calls[0][2]["headers"]["Idempotency-Key"] == "stable"
 
 
+def test_sync_labs_supports_per_character_segments_and_preserves_fullmix():
+    session = FakeSession({"id": "gen-segments", "status": "PENDING"})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    result = client.submit_lipsync(
+        video_url="https://example.com/episode.mp4", duration_seconds=20,
+        approve_this_call=True, estimated_cost_usd=0.5, max_cost_usd=0.5,
+        idempotency_key="segments-1", full_audio_url="https://example.com/qwen3-fullmix.wav",
+        speaker_segments=[
+            {"speaker_id": "mara", "start_time": 1.0, "end_time": 3.2,
+             "audio_url": "https://example.com/mara.wav",
+             "face_point": {"frame_number": 25, "coordinates": [360, 420]}},
+            {"speaker_id": "teo", "start_time": 4.0, "end_time": 6.0,
+             "audio_url": "https://example.com/teo.wav"},
+        ],
+    )
+    assert result["generation_id"] == "gen-segments"
+    body = session.calls[0][2]["json"]
+    assert body["outputAudio"] == {"refId": "fullmix"}
+    assert body["segments"][0]["audioInput"]["refId"] == "dialogue_001"
+    assert body["segments"][0]["optionsOverride"]["active_speaker_detection"]["coordinates"] == [360, 420]
+    assert body["segments"][1]["optionsOverride"]["active_speaker_detection"] == {"auto_detect": True}
+
+
+def test_sync_labs_rejects_overlapping_or_out_of_range_speaker_segments():
+    session = FakeSession({})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="cronológicos"):
+        client.submit_lipsync(
+            video_url="https://example.com/episode.mp4", duration_seconds=20,
+            approve_this_call=True, estimated_cost_usd=0.5, max_cost_usd=0.5,
+            idempotency_key="segments-2", full_audio_url="https://example.com/qwen3-fullmix.wav",
+            speaker_segments=[
+                {"speaker_id": "mara", "start_time": 1.0, "end_time": 4.0,
+                 "audio_url": "https://example.com/mara.wav"},
+                {"speaker_id": "teo", "start_time": 3.0, "end_time": 5.0,
+                 "audio_url": "https://example.com/teo.wav"},
+            ],
+        )
+    assert session.calls == []
+
+
 def test_sync_labs_get_generation_reads_existing_id():
     session = FakeSession({"id": "gen-1", "status": "COMPLETED", "outputUrl": "https://example.com/out.mp4"})
     client = SyncLabsClient(api_key="test-key", session=session)
