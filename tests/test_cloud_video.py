@@ -128,7 +128,7 @@ def test_output_size_limit_rejects_oversized_provider_file(tmp_path, monkeypatch
 
     with pytest.raises(CloudVideoError, match="supera el límite"):
         render_gradio_space(**_render_kwargs(
-            tmp_path, client_factory=lambda _: FakeClient(), max_output_bytes=64
+            tmp_path, client_factory=lambda *_args, **_kwargs: FakeClient(), max_output_bytes=64
         ))
     assert not (tmp_path / "output/shots/scene.mp4").exists()
 
@@ -287,14 +287,18 @@ def test_prediction_timeout_requests_job_cancellation():
 
 def test_client_initialization_deadline_fails_closed():
     started = threading.Event()
+    release = threading.Event()
 
     def stalled_factory(space_id, **kwargs):
         started.set()
-        started.wait(1)
+        release.wait(5)
         return None
 
-    with pytest.raises(CloudVideoError, match="inicialización del Space excedió"):
-        cloud_video._create_client_with_timeout(
-            stalled_factory, "verified-owner/test-space", token=None, timeout_seconds=0.01
-        )
-    assert started.wait(1)
+    try:
+        with pytest.raises(CloudVideoError, match="inicialización del Space excedió"):
+            cloud_video._create_client_with_timeout(
+                stalled_factory, "verified-owner/test-space", token=None, timeout_seconds=0.01
+            )
+        assert started.is_set()
+    finally:
+        release.set()
