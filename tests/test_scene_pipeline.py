@@ -132,9 +132,10 @@ def test_two_character_dialogue_renders_video_audio_and_independent_mouth_tracks
     assert lines[0]["end"] <= lines[1]["start"]
 
     layers = observed["scenes"][0]["layers"]
+    # validate_manifest returns normalized render layers and drops source-only routing fields.
     by_speaker = {
-        layer["lip_sync_speaker"]: layer["rig"]["nodes"]["mouth"]["state_keyframes"]
-        for layer in layers
+        speaker: layer["rig"]["nodes"]["mouth"]["state_keyframes"]
+        for speaker, layer in zip(("elena", "daniel"), layers, strict=True)
     }
 
     def state_at(frames, seconds):
