@@ -133,10 +133,6 @@ def test_two_character_dialogue_renders_video_audio_and_independent_mouth_tracks
     assert lines[0]["end"] <= lines[1]["start"]
 
     layers = observed["scenes"][0]["layers"]
-    mouths = {
-        layer["rig"]["nodes"]["mouth"]["id"]: layer["rig"]["nodes"]["mouth"]["state_keyframes"]
-        for layer in layers
-    }
     by_speaker = {
         layer["lip_sync_speaker"]: layer["rig"]["nodes"]["mouth"]["state_keyframes"]
         for layer in layers
