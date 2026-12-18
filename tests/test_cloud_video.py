@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import pytest
 
-from purffle_shorts.cloud_video import CloudVideoError, _safe_destination, _video_path, _read_ledger
+from purffle_shorts.cloud_video import CloudVideoError, _read_ledger, _safe_destination, _video_path
 
 
 def test_remote_generation_requires_explicit_approval(tmp_path):
@@ -19,8 +19,9 @@ def test_remote_generation_requires_explicit_approval(tmp_path):
 
 
 def test_budget_ledger_refuses_over_quota(tmp_path):
-    from purffle_shorts.cloud_video import render_gradio_space
     from datetime import date
+
+    from purffle_shorts.cloud_video import render_gradio_space
 
     ledger = tmp_path / "ledger.json"
     ledger.write_text(json.dumps({"schema_version": 1, "days": {date.today().isoformat(): 280}}))
