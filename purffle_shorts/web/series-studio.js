@@ -2,6 +2,10 @@ const $=id=>document.getElementById(id);
 let project={title:"",genre:["drama","fantasy","mystery"],visual_style:"anime",formats:["short"],language:"es",audience:"general",premise:"",world_bible:{setting:"",era:"",rules:[],locations:[],factions:[],timeline:[],glossary:{},canon_constraints:[]},characters:[],episodes:[],seasons:[],version:2};
 let current=1;
 const guides={
+realistic:"Drama humano realista · anatomía y materiales naturales · luz físicamente plausible · interpretación contenida.",
+photorealistic:"Imagen fotorrealista · piel, ojos, cabello y vestuario naturales · luz práctica cinematográfica · evitar rostros artificiales.",
+"semi-realistic":"Personajes humanos semirrealistas · anatomía creíble · rasgos estilizados con moderación · actuación facial legible.",
+"stylized-3d":"Personajes humanos 3D estilizados de alta calidad · materiales detallados · rigs faciales expresivos · movimiento natural.",
 anime:"Ilustración anime 2D original · líneas expresivas · cel shading · siluetas legibles · no copiar franquicias ni personajes existentes.",
 "2d":"Animación 2D dibujada · contornos consistentes · fondos por capas · poses expresivas · movimiento claro.",
 "3d":"Animación 3D estilizada · materiales coherentes · luz cinematográfica · modelos y proporciones consistentes.",
@@ -31,7 +35,19 @@ function renderScenes(){const ep=selected();$("scenes").innerHTML=ep?ep.scenes.m
 function save(){syncForm();localStorage.setItem("purffle-series-studio-v1",JSON.stringify(project));$("summary").textContent="Guardado en este dispositivo · "+new Date().toLocaleString()}
 function addCharacter(){syncForm();const id=val("cid");if(!id||!val("cname"))return alert("Indica ID y nombre.");if(project.characters.some(c=>c.id===id))return alert("Ese ID ya existe.");project.characters.push({id,name:val("cname"),role:val("crole"),description:"",visual_description:val("cvisual"),voice_description:val("cvoice"),relationships:{},traits:[],continuity_notes:[]});["cid","cname","crole","cvisual","cvoice"].forEach(x=>$(x).value="");render()}
 function addEpisode(){syncForm();const n=Number(val("episodeNo"));if(!n||project.episodes.some(e=>e.number===n))return alert("Número inválido o repetido.");if(!project.seasons.some(s=>s.number===Number(val("season"))))project.seasons.push({number:Number(val("season")),title:val("seasonTitle")||"Temporada "+val("season"),objective:val("seasonGoal"),synopsis:"",episode_numbers:[],planned_reveals:[],finale:""});const season=project.seasons.find(s=>s.number===Number(val("season")));season.episode_numbers.push(n);project.episodes.push({number:n,title:val("episodeTitle"),synopsis:val("synopsis"),status:"planned",short_video:null,scenes:[],cliffhanger:val("cliffhanger"),canon_facts:[]});current=n;render()}
-function addScene(){const ep=selected();if(!ep)return alert("Crea primero un episodio.");const chars=val("sceneChars").split(",").map(x=>x.trim()).filter(Boolean);const dialogue=val("dialogue").split("\n").filter(Boolean).map(line=>{const i=line.indexOf("|");return i<1?null:{character_id:line.slice(0,i).trim(),text:line.slice(i+1).trim()}});if(dialogue.some(x=>!x))return alert("Formato de diálogo: id|texto, una línea por diálogo.");const known=new Set(project.characters.map(c=>c.id));if(chars.some(c=>!known.has(c))||dialogue.some(d=>!chars.includes(d.character_id)))return alert("Revisa los IDs: cada hablante debe ser un personaje presente en la escena.");const n=Number(val("sceneNo"));if(ep.scenes.some(s=>s.number===n))return alert("Número de escena repetido.");ep.scenes.push({number:n,location:val("location"),time:"",characters:chars,action:val("action"),dialogue,shot:val("shot"),visual_prompt:val("visual"),audio_notes:val("audio"),estimated_seconds:Number(val("duration"))||10});ep.scenes.sort((a,b)=>a.number-b.number);renderScenes();$("sceneNo").value=String(n+1)}
+function addScene(){
+const ep=selected();if(!ep)return alert("Crea primero un episodio.");
+const chars=val("sceneChars").split(",").map(x=>x.trim()).filter(Boolean);
+const dialogue=val("dialogue").split("\n").filter(Boolean).map(line=>{const i=line.indexOf("|");return i<1?null:{character_id:line.slice(0,i).trim(),text:line.slice(i+1).trim()}});
+if(dialogue.some(x=>!x))return alert("Formato de diálogo: id|texto, una línea por diálogo.");
+let performance={};
+if(val("performance")){try{performance=JSON.parse(val("performance"));}catch(e){return alert("Las indicaciones de actuación deben ser JSON válido.");}if(!performance||typeof performance!=="object"||Array.isArray(performance))return alert("La actuación debe ser un objeto JSON por ID de personaje.");}
+const known=new Set(project.characters.map(c=>c.id));
+if(chars.some(c=>!known.has(c))||dialogue.some(d=>!chars.includes(d.character_id))||Object.keys(performance).some(id=>!chars.includes(id)))return alert("Revisa los IDs: cada hablante y cada actuación deben pertenecer a un personaje presente en la escena.");
+const n=Number(val("sceneNo"));if(ep.scenes.some(s=>s.number===n))return alert("Número de escena repetido.");
+ep.scenes.push({number:n,location:val("location"),time:"",characters:chars,action:val("action"),dialogue,performance,shot:val("shot"),visual_prompt:val("visual"),audio_notes:val("audio"),estimated_seconds:Number(val("duration"))||10});
+ep.scenes.sort((a,b)=>a.number-b.number);renderScenes();$("sceneNo").value=String(n+1)
+}
 function quality(){
 const ep=selected();if(!ep)return alert("Selecciona un episodio.");
 const errors=[],warnings=[];
@@ -70,7 +86,7 @@ const characterAssets=project.characters.flatMap(c=>[
 const sceneAssets=scenes.map(scene=>({asset_id:"scene-"+String(scene.number).padStart(3,"0")+"-keyframe",kind:"scene_keyframe",scene_number:scene.number,status:"needed",prompt:guide+" "+scene.visual_prompt+" "+scene.action+" Characters: "+scene.characters.join(", ")+". Location: "+scene.location+". Maintain original character model consistency.",suggested_path:"assets/scenes/scene-"+String(scene.number).padStart(3,"0")+"-"+slug(scene.location)+".png",provenance:"prompt_only_no_image_generated"}));
 const assets={schema_version:1,characters:characterAssets,scenes:sceneAssets};
 const motion={schema_version:1,width:720,height:1280,fps:24,scenes:scenes.map(scene=>({scene_number:scene.number,duration:Math.max(1,Number(scene.estimated_seconds)||10),background:"assets/scenes/scene-"+String(scene.number).padStart(3,"0")+"-"+slug(scene.location)+".png",layers:scene.characters.map((characterId,index)=>{const x=Number(((index+1)/(scene.characters.length+1)).toFixed(3));return {character_id:characterId,sprite:"assets/characters/"+characterId+"-sprite.png",keyframes:[{at:0,x,y:0.72,scale:1,rotation:0},{at:1,x:Math.min(0.95,x+0.04),y:0.72,scale:1.03,rotation:0}],status:"needs_sprite_and_motion_review"}})})),notes:["Plantilla editable; no se han generado imágenes.","Los fondos deben ser PNG/JPG y los sprites de personajes PNG transparentes.","Revisa posiciones, escalas y keyframes antes del render.","La animación mueve capas 2D; no incluye rigging, expresiones ni lip-sync."]};
-const audio={default_language:project.language,voices:project.characters.map(c=>({character_id:c.id,character_name:c.name,voice_direction:c.voice_description||"Define tono, ritmo y rango emocional.",status:"unassigned"})),scene_cues:scenes.map(scene=>({scene_number:scene.number,notes:scene.audio_notes||"",dialogue:scene.dialogue||[]})),music_policy:"Usar solo música original, licenciada o de dominio público."};
+const audio={default_language:project.language,voices:project.characters.map(c=>({character_id:c.id,character_name:c.name,voice_direction:c.voice_description||"Define tono, ritmo y rango emocional.",status:"unassigned"})),scene_cues:scenes.map(scene=>({scene_number:scene.number,notes:scene.audio_notes||"",dialogue:scene.dialogue||[],performance:scene.performance||{}})),music_policy:"Usar solo música original, licenciada o de dominio público."};
 const priorEpisodes=project.episodes.filter(item=>item.number<ep.number);
 const priorFacts=[...new Set(priorEpisodes.flatMap(item=>item.canon_facts||[]).map(fact=>String(fact).trim()).filter(Boolean))];
 const continuityChecks=[];
