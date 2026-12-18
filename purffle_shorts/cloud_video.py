@@ -11,11 +11,11 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterator
 
 
 class CloudVideoError(ValueError):
@@ -59,7 +59,6 @@ def _safe_destination(root: Path, relative: str) -> Path:
     if rel.is_absolute() or not relative or rel.suffix.lower() != ".mp4":
         raise CloudVideoError("La salida debe ser una ruta relativa MP4 dentro del directorio de producción.")
     candidate = base / rel
-    # Reject symlinks in every existing component instead of following them.
     current = base
     for part in rel.parts:
         if part in {"", ".", ".."}:
@@ -137,7 +136,6 @@ def _video_path(result: Any) -> Path:
                 if item.get(key) is not None:
                     pending.insert(0, item[key])
             continue
-        # gradio_client FileData and NamedFile expose a local path attribute.
         candidate = getattr(item, "path", None)
         if candidate is None and isinstance(item, (str, os.PathLike)):
             candidate = item
@@ -159,7 +157,7 @@ def _copy_exclusive(source: Path, destination: Path) -> None:
                 shutil.copyfileobj(src, tmp)
             tmp.flush()
             os.fsync(tmp.fileno())
-        os.link(temporary_name, destination)  # atomic and fails if destination exists
+        os.link(temporary_name, destination)
     except FileExistsError as exc:
         raise CloudVideoError("El archivo de destino apareció durante la generación; no se sobrescribió.") from exc
     except OSError as exc:
