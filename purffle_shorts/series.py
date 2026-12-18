@@ -13,8 +13,14 @@ GENRES = (
     "action", "adventure", "animation", "comedy", "drama", "fantasy", "historical",
     "horror", "mystery", "romance", "science-fiction", "slice-of-life", "sports", "thriller",
 )
-VISUAL_STYLES = ("anime", "2d", "3d", "manhwa", "comic", "cinematic", "storybook", "mixed")
+VISUAL_STYLES = (
+    "realistic", "photorealistic", "live-action", "semi-realistic", "cinematic", "stylized-3d", "3d",
+    "2d", "illustrated", "storybook", "comic", "manhwa", "anime", "mixed",
+)
 VIDEO_FORMATS = ("short",)
+PERFORMANCE_CUE_FIELDS = {
+    "emotion", "facial_expression", "body_language", "gaze", "gesture", "vocal_delivery",
+}
 
 
 class SeriesValidationError(ValueError):
@@ -73,6 +79,7 @@ class Scene:
     visual_prompt: str = ""
     audio_notes: str = ""
     estimated_seconds: int = 10
+    performance: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def validate(self, character_ids: set[str]) -> None:
         if self.number < 1 or not self.location.strip():
@@ -82,6 +89,19 @@ class Scene:
             raise SeriesValidationError("Personajes desconocidos en escena: " + ", ".join(sorted(unknown)))
         if self.estimated_seconds < 1 or self.estimated_seconds > 900:
             raise SeriesValidationError("Duración estimada de escena fuera de rango.")
+        if not isinstance(self.performance, dict):
+            raise SeriesValidationError("performance debe ser un mapa character_id → indicaciones de actuación.")
+        for character_id, cues in self.performance.items():
+            if character_id not in character_ids or character_id not in self.characters:
+                raise SeriesValidationError(f"Indicaciones de actuación para personaje ausente: {character_id}.")
+            if not isinstance(cues, dict) or not cues:
+                raise SeriesValidationError(f"Indicaciones de actuación no válidas para {character_id}.")
+            unknown_cues = set(cues) - PERFORMANCE_CUE_FIELDS
+            if unknown_cues:
+                raise SeriesValidationError("Indicaciones de actuación desconocidas: " + ", ".join(sorted(unknown_cues)))
+            for key, value in cues.items():
+                if not isinstance(value, str) or not value.strip() or len(value) > 500:
+                    raise SeriesValidationError(f"Indicación {key} no válida para {character_id}.")
         for line in self.dialogue:
             if not line.get("character_id") or not line.get("text", "").strip():
                 raise SeriesValidationError("Cada diálogo necesita character_id y texto.")

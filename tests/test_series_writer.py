@@ -46,7 +46,7 @@ def valid_script():
                 "dialogue": ([{"character_id": "lira", "text": f"No puede ser la pista {i}."}]
                              if i < 4 else [{"character_id": "nox", "text": "Ya es demasiado tarde."}]),
                 "shot": "Plano medio con travelling lento",
-                "visual_prompt": "Anime original, luz azul, composición cinematográfica, diseño consistente de Lira.",
+                "visual_prompt": "Diseño visual original, luz azul, composición cinematográfica y continuidad de Lira.",
                 "audio_notes": "Ambiente nocturno, tensión creciente y golpe musical al final.",
                 "estimated_seconds": 11 if i == 1 else 12,
             }
@@ -88,9 +88,30 @@ def test_screenplay_rejects_bad_runtime_and_scene_numbering():
         generate_screenplay(project, episode, FakeLLM(data), "short")
 
 
-def test_screenplay_prompt_contains_visual_style_and_continuity():
+def test_screenplay_prompt_is_medium_neutral_and_includes_acting_schema():
     project, episode = make_project()
     system, user = screenplay_prompt(project, episode, "short")
     assert "anime" in user
     assert "continuidad" in system
-    assert "personajes humanos originales" in system
+    assert "no presupongas que la serie es anime" in system
+    assert "vocal_delivery" in str(SCREENPLAY_SCHEMA)
+    assert "director audiovisual" in system
+
+
+def test_screenplay_accepts_scene_performance_cues_for_two_speakers():
+    project, episode = make_project()
+    data = valid_script()
+    data["scenes"][0]["performance"] = {
+        "lira": {"emotion": "fear held beneath a calm voice", "gaze": "fixed on the door"},
+    }
+    result = generate_screenplay(project, episode, FakeLLM(data), "short")
+    assert result["screenplay"][0]["performance"]["lira"]["emotion"] == "fear held beneath a calm voice"
+
+
+def test_screenplay_prompt_requires_character_spoken_dialogue_not_default_narration():
+    project, episode = make_project()
+    system, user = screenplay_prompt(project, episode, "short")
+    assert "diegético" in user
+    assert "no uses narrador externo" in user
+    assert "solo el personaje asignado habla y mueve la boca" in user
+    assert "solo si el usuario lo solicita explícitamente" in user

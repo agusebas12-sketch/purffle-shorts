@@ -189,6 +189,9 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
             raise AudioProductionError("ID de personaje no válido.")
         if not isinstance(voice, str) or not voice.strip() or len(voice) > 100:
             raise AudioProductionError(f"Voz no válida para {character_id}.")
+    voice_ids = list(characters.values())
+    if len(set(voice_ids)) != len(voice_ids):
+        raise AudioProductionError("Cada personaje debe tener una identidad de voz distinta; no se permite compartir la misma voz asignada.")
     voice_profiles = data.get("voice_profiles", {})
     voice_configs = data.get("voice_configs", {})
     if not isinstance(voice_configs, dict):
@@ -230,6 +233,13 @@ def validate_audio_manifest(data: dict[str, Any], root: Path) -> list[dict[str, 
                         raise AudioProductionError(f"{key} debe estar entre 0 y 1 para {character_id}.")
                     clean[key] = float(value)
         clean_configs[character_id] = clean
+    qwen_references = [
+        str(config["reference_audio"].resolve())
+        for config in clean_configs.values()
+        if config.get("engine") == "qwen3_tts_cpp"
+    ]
+    if len(set(qwen_references)) != len(qwen_references):
+        raise AudioProductionError("Cada personaje necesita una referencia vocal Qwen3 propia; no se permite reutilizar la misma referencia para dos voces.")
     if not isinstance(voice_profiles, dict):
         raise AudioProductionError("voice_profiles debe ser un mapa de perfiles por personaje.")
     clean_profiles = {}

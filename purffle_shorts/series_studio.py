@@ -1,4 +1,4 @@
-"""Provider-neutral production planning, continuity checks and export packs for animated series.
+"""Provider-neutral production planning, continuity checks and export packs for narrative series.
 
 This module is deliberately offline-first: it prepares prompts and production manifests but
 never calls a paid image, LLM, voice or publishing API.
@@ -13,6 +13,36 @@ from .series import Episode, SeriesProject, episode_manifest, slugify
 from .shot_planning import build_episode_shot_plan
 
 STYLE_GUIDES = {
+    "live-action": {
+        "medium": "original live-action human drama",
+        "rendering": "natural human appearance, detailed wardrobe, motivated practical lighting and grounded environments",
+        "camera": "cinematic coverage, realistic lens perspective, eyeline and screen-direction continuity",
+        "avoid": "unconsented real-person likeness, synthetic doll faces, franchise imagery, logos",
+    },
+    "realistic": {
+        "medium": "original realistic human live-action scene",
+        "rendering": "natural skin, hair and fabric detail, physically plausible lighting and restrained color grading",
+        "camera": "motivated cinematic coverage, natural lens perspective and readable eyelines",
+        "avoid": "unconsented real-person likeness, artificial doll-like faces, franchise imagery, logos",
+    },
+    "photorealistic": {
+        "medium": "original photorealistic live-action drama",
+        "rendering": "natural skin texture, realistic eyes and hair, detailed wardrobe, practical lighting and coherent depth",
+        "camera": "cinematic live-action coverage, natural lens perspective, stable screen direction and eyelines",
+        "avoid": "plastic skin, uncanny facial features, unconsented real-person likeness, franchise imagery, logos",
+    },
+    "semi-realistic": {
+        "medium": "original semi-realistic human character drama",
+        "rendering": "believable human anatomy and materials with gently stylized facial design and cinematic light",
+        "camera": "expressive close-ups, motivated movement and clear spatial continuity",
+        "avoid": "toy-like proportions, generic geometric figures, franchise imagery, logos",
+    },
+    "stylized-3d": {
+        "medium": "original high-quality stylized 3D human drama",
+        "rendering": "expressive but believable facial rigs, detailed materials, natural motion and cinematic lighting",
+        "camera": "physical camera language, depth, motivated movement and coherent eyelines",
+        "avoid": "low-poly placeholder figures, game-avatar appearance, franchise models, logos",
+    },
     "anime": {
         "medium": "original 2D anime-inspired illustration",
         "rendering": "expressive linework, cinematic framing, controlled cel shading",
@@ -48,6 +78,12 @@ STYLE_GUIDES = {
         "rendering": "film-inspired lighting, nuanced color grade, atmospheric depth",
         "camera": "establishing shots, motivated coverage, controlled movement",
         "avoid": "real-person likeness without permission, franchise imagery, logos",
+    },
+    "illustrated": {
+        "medium": "original illustrated human-centered narrative scene",
+        "rendering": "coherent anatomy, expressive faces, intentional brushwork and cinematic composition",
+        "camera": "clear staging, emotional close-ups and readable depth",
+        "avoid": "generic clip-art, inconsistent character proportions, franchise imagery, logos",
     },
     "storybook": {
         "medium": "original illustrated storybook animation",
@@ -249,7 +285,7 @@ def build_production_pack(project: SeriesProject, episode: Episode, output: str 
                     "voice_direction": c.voice_description or "Define age-appropriate tone, pace and emotional range.",
                     "status": "unassigned"} for c in project.characters],
         "scene_cues": [{"scene_number": scene.number, "notes": scene.audio_notes,
-                        "dialogue": scene.dialogue} for scene in episode.scenes],
+                        "dialogue": scene.dialogue, "performance": scene.performance} for scene in episode.scenes],
         "music_policy": "Use original, licensed or public-domain music only.",
     }
     package = {

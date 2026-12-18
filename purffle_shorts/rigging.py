@@ -13,7 +13,7 @@ from typing import Any
 from PIL import Image
 
 from .animation_actions import build_action_keyframes
-from .motion_easing import ease_progress, validate_easing
+from .motion_easing import ease_progress, sample_spline, validate_easing
 
 _MAX_TOTAL_RIG_PIXELS = 32 * 1024 * 1024
 _MAX_RIG_TRANSFORM_CACHE_BYTES = 64 * 1024 * 1024
@@ -75,8 +75,11 @@ def _keyframes(value: Any, label: str) -> list[dict[str, float]]:
 def _sample(frames: list[dict[str, float]], progress: float) -> dict[str, float]:
     for left, right in zip(frames, frames[1:]):
         if left["at"] <= progress <= right["at"]:
+            easing = left.get("easing", "smooth")
+            if easing == "spline":
+                return sample_spline(frames, progress, ("rotation", "x", "y"))
             t = (progress - left["at"]) / (right["at"] - left["at"])
-            t = ease_progress(t, left.get("easing", "smooth"))
+            t = ease_progress(t, easing)
             return {
                 key: left[key] + (right[key] - left[key]) * t
                 for key in ("rotation", "x", "y")
@@ -228,12 +231,17 @@ def prepare_rig(
                         item["name"], cycles=item.get("cycles", 1),
                         amplitude=item.get("amplitude", 1.0),
                     )
-                    tracks.append((local_frames, start, end))
+                    motion_quality = item.get("motion_quality", "standard")
+                    if motion_quality not in {"standard", "natural"}:
+                        raise RiggingError(
+                            f"actions[{action_index}].motion_quality debe ser standard o natural."
+                        )
+                    tracks.append((local_frames, start, end, motion_quality))
                 moments = sorted({
                     0.0, 1.0,
                     *(
                         start + (end - start) * frame["at"]
-                        for track, start, end in tracks
+                        for track, start, end, _ in tracks
                         for frame in track
                     ),
                 })
@@ -241,8 +249,12 @@ def prepare_rig(
                     raise RiggingError(f"actions de {node_id} generan más de 512 keyframes.")
                 keyframes = []
                 for moment in moments:
-                    pose = {"at": moment, "easing": "smooth", "rotation": 0.0, "x": 0.0, "y": 0.0}
-                    for track, start, end in tracks:
+                    natural_motion = any(quality == "natural" for _, _, _, quality in tracks)
+                    pose = {
+                        "at": moment, "easing": "spline" if natural_motion else "smooth",
+                        "rotation": 0.0, "x": 0.0, "y": 0.0,
+                    }
+                    for track, start, end, _ in tracks:
                         if moment < start:
                             continue
                         progress = min(1.0, (moment - start) / (end - start))

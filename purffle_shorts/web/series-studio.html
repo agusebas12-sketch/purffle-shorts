@@ -30,7 +30,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-
 <section><h2>01 · Biblia de la serie</h2>
 <label>Título</label><input id="title" placeholder="Ej. Los herederos del vacío">
 <label>Premisa / idea central</label><textarea id="premise" placeholder="¿De qué trata la historia?"></textarea>
-<div class="row"><div><label>Géneros (separados por coma)</label><input id="genres" value="drama,fantasy,mystery"></div><div><label>Estilo visual</label><select id="style"><option>anime</option><option>2d</option><option>3d</option><option>manhwa</option><option>comic</option><option>cinematic</option><option>storybook</option><option>mixed</option></select></div></div>
+<div class="row"><div><label>Géneros (separados por coma)</label><input id="genres" value="drama,fantasy,mystery"></div><div><label>Estilo visual</label><select id="style"><option>realistic</option><option>photorealistic</option><option>live-action</option><option>semi-realistic</option><option>stylized-3d</option><option>cinematic</option><option>3d</option><option>2d</option><option>illustrated</option><option>storybook</option><option>comic</option><option>manhwa</option><option>anime</option><option>mixed</option></select></div></div>
 <div class="row"><div><label>Formato</label><input id="formats" value="short · vertical 9:16" readonly></div><div><label>Idioma</label><input id="language" value="es"></div></div>
 <label>Universo, época y reglas</label><textarea id="world" placeholder="Lugar, época, reglas del mundo, límites de poderes..."></textarea>
 <label>Restricciones de canon</label><textarea id="canon" placeholder="Hechos que nunca deben cambiar..."></textarea>
@@ -62,6 +62,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--muted);font-
 <div class="row"><div><label>Plano / cámara</label><input id="shot" placeholder="Primer plano, travelling..."></div><div><label>Duración estimada (segundos)</label><input id="duration" type="number" min="1" max="900" value="10"></div></div>
 <label>Prompt visual</label><textarea id="visual" placeholder="Composición, iluminación, atmósfera, diseño..."></textarea>
 <label>Diálogos (una línea por diálogo: ID|texto)</label><textarea id="dialogue" placeholder="lira|¿Quién está ahí?"></textarea>
+<label>Actuación por personaje (JSON, usando IDs presentes)</label><textarea id="performance" placeholder='{"lira":{"emotion":"miedo contenido","facial_expression":"ceño tenso","gaze":"mira la puerta","vocal_delivery":"voz baja y entrecortada"}}'></textarea>
 <label>Notas de audio</label><input id="audio" placeholder="Lluvia, pasos, música tensa...">
 <button id="addScene">Añadir escena al episodio</button><div id="scenes"></div>
 </section>
