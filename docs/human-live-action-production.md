@@ -155,3 +155,11 @@ No declarar el proyecto terminado hasta cumplir los criterios de aceptación ant
 - Ninguna clave de proveedor está configurada y no se ha enviado ninguna llamada remota ni gastado créditos.
 - No se permite pagar, activar facturación, subir material privado ni publicar sin autorización específica.
 - Kling/Sync Labs son integraciones técnicas preparadas para prueba controlada; la calidad de actuación, continuidad y sincronización debe validarse con un piloto real antes de habilitar producción.
+
+
+## Distribución que debe preservarse
+
+- El flujo anterior de Purffle ya tenía GitHub Actions ejecutando la publicación diaria en YouTube; la autorización de YouTube estaba guardada en GitHub Secrets.
+- La distribución prevista/automatizada es YouTube e Instagram. TikTok se prepara y entrega como borrador para publicación manual; no habilitar publicación automática en TikTok.
+- La PR no debe reemplazar ni romper esas integraciones existentes. Durante las pruebas de vídeo cloud, la publicación permanece desactivada; al habilitar producción, se reutiliza el flujo de publicación configurado y sus controles.
+- No se ha identificado en el historial un proveedor de generación de vídeo externo que estuviera configurado anteriormente. El nuevo adaptador Kling es una integración nueva, no la recuperación de una API ya conectada.
