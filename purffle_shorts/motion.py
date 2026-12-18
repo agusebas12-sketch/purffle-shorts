@@ -18,7 +18,7 @@ from PIL import Image, ImageOps
 
 from .animation_actions import build_spanish_viseme_keyframes
 from .camera_motion import CameraMotionError, apply_camera, camera_pose, prepare_camera
-from .motion_easing import ease_progress, validate_easing
+from .motion_easing import ease_progress, sample_spline, validate_easing
 from .rigging import RiggingError, prepare_rig, render_rig_frame
 from .visual_effects import VisualEffectsError, prepare_effects, render_effects
 
@@ -357,12 +357,16 @@ def _pose(frames: list[dict], progress: float) -> dict:
     for left, right in zip(frames, frames[1:]):
         if left["at"] <= progress <= right["at"]:
             span = right["at"] - left["at"]
-            t = (progress - left["at"]) / span
-            t = ease_progress(t, left.get("easing", "smooth"))
-            pose = {
-                key: left[key] + (right[key] - left[key]) * t
-                for key in ("x", "y", "scale", "rotation")
-            }
+            easing = left.get("easing", "smooth")
+            if easing == "spline" and left.get("path") is None:
+                pose = sample_spline(frames, progress, ("x", "y", "scale", "rotation"))
+            else:
+                t = (progress - left["at"]) / span
+                t = ease_progress(t, easing)
+                pose = {
+                    key: left[key] + (right[key] - left[key]) * t
+                    for key in ("x", "y", "scale", "rotation")
+                }
             path = left.get("path")
             if path is not None:
                 control_x, control_y = path["control"]
