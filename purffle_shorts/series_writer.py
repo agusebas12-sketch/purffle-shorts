@@ -1,14 +1,27 @@
-"""Full, editable screenplay generation for original Purffle animated series.
+"""Full, editable screenplay generation for original Purffle narrative series.
 
 Remote model providers are opt-in. The default path is a local Ollama model and never
-silently falls back to a paid API. This module writes screenplay text and production
-directions; it does not generate image files or animate characters.
+silently falls back to a paid API. This module writes screenplay and acting directions;
+it does not generate images, synthesize voices, render lip sync, or publish episodes.
 """
 from __future__ import annotations
 
 from typing import Any
 
 from .series import Episode, Scene, SeriesProject, SeriesValidationError
+
+_PERFORMANCE_CUE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "emotion": {"type": "string"},
+        "facial_expression": {"type": "string"},
+        "body_language": {"type": "string"},
+        "gaze": {"type": "string"},
+        "gesture": {"type": "string"},
+        "vocal_delivery": {"type": "string"},
+    },
+    "additionalProperties": False,
+}
 
 SCREENPLAY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -39,6 +52,11 @@ SCREENPLAY_SCHEMA: dict[str, Any] = {
                             "required": ["character_id", "text"],
                             "additionalProperties": False,
                         },
+                    },
+                    "performance": {
+                        "type": "object",
+                        "description": "Acting cues keyed by character_id for this scene.",
+                        "additionalProperties": _PERFORMANCE_CUE_SCHEMA,
                     },
                     "shot": {"type": "string"},
                     "visual_prompt": {"type": "string"},
@@ -77,22 +95,23 @@ def screenplay_prompt(project: SeriesProject, episode: Episode, format: str) -> 
     ]
     seconds = 45
     system = (
-        "Eres showrunner, guionista y director de animación. Escribe ficción original de calidad "
-        "profesional en español. Devuelve exclusivamente el objeto JSON solicitado. Mantén continuidad "
-        "estricta, personajes humanos originales y diálogos naturales. No uses frutas ni personajes "
-        "de franquicias existentes. No imites literalmente obras protegidas."
+        "Eres showrunner, guionista y director audiovisual. Escribe ficción original, "
+        "emocionalmente convincente y natural en español. Devuelve exclusivamente el objeto JSON "
+        "solicitado. Mantén continuidad estricta, personajes originales y diálogos creíbles. "
+        "Respeta el medio visual elegido; no presupongas que la serie es anime, animación o acción real. "
+        "No imites literalmente obras protegidas."
     )
-    user = f"""Escribe el guion dialogado completo y listo para storyboard del episodio.
+    user = f"""Escribe el guion dialogado completo y listo para dirección audiovisual del episodio.
 
 SERIE: {project.title}
 PREMISA: {project.premise}
 GÉNEROS: {", ".join(project.genre)}
-ESTILO VISUAL: {project.visual_style} (la dirección artística debe respetarlo)
+MEDIO / ESTILO VISUAL ELEGIDO: {project.visual_style}
 UNIVERSO: {project.world_bible.setting}
 ÉPOCA: {project.world_bible.era}
 REGLAS DEL MUNDO: {project.world_bible.rules}
 RESTRICCIONES DE CANON: {project.world_bible.canon_constraints}
-PERSONAJES Y FICHAS: {cast}
+PERSONAJES Y FICHAS (incluye identidad visual y vocal): {cast}
 EPISODIOS ANTERIORES / CANON: {earlier}
 EPISODIO: {episode.number} — {episode.title}
 SINOPSIS PREVIA: {episode.synopsis}
@@ -101,14 +120,17 @@ IDIOMA: español.
 
 REQUISITOS:
 - Crea entre 4 y 18 escenas numeradas consecutivamente.
-- Cada escena debe contener acción visual filmable, localización, momento, plano/cámara,
-  prompt visual detallado y notas de sonido/música/ambiente.
-- Cada diálogo debe estar asignado a un character_id existente y presente en characters.
+- Cada escena debe contener acción filmable, localización, momento, plano/cámara,
+  prompt visual detallado y notas de sonido, música y ambiente.
+- Cada diálogo debe estar asignado a un character_id existente y presente en la escena.
+- Añade indicaciones de actuación por personaje en el campo performance cuando haya diálogo o una acción emocional importante.
+- Las indicaciones pueden incluir emotion, facial_expression, body_language, gaze, gesture y vocal_delivery.
+- Distingue la intención y forma de hablar de cada personaje; no hagas que todos interpreten igual.
 - No inventes personajes principales nuevos fuera de la biblia; extras sin diálogo pueden describirse en acción.
 - Cada escena cambia la situación, revela algo o modifica una relación. Nada de relleno.
 - Construye un arco con inicio, conflicto, giro, clímax y consecuencia; el final debe abrir el siguiente episodio.
 - La duración estimada total debe acercarse a {seconds} segundos (margen 20%).
-- Los prompts visuales describen composición, iluminación, vestuario y continuidad del diseño; no solicites texto incrustado.
+- Los prompts visuales respetan el medio elegido y describen composición, iluminación, vestuario y continuidad; no solicites texto incrustado.
 - Conserva hechos previos; no contradigas el canon.
 - synopsis debe resumir este episodio, cliffhanger el gancho final y canon_facts los hechos nuevos que deben persistir.
 """
