@@ -108,6 +108,8 @@ def test_two_person_novel_scene_carries_distinct_acting_and_lip_sync_requirement
     assert shot["performance_direction"][0]["character_id"] == "elena"
     assert "restrained anger" in shot["image_prompt"]
     assert shot["motion_intent"]["requires_lip_sync"] is True
+    assert shot["motion_intent"]["movement_quality"] == "natural_grounded_continuous"
+    assert "grounded_weight_and_balance" in shot["motion_intent"]["motion_principles"]
     assert shot["motion_intent"]["lip_sync_status"] == "requires_audio_timing_and_facial_animation"
     assert shot["motion_intent"]["dialogue"][1]["character_id"] == "daniel"
     assert plan["capability_boundary"]["lip_sync"] == "declared_as_requirement_not_rendered_by_this_plan"
