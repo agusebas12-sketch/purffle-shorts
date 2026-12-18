@@ -130,3 +130,28 @@ La integración experimental purffle_shorts.action_editor usa Action Editor Stud
 - La generación de 2–3 capítulos diarios aún no está demostrada ni en cuota gratuita ni en coste/tiempo.
 
 No declarar el proyecto terminado hasta cumplir los criterios de aceptación anteriores.
+
+
+## Integración directa de proveedores cloud (18-12-2026)
+
+### Kling 4.0 Omni — generación visual
+- Adaptador: `purffle_shorts.kling_video.KlingVideoClient`.
+- API oficial: https://kling.ai/document-api/api/video/4-0
+- Kling 4.0 genera hasta 30 segundos por tarea, acepta referencias multimodales y hasta 3 perfiles de voz por solicitud. La API requiere una clave y recursos/créditos de generación; no es una ruta gratuita garantizada.
+- Por tanto, los episodios de 45/60 segundos se deben planificar en clips de 30+15 o 30+30 segundos, con continuidad de referencias entre clips y montaje posterior. No declarar un episodio completo hasta validar la continuidad real.
+- El adaptador solo crea una tarea cuando recibe aprobación explícita por llamada, cotización estimada y límite máximo de gasto. Conserva el ID para consultar estado; nunca reenvía automáticamente una generación incierta.
+- Las voces Qwen3 aprobadas no se sustituyen. No subir voces privadas para clonar en Kling sin revisión y autorización independiente.
+
+### Sync Labs — sincronización de labios con audio aprobado
+- Adaptador: `purffle_shorts.lipsync.SyncLabsClient`.
+- API oficial: https://sync.so/docs/api-reference/api/generate-api/create
+- Recibe vídeo + pista de audio y devuelve un vídeo con movimientos de labios sincronizados. Es la etapa preferida para conservar las voces Qwen3 ya aprobadas.
+- La prueba gratuita publicada ofrece 3 generaciones compartidas al mes, máximo 15 segundos por generación. No sirve para producir 2–3 capítulos completos diarios; el uso a escala es de pago.
+- Para episodios largos se deben sincronizar planos/segmentos de diálogo por separado, con selección de hablante y posterior montaje. No aplicar el mismo audio a una escena con varios personajes hablando simultáneamente.
+- La API usa `SYNC_API_KEY`, clave de idempotencia para evitar duplicados, y consulta de estado por ID. Los adaptadores no hacen reintentos de creación, descargas ni publicación.
+
+### Estado y límites
+- Se añadieron adaptadores REST y pruebas unitarias simuladas. Esto valida el contrato local y los bloqueos, no acredita una generación real.
+- Ninguna clave de proveedor está configurada y no se ha enviado ninguna llamada remota ni gastado créditos.
+- No se permite pagar, activar facturación, subir material privado ni publicar sin autorización específica.
+- Kling/Sync Labs son integraciones técnicas preparadas para prueba controlada; la calidad de actuación, continuidad y sincronización debe validarse con un piloto real antes de habilitar producción.
