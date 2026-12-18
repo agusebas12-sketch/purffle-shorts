@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-
 import pytest
 
 from purffle_shorts.cloud_video import CloudVideoError, _safe_destination, _video_path, _read_ledger
