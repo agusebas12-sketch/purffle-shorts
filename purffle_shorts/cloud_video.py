@@ -5,15 +5,15 @@ No provider is selected automatically and this module never publishes.
 """
 from __future__ import annotations
 
-import json
 import inspect
+import json
 import math
 import os
 import queue
-import threading
 import shutil
 import subprocess
 import tempfile
+import threading
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
