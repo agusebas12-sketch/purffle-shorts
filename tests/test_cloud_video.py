@@ -115,7 +115,8 @@ def test_output_size_limit_rejects_oversized_provider_file(tmp_path, monkeypatch
     assert not (tmp_path / "output/shots/scene.mp4").exists()
 
 
-def test_budget_ledger_refuses_over_quota_using_utc_day(tmp_path):
+def test_budget_ledger_refuses_over_quota_using_utc_day(tmp_path, monkeypatch):
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
     ledger = tmp_path / "ledger.json"
     utc_day = datetime.now(timezone.utc).date().isoformat()
     ledger.write_text(json.dumps({"schema_version": 1, "days": {utc_day: 280}}))
