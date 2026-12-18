@@ -85,14 +85,16 @@ class SyncLabsClient:
         idempotency_key: str,
     ) -> dict[str, Any]:
         """Create a lip-sync job for one speaker/shot, preserving the supplied audio track."""
+        if not isinstance(duration_seconds, (int, float)) or isinstance(duration_seconds, bool) or not 0 < duration_seconds <= 1800:
+            raise CloudVideoError("La duración debe estar entre 0 y 1800 segundos.")
+        if type(free_trial) is not bool:
+            raise CloudVideoError("free_trial debe ser booleano.")
         estimate = _cost_guard(
             approve_this_call=approve_this_call, estimated_cost_usd=estimated_cost_usd,
             max_cost_usd=max_cost_usd, free_trial=free_trial, duration_seconds=duration_seconds,
         )
         if model not in SYNC_MODELS:
             raise CloudVideoError("Modelo Sync Labs no admitido.")
-        if not isinstance(duration_seconds, (int, float)) or isinstance(duration_seconds, bool) or not 0 < duration_seconds <= 1800:
-            raise CloudVideoError("La duración debe estar entre 0 y 1800 segundos.")
         if not isinstance(output_file_name, str) or not output_file_name.strip() or len(output_file_name) > 80:
             raise CloudVideoError("output_file_name no válido.")
         if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
