@@ -221,10 +221,12 @@ def render_gradio_space(
         data["days"][today] = used + estimated_gpu_seconds
         _save_ledger(ledger, data)
 
+    created_destination = False
     try:
         result = client.predict(*inputs, api_name=api_name)
         source = _video_path(result)
         _copy_exclusive(source, destination)
+        created_destination = True
         probe = subprocess.run(
             [ffprobe, "-v", "error", "-show_entries",
              "format=format_name,duration:stream=codec_type,codec_name,width,height",
@@ -249,11 +251,14 @@ def render_gradio_space(
             "ledger_date": today, "publication": False,
         }
     except CloudVideoError:
-        destination.unlink(missing_ok=True)
+        if created_destination:
+            destination.unlink(missing_ok=True)
         raise
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError, TypeError) as exc:
-        destination.unlink(missing_ok=True)
+        if created_destination:
+            destination.unlink(missing_ok=True)
         raise CloudVideoError(f"Falló la validación o el guardado del vídeo: {exc}") from exc
     except Exception as exc:
-        destination.unlink(missing_ok=True)
+        if created_destination:
+            destination.unlink(missing_ok=True)
         raise CloudVideoError(f"Falló la generación en el proveedor Gradio: {exc}") from exc
