@@ -11,7 +11,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .audio import AudioProductionError, render_dialogue_audio
 from .motion import MotionRenderError, apply_audio_timing, render_motion_manifest
