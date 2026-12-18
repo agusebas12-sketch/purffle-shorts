@@ -23,7 +23,7 @@ class ScenePipelineError(ValueError):
 
 
 def _validate_speaker_rigs(motion: dict[str, Any], timing: dict[str, Any]) -> None:
-    """Require one authored rigged mouth per speaking character in every scene."""
+    """Require each speaker to drive exactly their own authored mouth node."""
     scenes = motion.get("scenes")
     audio_scenes = timing.get("scenes")
     dialogue = timing.get("dialogue")
@@ -31,31 +31,65 @@ def _validate_speaker_rigs(motion: dict[str, Any], timing: dict[str, Any]) -> No
         raise ScenePipelineError("Los manifiestos deben contener escenas y diálogo temporizado.")
     if len(scenes) != len(audio_scenes):
         raise ScenePipelineError("El manifiesto visual y el audio deben tener el mismo número de escenas.")
-    for scene_index, scene in enumerate(scenes):
-        expected = {
-            line.get("character_id")
-            for line in dialogue
-            if isinstance(line, dict) and line.get("scene_index") == scene_index
-        }
-        if not expected:
-            continue
+
+    expected_by_scene: list[set[str]] = [set() for _ in scenes]
+    for line_index, line in enumerate(dialogue):
+        if not isinstance(line, dict):
+            raise ScenePipelineError(f"dialogue[{line_index}] debe ser un objeto.")
+        speaker = line.get("character_id")
+        scene_index = line.get("scene_index")
+        if not isinstance(speaker, str) or not speaker.strip():
+            raise ScenePipelineError(f"dialogue[{line_index}] necesita character_id.")
+        if isinstance(scene_index, bool) or not isinstance(scene_index, int) or not 0 <= scene_index < len(scenes):
+            raise ScenePipelineError(f"dialogue[{line_index}] referencia una escena no válida.")
+        expected_by_scene[scene_index].add(speaker)
+
+    for scene_index, (scene, expected) in enumerate(zip(scenes, expected_by_scene, strict=True)):
+        if not isinstance(scene, dict):
+            raise ScenePipelineError(f"La escena {scene_index + 1} no es válida.")
         layers = scene.get("layers", [])
         if not isinstance(layers, list):
             raise ScenePipelineError(f"Las capas de la escena {scene_index + 1} no son válidas.")
         mouths: dict[str, int] = {}
-        for layer in layers:
+        for layer_index, layer in enumerate(layers):
             if not isinstance(layer, dict):
-                continue
+                raise ScenePipelineError(
+                    f"La capa {layer_index + 1} de la escena {scene_index + 1} no es válida."
+                )
             speaker = layer.get("lip_sync_speaker")
-            if speaker and layer.get("lip_sync_node"):
-                mouths[speaker] = mouths.get(speaker, 0) + 1
+            node_id = layer.get("lip_sync_node")
+            if speaker is None and node_id is None:
+                continue
+            if not isinstance(speaker, str) or not speaker.strip() or not isinstance(node_id, str) or not node_id.strip():
+                raise ScenePipelineError(
+                    f"La capa {layer_index + 1} de la escena {scene_index + 1} necesita "
+                    "lip_sync_speaker y lip_sync_node."
+                )
+            if layer.get("character_id") != speaker:
+                raise ScenePipelineError(
+                    f"La boca asignada a {speaker} pertenece a character_id "
+                    f"{layer.get('character_id')!r} en la escena {scene_index + 1}."
+                )
+            rig = layer.get("rig")
+            nodes = rig.get("nodes") if isinstance(rig, dict) else None
+            matches = [
+                node for node in nodes
+                if isinstance(node, dict) and node.get("id") == node_id
+            ] if isinstance(nodes, list) else []
+            if len(matches) != 1:
+                raise ScenePipelineError(
+                    f"El personaje {speaker} necesita exactamente un nodo de boca "
+                    f"{node_id!r} en su rig (encontrados: {len(matches)})."
+                )
+            mouths[speaker] = mouths.get(speaker, 0) + 1
+
         for speaker in sorted(expected):
             count = mouths.get(speaker, 0)
             if count != 1:
                 raise ScenePipelineError(
                     f"El personaje {speaker} habla en la escena {scene_index + 1}, "
-                    f"pero necesita exactamente un rig con lip_sync_node y lip_sync_speaker "
-                    f"(encontrados: {count})."
+                    f"pero necesita exactamente una capa propia con rig y nodo de boca "
+                    f"(encontradas: {count})."
                 )
 
 
