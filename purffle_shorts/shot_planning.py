@@ -132,7 +132,7 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
             "movement_quality": "natural_grounded_continuous",
             "motion_principles": ["subtle_human_micro-movements", "grounded_weight_and_balance", "smooth_acceleration_and_settling", "continuous_hand_object_contact", "spatial_continuity_between_shots"],
             "requires_lip_sync": bool(dialogue),
-            "lip_sync_status": "not_implemented_pending_speaker_timed_facial_renderer",
+            "lip_sync_status": "approximate_text_timed_visemes_available_not_phoneme_aligned",
             "mouth_motion_policy": "active_speaker_only_listeners_at_rest",
         },
         "status": "direction_ready_media_not_generated",
@@ -167,7 +167,7 @@ def build_episode_shot_plan(project: Any, episode: Any, guide: dict) -> dict:
         "capability_boundary": {
             "shot_direction": "structured",
             "audio_synthesis": "separate_audio_pipeline",
-            "lip_sync": "not_implemented_requires_audio_aligned_facial_animation_renderer",
+            "lip_sync": "approximate_text_timed_viseme_renderer_available_requires_authored_mouth_variants",
             "visual_generation": "provider_dependent_and_requires_review",
         },
     }
