@@ -60,21 +60,31 @@ jobs:
         id: dependency_inventory
         run: |
           python - <<'PY'
+          import json
           import re
           import subprocess
           from pathlib import Path
 
-          lines = subprocess.check_output(
-              ["python", "-m", "pip", "freeze"], text=True
-          ).splitlines()
-          project_name = re.compile(r"^purffle[-_]shorts\s*==", re.IGNORECASE)
-          requirements = [line for line in lines if line.strip() and not project_name.match(line)]
+          packages = json.loads(
+              subprocess.check_output(
+                  ["python", "-m", "pip", "list", "--format=json"], text=True
+              )
+          )
+          normalize = lambda name: re.sub(r"[-_.]+", "-", name).lower()
+          requirements = [
+              f"{package['name']}=={package['version']}"
+              for package in packages
+              if normalize(package["name"]) != "purffle-shorts"
+          ]
           if not requirements:
               raise SystemExit("No installed dependencies found to audit.")
           Path("pip-audit-requirements.txt").write_text(
-              "\n".join(requirements) + "\n", encoding="utf-8"
+              "\\n".join(requirements) + "\\n", encoding="utf-8"
           )
-          print(f"Prepared {len(requirements)} installed dependency requirements.")
+          print(
+              f"Prepared {len(requirements)} installed packages; "
+              "excluded only the local purffle-shorts project."
+          )
           PY
       - name: Audit installed project dependencies
         id: dependencies
