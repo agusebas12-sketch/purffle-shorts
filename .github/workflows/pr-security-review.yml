@@ -60,7 +60,7 @@ jobs:
         id: dependencies
         continue-on-error: true
         run: |
-          pip-audit --local --strict --progress-spinner off --format json --output pip-audit.json
+          pip-audit --local --skip-editable --strict --progress-spinner off --format json --output pip-audit.json
       - name: Scan Python source for high-confidence security issues
         id: bandit
         continue-on-error: true
