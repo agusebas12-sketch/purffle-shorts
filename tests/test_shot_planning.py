@@ -49,3 +49,65 @@ def test_episode_shot_plan_is_provider_neutral_and_keeps_each_scene():
     assert plan["aspect_ratio"] == "9:16"
     assert plan["provider_policy"]["remote_generation"] == "disabled_until_explicitly_configured"
     assert plan["shots"][1]["characters"] == []
+
+
+def test_two_person_novel_scene_carries_distinct_acting_and_lip_sync_requirements():
+    elena = Character(
+        id="elena", name="Elena", role="protagonist",
+        visual_description="Adult woman with dark wavy hair, brown eyes and a cream coat.",
+        voice_description="Low, warm voice; controlled when upset.",
+    )
+    daniel = Character(
+        id="daniel", name="Daniel", role="supporting",
+        visual_description="Adult man with short chestnut hair and a charcoal jacket.",
+        voice_description="Quiet baritone; hesitant and breathy under stress.",
+    )
+    scene = Scene(
+        number=1,
+        location="small apartment kitchen",
+        time="late evening",
+        characters=["elena", "daniel"],
+        action="Elena places a letter on the table; Daniel avoids her eyes before answering.",
+        dialogue=[
+            {"character_id": "elena", "text": "¿Cuánto tiempo pensabas ocultármelo?"},
+            {"character_id": "daniel", "text": "Quería encontrar la forma de decírtelo."},
+        ],
+        performance={
+            "elena": {
+                "emotion": "hurt turning into restrained anger",
+                "facial_expression": "tight jaw, eyes glistening, brows drawn together",
+                "gaze": "holds Daniel's gaze after placing the letter down",
+                "vocal_delivery": "quiet, controlled, with a slight break on the final word",
+            },
+            "daniel": {
+                "emotion": "shame and fear",
+                "body_language": "shoulders drawn in, hands clasped, weight shifting",
+                "gaze": "looks down at the letter, then briefly meets her eyes",
+                "vocal_delivery": "soft, hesitant, with a short pause before speaking",
+            },
+        },
+        shot="alternating medium close-ups, restrained over-the-shoulder coverage",
+        visual_prompt="Natural practical kitchen lighting, lived-in apartment, intimate dramatic blocking.",
+        audio_notes="Low room tone, distant traffic, sparse piano entering after the second line.",
+        estimated_seconds=12,
+    )
+    project = SeriesProject(
+        title="La última carta", genre=["drama", "romance"], visual_style="photorealistic",
+        characters=[elena, daniel], episodes=[Episode(number=1, title="La verdad", scenes=[scene])],
+    )
+
+    plan = build_episode_shot_plan(
+        project, project.episodes[0], {"medium": "photorealistic live-action drama", "rendering": "natural skin texture and practical lighting"},
+    )
+    shot = plan["shots"][0]
+
+    assert plan["visual_style"] == "photorealistic"
+    assert "photorealistic live-action drama" in shot["image_prompt"]
+    assert "anime" not in shot["image_prompt"].lower()
+    assert len(shot["performance_direction"]) == 2
+    assert shot["performance_direction"][0]["character_id"] == "elena"
+    assert "restrained anger" in shot["image_prompt"]
+    assert shot["motion_intent"]["requires_lip_sync"] is True
+    assert shot["motion_intent"]["lip_sync_status"] == "requires_audio_timing_and_facial_animation"
+    assert shot["motion_intent"]["dialogue"][1]["character_id"] == "daniel"
+    assert plan["capability_boundary"]["lip_sync"] == "declared_as_requirement_not_rendered_by_this_plan"
