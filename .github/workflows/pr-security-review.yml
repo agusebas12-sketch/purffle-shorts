@@ -72,7 +72,7 @@ jobs:
           if not requirements:
               raise SystemExit("No installed dependencies found to audit.")
           Path("pip-audit-requirements.txt").write_text(
-              "\\n".join(requirements) + "\\n", encoding="utf-8"
+              "\n".join(requirements) + "\n", encoding="utf-8"
           )
           print(f"Prepared {len(requirements)} installed dependency requirements.")
           PY
