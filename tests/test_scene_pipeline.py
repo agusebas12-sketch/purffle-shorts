@@ -174,3 +174,37 @@ def test_pipeline_refuses_a_speaker_without_its_own_rigged_mouth(tmp_path):
     }
     with pytest.raises(ScenePipelineError, match="elena"):
         _validate_speaker_rigs(motion, timing)
+
+
+def test_pipeline_rejects_mouth_rig_assigned_to_another_character():
+    from purffle_shorts.scene_pipeline import ScenePipelineError, _validate_speaker_rigs
+
+    motion = {"scenes": [{"layers": [{
+        "character_id": "daniel",
+        "lip_sync_speaker": "elena",
+        "lip_sync_node": "mouth",
+        "rig": {"nodes": [{"id": "mouth"}]},
+    }]}]}
+    timing = {
+        "scenes": [{"scene_index": 0, "start": 0, "duration": 2}],
+        "dialogue": [{"scene_index": 0, "character_id": "elena", "text": "Hola", "start": 0.2, "end": 1}],
+    }
+    with pytest.raises(ScenePipelineError, match="pertenece a character_id"):
+        _validate_speaker_rigs(motion, timing)
+
+
+def test_pipeline_rejects_missing_mouth_node_before_rendering():
+    from purffle_shorts.scene_pipeline import ScenePipelineError, _validate_speaker_rigs
+
+    motion = {"scenes": [{"layers": [{
+        "character_id": "elena",
+        "lip_sync_speaker": "elena",
+        "lip_sync_node": "mouth",
+        "rig": {"nodes": [{"id": "eye"}]},
+    }]}]}
+    timing = {
+        "scenes": [{"scene_index": 0, "start": 0, "duration": 2}],
+        "dialogue": [{"scene_index": 0, "character_id": "elena", "text": "Hola", "start": 0.2, "end": 1}],
+    }
+    with pytest.raises(ScenePipelineError, match="nodo de boca"):
+        _validate_speaker_rigs(motion, timing)
