@@ -278,3 +278,56 @@ def test_facial_expression_tracks_accept_scene_boundary_beats():
 def test_facial_expression_tracks_reject_invalid_beats(beats):
     with pytest.raises(AnimationActionError):
         build_facial_expression_tracks(beats)
+
+
+
+def test_natural_everyday_actions_are_available_and_subtle():
+    for name in (
+        "natural_idle", "natural_breathing", "natural_conversation",
+        "natural_walk", "natural_turn", "natural_reach",
+    ):
+        frames = build_action_keyframes(name)
+        assert frames[0]["at"] == 0
+        assert frames[-1]["at"] == 1
+        assert all(a["at"] < b["at"] for a, b in zip(frames, frames[1:]))
+        assert max(abs(frame["rotation"]) for frame in frames) <= 4.5
+        assert max(abs(frame["x"]) for frame in frames) <= 0.5
+        assert max(abs(frame["y"]) for frame in frames) <= 0.65
+
+
+def test_natural_rig_action_uses_spline_interpolation(tmp_path: Path):
+    Image.new("RGBA", (40, 80), "red").save(tmp_path / "torso.png")
+    rig = prepare_rig({
+        "schema_version": 1, "width": 200, "height": 240,
+        "nodes": [{
+            "id": "torso", "parent": None, "image": "torso.png",
+            "pivot": [20, 40],
+            "actions": [{
+                "name": "natural_idle", "motion_quality": "natural",
+            }],
+        }],
+    }, tmp_path)
+    frames = rig["nodes"]["torso"]["keyframes"]
+    assert all(frame["easing"] == "spline" for frame in frames)
+    assert render_rig_frame(rig, 0.37).getbbox() is not None
+
+
+def test_spline_interpolation_has_continuous_velocity_at_keyframes():
+    from purffle_shorts.motion_easing import sample_spline
+
+    frames = [
+        {"at": 0.0, "x": 0.0},
+        {"at": 0.3, "x": 0.4},
+        {"at": 0.7, "x": 0.8},
+        {"at": 1.0, "x": 1.0},
+    ]
+    epsilon = 1e-5
+    left_velocity = (
+        sample_spline(frames, 0.3, ("x",))["x"]
+        - sample_spline(frames, 0.3 - epsilon, ("x",))["x"]
+    ) / epsilon
+    right_velocity = (
+        sample_spline(frames, 0.3 + epsilon, ("x",))["x"]
+        - sample_spline(frames, 0.3, ("x",))["x"]
+    ) / epsilon
+    assert left_velocity == pytest.approx(right_velocity, rel=0.02)
