@@ -16,7 +16,7 @@ El límite local de segundos es solo una reserva conservadora. No consulta la fa
 
 ## Uso desde código
 
-El llamador debe conocer el Space ID, el nombre exacto de endpoint y los argumentos que publica su API. Para Spaces privados/gated se admite un token Hugging Face mediante `hf_token` o la variable de entorno `HF_TOKEN`; nunca incluyas el token en el repositorio, argumentos de workflow visibles ni logs. `token` autentica al usuario ante Hugging Face; no equivale a `oauth_token` para endpoints que exigen OAuth de la aplicación. La llamada solo se habilitará después de incorporar ese ID exacto a `VERIFIED_FREE_SPACES` tras la verificación anterior.
+El llamador debe conocer el Space ID, el nombre exacto de endpoint y los argumentos que publica su API. Para Spaces privados/gated se admite un token Hugging Face mediante `hf_token` o la variable de entorno `HF_TOKEN`; el adaptador detecta si la versión instalada de `gradio_client` espera `token` (Gradio 6) o `hf_token` (versiones anteriores). Nunca incluyas el token en el repositorio, argumentos de workflow visibles ni logs. `token` autentica al usuario ante Hugging Face; no equivale a `oauth_token` para endpoints que exigen OAuth de la aplicación. La llamada solo se habilitará después de incorporar ese ID exacto a `VERIFIED_FREE_SPACES` tras la verificación anterior.
 
 ```python
 from purffle_shorts.cloud_video import render_gradio_space
