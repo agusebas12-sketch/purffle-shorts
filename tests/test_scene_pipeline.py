@@ -3,8 +3,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 from PIL import Image
+import pytest
 
 from purffle_shorts.motion import apply_audio_timing, validate_manifest
 from purffle_shorts.scene_pipeline import render_narrative_scene
