@@ -6,6 +6,7 @@ No provider is selected automatically and this module never publishes.
 from __future__ import annotations
 
 import json
+import inspect
 import math
 import os
 import queue
@@ -236,12 +237,23 @@ def _create_client_with_timeout(client_factory, space_id: str, *, token: str | N
 
     def initialize() -> None:
         try:
-            client = client_factory(
-                space_id,
-                token=token,
-                verbose=False,
-                httpx_kwargs={"timeout": DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS},
-            )
+            parameters = inspect.signature(client_factory).parameters
+            kwargs = {
+                "verbose": False,
+                "httpx_kwargs": {"timeout": DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS},
+            }
+            if token:
+                if "token" in parameters:
+                    kwargs["token"] = token
+                elif "hf_token" in parameters:
+                    kwargs["hf_token"] = token
+                elif any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()):
+                    kwargs["token"] = token
+                else:
+                    raise CloudVideoError(
+                        "La versión instalada de gradio_client no admite autenticación por token."
+                    )
+            client = client_factory(space_id, **kwargs)
             result_queue.put((True, client))
         except BaseException as exc:
             result_queue.put((False, exc))
@@ -258,7 +270,7 @@ def _create_client_with_timeout(client_factory, space_id: str, *, token: str | N
     except queue.Empty as exc:
         raise CloudVideoError("La inicialización del cliente Gradio terminó sin resultado.") from exc
     if not succeeded:
-        raise CloudVideoError(f"No se pudo inicializar el cliente Gradio: {value}") from value
+        raise CloudVideoError(f"No se pudo inicializar el cliente Gradio ({type(value).__name__}); revisa el Space y la conectividad.") from value
     return value
 
 
