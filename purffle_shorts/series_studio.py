@@ -13,6 +13,12 @@ from .series import Episode, SeriesProject, episode_manifest, slugify
 from .shot_planning import build_episode_shot_plan
 
 STYLE_GUIDES = {
+    "live-action": {
+        "medium": "original live-action human drama",
+        "rendering": "natural human appearance, detailed wardrobe, motivated practical lighting and grounded environments",
+        "camera": "cinematic coverage, realistic lens perspective, eyeline and screen-direction continuity",
+        "avoid": "unconsented real-person likeness, synthetic doll faces, franchise imagery, logos",
+    },
     "realistic": {
         "medium": "original realistic human live-action scene",
         "rendering": "natural skin, hair and fabric detail, physically plausible lighting and restrained color grading",
@@ -72,6 +78,12 @@ STYLE_GUIDES = {
         "rendering": "film-inspired lighting, nuanced color grade, atmospheric depth",
         "camera": "establishing shots, motivated coverage, controlled movement",
         "avoid": "real-person likeness without permission, franchise imagery, logos",
+    },
+    "illustrated": {
+        "medium": "original illustrated human-centered narrative scene",
+        "rendering": "coherent anatomy, expressive faces, intentional brushwork and cinematic composition",
+        "camera": "clear staging, emotional close-ups and readable depth",
+        "avoid": "generic clip-art, inconsistent character proportions, franchise imagery, logos",
     },
     "storybook": {
         "medium": "original illustrated storybook animation",
