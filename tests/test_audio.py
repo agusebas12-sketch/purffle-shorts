@@ -520,7 +520,7 @@ def test_renderer_refuses_to_overwrite_existing_outputs_or_workdir(tmp_path):
         render_dialogue_audio(manifest, output)
     assert output.read_bytes() == b"approved"
 
- 
+
 def test_series_audio_manifest_rejects_shared_character_voice_identity(tmp_path):
     data = {
         "schema_version": 1,
