@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from purffle_shorts.cloud_video import CloudVideoError
-from purffle_shorts.kling_video import KlingVideoClient
+from purffle_shorts.kling_video import KlingVideoClient, plan_episode_clip_durations
 from purffle_shorts.lipsync import SyncLabsClient
 
 
@@ -32,6 +32,13 @@ class FakeSession:
         self.calls.append((method, url, kwargs))
         payload = self.payloads.pop(0) if len(self.payloads) > 1 else self.payloads[0]
         return FakeResponse(payload)
+
+
+def test_episode_duration_is_split_into_kling_supported_clips():
+    assert plan_episode_clip_durations(45) == [30, 15]
+    assert plan_episode_clip_durations(60) == [30, 30]
+    with pytest.raises(CloudVideoError, match="exactamente 45 o 60"):
+        plan_episode_clip_durations(40)
 
 
 def test_kling_requires_approval_and_quote_before_network():
