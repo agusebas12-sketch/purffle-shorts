@@ -70,6 +70,9 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
     prompt_parts.extend([
         "Respect the selected visual medium and preserve each established character's face, age cues, hair, clothing and proportions.",
         "Use believable anatomy, coherent perspective, motivated lighting and emotionally readable facial and body acting.",
+        "Body movement must look ordinary, relaxed and physically continuous: natural weight shifts, grounded foot placement, believable balance, soft starts and stops, and smooth transitions.",
+        "For dialogue, favor restrained conversational gestures, small posture adjustments, breathing, blinking, eye contact and listening reactions; avoid looping idle motion, robotic repetition, stiff poses, exaggerated gestures and sudden limb snaps.",
+        "Actions must respect contact and object interaction: hands reach before grasping, maintain contact while holding, release before withdrawing, and preserve spatial continuity between shots.",
         "Stage every listed character consistently; avoid generic geometric placeholders or unintended redesigns.",
         "No lettering, captions, logos or recognizable existing franchise characters.",
     ])
@@ -89,6 +92,8 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
             "Keep costume, age cues, proportions, screen direction and spatial relationships coherent.",
             "Do not invent additional speaking characters or change the established setting.",
             "Keep each actor's expression, gaze, gesture and vocal delivery consistent with the dramatic beat.",
+            "Preserve natural body mechanics, grounded balance, subtle breathing and smooth acceleration/deceleration; never use mechanical looping or abrupt pose changes.",
+            "Maintain hand-object contact, foot placement, body orientation and screen-space continuity across adjacent shots.",
         ],
         "image_prompt": " ".join(part for part in prompt_parts if part),
         "motion_intent": {
