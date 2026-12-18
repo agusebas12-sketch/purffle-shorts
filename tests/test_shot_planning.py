@@ -110,9 +110,9 @@ def test_two_person_novel_scene_carries_distinct_acting_and_lip_sync_requirement
     assert shot["motion_intent"]["requires_lip_sync"] is True
     assert shot["motion_intent"]["movement_quality"] == "natural_grounded_continuous"
     assert "grounded_weight_and_balance" in shot["motion_intent"]["motion_principles"]
-    assert shot["motion_intent"]["lip_sync_status"] == "not_implemented_pending_speaker_timed_facial_renderer"
+    assert shot["motion_intent"]["lip_sync_status"] == "approximate_text_timed_visemes_available_not_phoneme_aligned"
     assert shot["motion_intent"]["dialogue"][1]["character_id"] == "daniel"
-    assert plan["capability_boundary"]["lip_sync"] == "not_implemented_requires_audio_aligned_facial_animation_renderer"
+    assert plan["capability_boundary"]["lip_sync"] == "approximate_text_timed_viseme_renderer_available_requires_authored_mouth_variants"
 
 
 def test_dialogue_policy_assigns_each_voice_and_mouth_turn_to_its_character():
