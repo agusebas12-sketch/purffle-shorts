@@ -594,9 +594,10 @@ def render_dialogue_audio(
           "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    # Bound both the encoded duration and the process lifetime. In particular,
-    # looping music inputs must never keep an offline render alive indefinitely.
-    render_timeout = max(30.0, min(180.0, prepared["duration"] * 4 + 30))
+    # Bound the process lifetime without imposing an unrealistically short
+    # deadline on small multi-input filter graphs in slower CI/CPU environments.
+    # The cap still prevents looping or malformed inputs from running indefinitely.
+    render_timeout = max(120.0, min(300.0, prepared["duration"] * 4 + 120))
     command = [
         binary, "-y", "-loglevel", "error",
         # Serialize this small graph: FFmpeg's default filter-graph worker pool
