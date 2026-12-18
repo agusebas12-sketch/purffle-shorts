@@ -9,7 +9,6 @@ from PIL import Image
 from purffle_shorts.motion import apply_audio_timing, validate_manifest
 from purffle_shorts.scene_pipeline import render_narrative_scene
 
-
 pytestmark = pytest.mark.skipif(
     not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
     reason="La integración audiovisual requiere FFmpeg y FFprobe.",
