@@ -21,6 +21,13 @@ MAX_KLING_CLIP_SECONDS = 30
 ALLOWED_ASPECT_RATIOS = {"9:16", "16:9", "1:1", "4:3", "3:4", "21:9"}
 
 
+def plan_episode_clip_durations(target_seconds: int) -> list[int]:
+    """Split a 45s or 60s chapter into Kling 4.0 clips without exceeding 30s."""
+    if type(target_seconds) is not int or target_seconds not in {45, 60}:
+        raise CloudVideoError("La duración del capítulo debe ser exactamente 45 o 60 segundos.")
+    return [30, target_seconds - 30]
+
+
 def _cost_guard(*, approve_this_call: bool, estimated_cost_usd: str | float | int | None,
                 max_cost_usd: str | float | int | None) -> Decimal:
     if approve_this_call is not True:
