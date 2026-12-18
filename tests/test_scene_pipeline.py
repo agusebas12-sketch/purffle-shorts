@@ -70,7 +70,7 @@ def test_two_character_dialogue_renders_video_audio_and_independent_mouth_tracks
         "schema_version": 1,
         "width": 180,
         "height": 320,
-        "fps": 8,
+        "fps": 12,
         "scenes": [{
             "duration": 2,
             "background": background.name,
