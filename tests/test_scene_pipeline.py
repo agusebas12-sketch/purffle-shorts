@@ -99,14 +99,33 @@ def test_two_character_dialogue_renders_video_audio_and_independent_mouth_tracks
         }],
     }), encoding="utf-8")
 
-    async def fake_synthesize(text, voice, destination):
-        frequency = "440" if voice == "voice-elena" else "660"
+    def fake_render_dialogue_audio(
+        manifest_path, output_path, *, synthesize=None, ffmpeg=None,
+        ffprobe=None, timing_output=None,
+    ):
+        # Audio-pipeline behavior has dedicated tests. This orchestration test
+        # supplies a measured two-speaker soundtrack without invoking loudnorm,
+        # whose runtime is independently covered by the audio tests.
         subprocess.run([
             shutil.which("ffmpeg"), "-y", "-v", "error",
-            "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration=0.25",
-            "-codec:a", "libmp3lame", "-b:a", "64k", str(destination),
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=0.8",
+            "-f", "lavfi", "-i", "sine=frequency=660:duration=0.7",
+            "-filter_complex",
+            "[0:a]adelay=100|100[a0];[1:a]adelay=1000|1000[a1];"
+            "[a0][a1]amix=inputs=2:duration=longest[out]",
+            "-map", "[out]", "-t", "2", "-codec:a", "libmp3lame",
+            "-b:a", "64k", str(output_path),
         ], check=True)
+        Path(timing_output).write_text(json.dumps({
+            "duration": 2.0,
+            "scenes": [{"scene_index": 0, "start": 0.0, "duration": 2.0}],
+            "dialogue": [
+                {"scene_index": 0, "character_id": "elena", "text": "Hola, Daniel.", "start": 0.1, "end": 0.9},
+                {"scene_index": 0, "character_id": "daniel", "text": "Sí, te escucho.", "start": 1.0, "end": 1.7},
+            ],
+        }), encoding="utf-8")
 
+    monkeypatch.setattr(scene_pipeline, "render_dialogue_audio", fake_render_dialogue_audio)
     observed = {}
     original_render = scene_pipeline.render_motion_manifest
 
@@ -122,7 +141,6 @@ def test_two_character_dialogue_renders_video_audio_and_independent_mouth_tracks
     monkeypatch.setattr(scene_pipeline, "render_motion_manifest", capture_render)
     output = render_narrative_scene(
         audio_manifest, motion_manifest, tmp_path / "two-character-scene.mp4",
-        synthesize=fake_synthesize,
     )
 
     assert output.is_file() and output.stat().st_size > 0
