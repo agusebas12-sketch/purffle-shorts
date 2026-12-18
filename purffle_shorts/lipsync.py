@@ -81,10 +81,11 @@ class SyncLabsClient:
         self, *, video_url: str, audio_url: str, duration_seconds: float,
         approve_this_call: bool = False, estimated_cost_usd: str | float | int | None = None,
         max_cost_usd: str | float | int | None = None, free_trial: bool = False,
-        model: str = "lipsync-2", output_file_name: str = "purffle-lipsync",
-        idempotency_key: str,
+        model: str = "sync-3", output_file_name: str = "purffle-lipsync",
+        idempotency_key: str, speaker_segments: list[dict[str, Any]] | None = None,
+        full_audio_url: str | None = None,
     ) -> dict[str, Any]:
-        """Create a lip-sync job for one speaker/shot, preserving the supplied audio track."""
+        """Create a lip-sync job; optional per-speaker segments retain the full approved mix."""
         if not isinstance(duration_seconds, (int, float)) or isinstance(duration_seconds, bool) or not 0 < duration_seconds <= 1800:
             raise CloudVideoError("La duración debe estar entre 0 y 1800 segundos.")
         if type(free_trial) is not bool:
@@ -99,12 +100,68 @@ class SyncLabsClient:
             raise CloudVideoError("output_file_name no válido.")
         if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
             raise CloudVideoError("Se requiere una clave de idempotencia estable para evitar duplicados.")
-        body = {
-            "model": model,
-            "input": [{"type": "video", "url": _url(video_url, "Vídeo")},
-                      {"type": "audio", "url": _url(audio_url, "Audio")}],
-            "outputFileName": output_file_name.strip(),
-        }
+        clean_video_url = _url(video_url, "Vídeo")
+        if speaker_segments is None:
+            body = {
+                "model": model,
+                "input": [{"type": "video", "url": clean_video_url},
+                          {"type": "audio", "url": _url(audio_url, "Audio")}],
+                "outputFileName": output_file_name.strip(),
+            }
+        else:
+            if not isinstance(speaker_segments, list) or not speaker_segments or len(speaker_segments) > 100:
+                raise CloudVideoError("speaker_segments debe contener entre 1 y 100 turnos de diálogo.")
+            if full_audio_url is None:
+                raise CloudVideoError("Falta full_audio_url para conservar la mezcla Qwen3 original.")
+            inputs = [
+                {"type": "video", "url": clean_video_url},
+                {"type": "audio", "url": _url(full_audio_url, "Mezcla Qwen3"), "refId": "fullmix"},
+            ]
+            segments = []
+            previous_end = 0.0
+            for index, row in enumerate(speaker_segments, start=1):
+                if not isinstance(row, dict):
+                    raise CloudVideoError("Cada turno de diálogo debe ser un objeto.")
+                start, end = row.get("start_time"), row.get("end_time")
+                if (not isinstance(start, (int, float)) or isinstance(start, bool)
+                        or not isinstance(end, (int, float)) or isinstance(end, bool)
+                        or not 0 <= start < end <= duration_seconds or start < previous_end):
+                    raise CloudVideoError("Los turnos deben ser cronológicos, no solaparse y quedar dentro del vídeo.")
+                speaker_id = row.get("speaker_id")
+                if not isinstance(speaker_id, str) or not speaker_id.strip():
+                    raise CloudVideoError("Cada turno necesita speaker_id para conservar la identidad del personaje.")
+                ref_id = f"dialogue_{index:03d}"
+                inputs.append({
+                    "type": "audio", "url": _url(row.get("audio_url"), "Audio de diálogo"),
+                    "refId": ref_id,
+                })
+                active_speaker: dict[str, Any] = {"auto_detect": True}
+                face_point = row.get("face_point")
+                if face_point is not None:
+                    if (not isinstance(face_point, dict)
+                            or type(face_point.get("frame_number")) is not int
+                            or face_point["frame_number"] < 0
+                            or not isinstance(face_point.get("coordinates"), list)
+                            or len(face_point["coordinates"]) != 2
+                            or any(type(value) is not int or value < 0 for value in face_point["coordinates"])):
+                        raise CloudVideoError("face_point requiere frame_number y coordenadas [x, y] en píxeles.")
+                    active_speaker = {
+                        "frame_number": face_point["frame_number"],
+                        "coordinates": face_point["coordinates"],
+                    }
+                segments.append({
+                    "startTime": float(start), "endTime": float(end),
+                    "audioInput": {"refId": ref_id},
+                    "optionsOverride": {"active_speaker_detection": active_speaker},
+                })
+                previous_end = float(end)
+            body = {
+                "model": model,
+                "input": inputs,
+                "segments": segments,
+                "outputAudio": {"refId": "fullmix"},
+                "outputFileName": output_file_name.strip(),
+            }
         try:
             response = self.session.request(
                 "POST", f"{SYNC_API_BASE}/v2/generate",
