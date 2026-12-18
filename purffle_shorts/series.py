@@ -14,7 +14,7 @@ GENRES = (
     "horror", "mystery", "romance", "science-fiction", "slice-of-life", "sports", "thriller",
 )
 VISUAL_STYLES = (
-    "realistic", "photorealistic", "semi-realistic", "cinematic", "stylized-3d", "3d",
+    "realistic", "photorealistic", "live-action", "semi-realistic", "cinematic", "stylized-3d", "3d",
     "2d", "illustrated", "storybook", "comic", "manhwa", "anime", "mixed",
 )
 VIDEO_FORMATS = ("short",)
