@@ -25,12 +25,13 @@ class FakeResponse:
 
 class FakeSession:
     def __init__(self, payload):
-        self.payload = payload
+        self.payloads = list(payload) if isinstance(payload, list) else [payload]
         self.calls = []
 
     def request(self, method, url, **kwargs):
         self.calls.append((method, url, kwargs))
-        return FakeResponse(self.payload)
+        payload = self.payloads.pop(0) if len(self.payloads) > 1 else self.payloads[0]
+        return FakeResponse(payload)
 
 
 def test_kling_requires_approval_and_quote_before_network():
@@ -53,7 +54,10 @@ def test_kling_rejects_clip_over_30_seconds_before_network():
 
 
 def test_kling_submits_portrait_omni_and_polls_same_task():
-    session = FakeSession({"code": 0, "data": {"task_id": "task-1", "status": "submitted"}})
+    session = FakeSession([
+        {"code": 0, "data": {"task_id": "task-1", "status": "submitted"}},
+        {"code": 0, "data": [{"id": "task-1", "status": "processing"}]},
+    ])
     client = KlingVideoClient(api_key="secret", session=session)
     result = client.submit_omni_clip(prompt="natural acting", duration_seconds=30, approve_this_call=True,
                                      estimated_cost_usd="1.25", max_cost_usd="1.25",
@@ -64,7 +68,7 @@ def test_kling_submits_portrait_omni_and_polls_same_task():
     assert kwargs["headers"]["Authorization"] == "Bearer secret"
     assert kwargs["json"]["settings"]["aspect_ratio"] == "9:16"
     assert kwargs["json"]["contents"][1]["voice_id"] == "voice-1"
-    assert client.get_task("task-1")["status"] == "submitted"
+    assert client.get_task("task-1")["status"] == "processing"
 
 
 def test_sync_labs_requires_approval_and_price_quote_before_network():
