@@ -599,7 +599,7 @@ def render_dialogue_audio(
         final_input = "[finalbus]"
     filters.append(
         f"{final_input}apad,atrim=0:{prepared['duration']},"
-        "alimiter=limit=0.95[out]"
+        "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     # Bound both the encoded duration and the process lifetime. In particular,
