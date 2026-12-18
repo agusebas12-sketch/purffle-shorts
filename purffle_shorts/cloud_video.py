@@ -1,7 +1,7 @@
 """Guarded adapter for explicitly selected hosted Gradio video-generation Spaces.
 
-No provider is selected automatically and this module never publishes. Quota
-accounting is a local conservative reservation, not provider-reported usage.
+Only repository-reviewed, explicitly allowlisted free Spaces may be invoked.
+No provider is selected automatically and this module never publishes.
 """
 from __future__ import annotations
 
@@ -20,6 +20,12 @@ from typing import Any
 
 class CloudVideoError(ValueError):
     """Invalid request, quota guard, or provider result."""
+
+
+# Deliberately empty: no real Space has passed a live API, pricing, and quota
+# verification yet. Add an exact owner/name only after that verification.
+VERIFIED_FREE_SPACES: frozenset[str] = frozenset()
+DEFAULT_MAX_OUTPUT_BYTES = 250 * 1024 * 1024
 
 
 @contextmanager
@@ -66,12 +72,49 @@ def _safe_destination(root: Path, relative: str) -> Path:
         current = current / part
         if current.is_symlink():
             raise CloudVideoError("No se permiten enlaces simbólicos en la ruta de salida.")
-    target = candidate
-    if target.exists():
-        raise CloudVideoError(f"Se protege el archivo existente contra sobrescritura: {target}")
-    if base not in target.parent.resolve().parents and target.parent.resolve() != base:
+    if candidate.exists():
+        raise CloudVideoError(f"Se protege el archivo existente contra sobrescritura: {candidate}")
+    if base not in candidate.parent.resolve().parents and candidate.parent.resolve() != base:
         raise CloudVideoError("La salida debe permanecer dentro del directorio de producción.")
-    return target
+    return candidate
+
+
+def _open_destination_parent(root: Path, relative: str) -> tuple[int, Path, str]:
+    """Open/create each directory without following symlinks; retain its fd across the job."""
+    if not (os.name == "posix" and hasattr(os, "O_NOFOLLOW")
+            and os.open in os.supports_dir_fd and os.mkdir in os.supports_dir_fd
+            and os.stat in os.supports_dir_fd and os.link in os.supports_dir_fd):
+        raise CloudVideoError("La escritura cloud segura requiere operaciones POSIX dir_fd y O_NOFOLLOW.")
+    rel = Path(relative)
+    if rel.is_absolute() or not relative or rel.suffix.lower() != ".mp4":
+        raise CloudVideoError("La salida debe ser una ruta relativa MP4.")
+    if any(part in {"", ".", ".."} for part in rel.parts):
+        raise CloudVideoError("Ruta de salida no segura.")
+    root.mkdir(parents=True, exist_ok=True)
+    base = root.expanduser().resolve()
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        directory_fd = os.open(base, flags)
+        for part in rel.parts[:-1]:
+            try:
+                os.mkdir(part, mode=0o700, dir_fd=directory_fd)
+            except FileExistsError:
+                pass
+            next_fd = os.open(part, flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        filename = rel.parts[-1]
+        try:
+            os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise CloudVideoError("Se protege el archivo existente contra sobrescritura.")
+        return directory_fd, base / rel, filename
+    except Exception:
+        if "directory_fd" in locals():
+            os.close(directory_fd)
+        raise
 
 
 def _validate_ledger(data: Any) -> dict[str, Any]:
@@ -146,25 +189,38 @@ def _video_path(result: Any) -> Path:
     raise CloudVideoError("El Space no devolvió un MP4 local reconocible; no se descargan URLs arbitrarias.")
 
 
-def _copy_exclusive(source: Path, destination: Path) -> None:
-    """Copy to a unique sibling then hard-link into place without overwriting."""
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary_name = None
+def _copy_exclusive(source: Path, directory_fd: int, filename: str, max_output_bytes: int) -> None:
+    """Copy a bounded file through a held directory fd and link it without overwriting."""
+    temporary_name = f".{filename}.{os.getpid()}.{next(tempfile._get_candidate_names())}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    fd = None
     try:
-        with tempfile.NamedTemporaryFile("wb", dir=destination.parent, prefix=destination.name + ".", suffix=".tmp", delete=False) as tmp:
-            temporary_name = tmp.name
-            with source.open("rb") as src:
-                shutil.copyfileobj(src, tmp)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-        os.link(temporary_name, destination)
+        fd = os.open(temporary_name, flags, 0o600, dir_fd=directory_fd)
+        total = 0
+        with source.open("rb") as src, os.fdopen(fd, "wb", closefd=True) as dst:
+            fd = None
+            while chunk := src.read(1024 * 1024):
+                total += len(chunk)
+                if total > max_output_bytes:
+                    raise CloudVideoError(
+                        f"El vídeo supera el límite de {max_output_bytes} bytes; se cancela la copia."
+                    )
+                dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+        os.link(temporary_name, filename, src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd, follow_symlinks=False)
     except FileExistsError as exc:
         raise CloudVideoError("El archivo de destino apareció durante la generación; no se sobrescribió.") from exc
     except OSError as exc:
         raise CloudVideoError(f"No se pudo copiar el vídeo de forma segura: {exc}") from exc
     finally:
-        if temporary_name:
-            Path(temporary_name).unlink(missing_ok=True)
+        if fd is not None:
+            os.close(fd)
+        try:
+            os.unlink(temporary_name, dir_fd=directory_fd)
+        except FileNotFoundError:
+            pass
 
 
 def render_gradio_space(
@@ -180,84 +236,114 @@ def render_gradio_space(
     approve_this_call: bool = False,
     client_factory=None,
     ffprobe: str = "ffprobe",
+    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
 ) -> dict[str, Any]:
-    """Run one explicitly approved Gradio job and reserve its estimated quota."""
+    """Run one explicitly approved job from a repository-verified free Space."""
     if not approve_this_call:
         raise CloudVideoError("Generación remota bloqueada: falta approve_this_call=True.")
     if (not isinstance(space_id, str) or len(space_id.split("/")) != 2
             or any(not part or part.strip() != part or any(c.isspace() for c in part) for part in space_id.split("/"))
             or not isinstance(api_name, str) or not api_name.strip() or api_name.strip() != api_name):
         raise CloudVideoError("Indica un Space ID owner/name y api_name válidos.")
+    if space_id not in VERIFIED_FREE_SPACES:
+        raise CloudVideoError(
+            f"Space bloqueado: {space_id!r} no está en la lista de proveedores gratuitos verificados de Purffle."
+        )
     if (type(daily_gpu_budget_seconds) is not int or type(estimated_gpu_seconds) is not int
             or daily_gpu_budget_seconds <= 0 or estimated_gpu_seconds <= 0):
         raise CloudVideoError("El presupuesto y la reserva estimada deben ser enteros positivos.")
+    if type(max_output_bytes) is not int or max_output_bytes <= 0:
+        raise CloudVideoError("max_output_bytes debe ser un entero positivo.")
     if not isinstance(inputs, list):
         raise CloudVideoError("inputs debe ser una lista de argumentos del endpoint.")
     root = Path(output_root)
     destination = _safe_destination(root, output_relative)
+    directory_fd, destination, filename = _open_destination_parent(root, output_relative)
     ledger = Path(ledger_path).expanduser().resolve()
+    probe_executable = shutil.which(ffprobe)
+    if probe_executable is None and Path(ffprobe).is_file():
+        probe_executable = str(Path(ffprobe).resolve())
+    if probe_executable is None:
+        os.close(directory_fd)
+        raise CloudVideoError(
+            "No se encuentra ffprobe. Instala FFmpeg (incluye ffprobe) y asegúrate de que esté en PATH."
+        )
+    if not Path("/proc/self/fd").is_dir():
+        os.close(directory_fd)
+        raise CloudVideoError("La validación segura del MP4 requiere /proc/self/fd en este sistema Linux.")
+
     if client_factory is None:
         try:
             from gradio_client import Client
         except ImportError as exc:
+            os.close(directory_fd)
             raise CloudVideoError("Falta la dependencia opcional gradio_client.") from exc
         client_factory = Client
     try:
         client = client_factory(space_id)
     except Exception as exc:
+        os.close(directory_fd)
         raise CloudVideoError(f"No se pudo inicializar el cliente Gradio: {exc}") from exc
 
     today = datetime.now(timezone.utc).date().isoformat()
     lock_path = ledger.with_name(ledger.name + ".lock")
-    with _file_lock(lock_path):
-        data = _read_ledger(ledger)
-        used = data["days"].get(today, 0)
-        if used + estimated_gpu_seconds > daily_gpu_budget_seconds:
-            raise CloudVideoError(
-                f"Cuota diaria insuficiente: {used}s usados + {estimated_gpu_seconds}s reservados "
-                f"> {daily_gpu_budget_seconds}s permitidos."
-            )
-        data["days"][today] = used + estimated_gpu_seconds
-        _save_ledger(ledger, data)
-
-    created_destination = False
     try:
-        result = client.predict(*inputs, api_name=api_name)
-        source = _video_path(result)
-        _copy_exclusive(source, destination)
-        created_destination = True
-        probe = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries",
-             "format=format_name,duration:stream=codec_type,codec_name,width,height",
-             "-of", "json", str(destination)],
-            check=True, capture_output=True, text=True, timeout=30,
-        )
-        metadata = json.loads(probe.stdout)
-        streams = metadata.get("streams", [])
-        video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
-        format_name = (metadata.get("format") or {}).get("format_name", "")
-        duration = float((metadata.get("format") or {}).get("duration", "nan"))
-        if ("mp4" not in format_name.split(",") or not video_stream
-                or type(video_stream.get("width")) is not int or type(video_stream.get("height")) is not int
-                or video_stream["width"] <= 0 or video_stream["height"] <= 0
-                or not math.isfinite(duration) or duration <= 0):
-            raise CloudVideoError("El archivo devuelto no es un MP4 con una pista de vídeo y metadatos válidos.")
-        return {
-            "path": str(destination), "duration_seconds": duration,
-            "width": video_stream["width"], "height": video_stream["height"],
-            "codec": video_stream.get("codec_name", ""), "space_id": space_id,
-            "api_name": api_name, "reserved_gpu_seconds": estimated_gpu_seconds,
-            "ledger_date": today, "publication": False,
-        }
-    except CloudVideoError:
-        if created_destination:
-            destination.unlink(missing_ok=True)
-        raise
-    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError, TypeError) as exc:
-        if created_destination:
-            destination.unlink(missing_ok=True)
-        raise CloudVideoError(f"Falló la validación o el guardado del vídeo: {exc}") from exc
-    except Exception as exc:
-        if created_destination:
-            destination.unlink(missing_ok=True)
-        raise CloudVideoError(f"Falló la generación en el proveedor Gradio: {exc}") from exc
+        with _file_lock(lock_path):
+            data = _read_ledger(ledger)
+            used = data["days"].get(today, 0)
+            if used + estimated_gpu_seconds > daily_gpu_budget_seconds:
+                raise CloudVideoError(
+                    f"Cuota diaria insuficiente: {used}s usados + {estimated_gpu_seconds}s reservados "
+                    f"> {daily_gpu_budget_seconds}s permitidos."
+                )
+            data["days"][today] = used + estimated_gpu_seconds
+            _save_ledger(ledger, data)
+
+        created_destination = False
+        try:
+            result = client.predict(*inputs, api_name=api_name)
+            source = _video_path(result)
+            if source.stat().st_size > max_output_bytes:
+                raise CloudVideoError(
+                    f"El vídeo supera el límite de {max_output_bytes} bytes; se rechaza antes de copiar."
+                )
+            temporary_probe_path = f"/proc/self/fd/{directory_fd}/{filename}"
+            _copy_exclusive(source, directory_fd, filename, max_output_bytes)
+            created_destination = True
+            probe = subprocess.run(
+                [probe_executable, "-v", "error", "-show_entries",
+                 "format=format_name,duration:stream=codec_type,codec_name,width,height",
+                 "-of", "json", temporary_probe_path],
+                check=True, capture_output=True, text=True, timeout=30, pass_fds=(directory_fd,),
+            )
+            metadata = json.loads(probe.stdout)
+            streams = metadata.get("streams", [])
+            video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+            format_name = (metadata.get("format") or {}).get("format_name", "")
+            duration = float((metadata.get("format") or {}).get("duration", "nan"))
+            if ("mp4" not in format_name.split(",") or not video_stream
+                    or type(video_stream.get("width")) is not int or type(video_stream.get("height")) is not int
+                    or video_stream["width"] <= 0 or video_stream["height"] <= 0
+                    or not math.isfinite(duration) or duration <= 0):
+                raise CloudVideoError("El archivo devuelto no es un MP4 con una pista de vídeo y metadatos válidos.")
+            return {
+                "path": str(destination), "duration_seconds": duration,
+                "width": video_stream["width"], "height": video_stream["height"],
+                "codec": video_stream.get("codec_name", ""), "space_id": space_id,
+                "api_name": api_name, "reserved_gpu_seconds": estimated_gpu_seconds,
+                "ledger_date": today, "publication": False,
+            }
+        except CloudVideoError:
+            if created_destination:
+                os.unlink(filename, dir_fd=directory_fd)
+            raise
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError, TypeError) as exc:
+            if created_destination:
+                os.unlink(filename, dir_fd=directory_fd)
+            raise CloudVideoError(f"Falló la validación o el guardado del vídeo: {exc}") from exc
+        except Exception as exc:
+            if created_destination:
+                os.unlink(filename, dir_fd=directory_fd)
+            raise CloudVideoError(f"Falló la generación en el proveedor Gradio: {exc}") from exc
+    finally:
+        os.close(directory_fd)
