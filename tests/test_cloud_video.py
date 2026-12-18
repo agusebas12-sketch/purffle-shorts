@@ -1,39 +1,126 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
-from purffle_shorts.cloud_video import CloudVideoError, _read_ledger, _safe_destination, _video_path
+import purffle_shorts.cloud_video as cloud_video
+from purffle_shorts.cloud_video import (
+    CloudVideoError,
+    _read_ledger,
+    _safe_destination,
+    _video_path,
+    render_gradio_space,
+)
+
+
+def _render_kwargs(tmp_path, **overrides):
+    values = {
+        "space_id": "verified-owner/test-space",
+        "api_name": "/generate",
+        "inputs": [],
+        "output_root": tmp_path / "output",
+        "output_relative": "shots/scene.mp4",
+        "ledger_path": tmp_path / "ledger.json",
+        "daily_gpu_budget_seconds": 300,
+        "estimated_gpu_seconds": 30,
+        "approve_this_call": True,
+        "client_factory": lambda _: None,
+    }
+    values.update(overrides)
+    return values
 
 
 def test_remote_generation_requires_explicit_approval(tmp_path):
-    from purffle_shorts.cloud_video import render_gradio_space
-
+    kwargs = _render_kwargs(tmp_path, approve_this_call=False)
     with pytest.raises(CloudVideoError, match="bloqueada"):
-        render_gradio_space(
-            space_id="owner/space", api_name="/generate", inputs=[],
-            output_root=tmp_path, output_relative="scene.mp4",
-            ledger_path=tmp_path / "ledger.json", daily_gpu_budget_seconds=300,
-            estimated_gpu_seconds=30,
-        )
+        render_gradio_space(**kwargs)
 
 
-def test_budget_ledger_refuses_over_quota(tmp_path):
-    from datetime import date
+def test_unverified_space_is_rejected_before_client_or_quota(tmp_path, monkeypatch):
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset())
+    called = []
+    kwargs = _render_kwargs(tmp_path, client_factory=lambda _: called.append(True))
+    with pytest.raises(CloudVideoError, match="no está en la lista"):
+        render_gradio_space(**kwargs)
+    assert called == []
+    assert not (tmp_path / "ledger.json").exists()
 
-    from purffle_shorts.cloud_video import render_gradio_space
 
+def test_verified_space_success_path_creates_validated_mp4(tmp_path, monkeypatch):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Secure dir_fd and /proc/self/fd validation are Linux-specific.")
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
+    monkeypatch.setattr(cloud_video.shutil, "which", lambda _: "/usr/bin/ffprobe")
+    source = tmp_path / "provider-output.mp4"
+    source.write_bytes(b"mock-mp4-content")
+
+    class FakeClient:
+        def predict(self, *inputs, api_name):
+            assert inputs == ()
+            assert api_name == "/generate"
+            return str(source)
+
+    monkeypatch.setattr(
+        cloud_video.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            stdout=json.dumps({
+                "format": {"format_name": "mov,mp4,m4a", "duration": "12.5"},
+                "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+            }),
+            stderr="",
+        ),
+    )
+    result = render_gradio_space(**_render_kwargs(tmp_path, client_factory=lambda _: FakeClient()))
+    assert result["duration_seconds"] == 12.5
+    assert (tmp_path / "output/shots/scene.mp4").read_bytes() == source.read_bytes()
+    ledger = _read_ledger(tmp_path / "ledger.json")
+    day = datetime.now(timezone.utc).date().isoformat()
+    assert ledger["days"][day] == 30
+    assert result["publication"] is False
+
+
+def test_missing_ffprobe_fails_before_client_and_quota(tmp_path, monkeypatch):
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
+    monkeypatch.setattr(cloud_video.shutil, "which", lambda _: None)
+    called = []
+    kwargs = _render_kwargs(tmp_path, client_factory=lambda _: called.append(True))
+    with pytest.raises(CloudVideoError, match="ffprobe"):
+        render_gradio_space(**kwargs)
+    assert called == []
+    assert not (tmp_path / "ledger.json").exists()
+
+
+def test_output_size_limit_rejects_oversized_provider_file(tmp_path, monkeypatch):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Secure dir_fd and /proc/self/fd validation are Linux-specific.")
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
+    monkeypatch.setattr(cloud_video.shutil, "which", lambda _: "/usr/bin/ffprobe")
+    source = tmp_path / "oversized.mp4"
+    source.write_bytes(b"x" * 128)
+
+    class FakeClient:
+        def predict(self, *inputs, api_name):
+            return str(source)
+
+    with pytest.raises(CloudVideoError, match="supera el límite"):
+        render_gradio_space(**_render_kwargs(
+            tmp_path, client_factory=lambda _: FakeClient(), max_output_bytes=64
+        ))
+    assert not (tmp_path / "output/shots/scene.mp4").exists()
+
+
+def test_budget_ledger_refuses_over_quota_using_utc_day(tmp_path):
     ledger = tmp_path / "ledger.json"
-    ledger.write_text(json.dumps({"schema_version": 1, "days": {date.today().isoformat(): 280}}))
+    utc_day = datetime.now(timezone.utc).date().isoformat()
+    ledger.write_text(json.dumps({"schema_version": 1, "days": {utc_day: 280}}))
     with pytest.raises(CloudVideoError, match="Cuota diaria insuficiente"):
-        render_gradio_space(
-            space_id="owner/space", api_name="/generate", inputs=[],
-            output_root=tmp_path, output_relative="scene.mp4",
-            ledger_path=ledger, daily_gpu_budget_seconds=300,
-            estimated_gpu_seconds=30, approve_this_call=True,
-            client_factory=lambda _: None,
-        )
+        render_gradio_space(**_render_kwargs(tmp_path, ledger_path=ledger))
 
 
 def test_output_path_must_stay_inside_root_and_not_overwrite(tmp_path):
@@ -66,8 +153,6 @@ def test_ledger_rejects_invalid_values_and_dates(tmp_path):
 
 
 def test_video_path_supports_gradio_filedata_and_nested_outputs(tmp_path):
-    from types import SimpleNamespace
-
     video = tmp_path / "clip.mp4"
     video.write_bytes(b"mp4")
     assert _video_path({"video": SimpleNamespace(path=str(video))}) == video.resolve()
@@ -93,21 +178,26 @@ def test_output_path_rejects_symlink_components(tmp_path):
         _safe_destination(root, "linked/clip.mp4")
 
 
-def test_exclusive_copy_never_overwrites_racing_destination(tmp_path):
-    from purffle_shorts.cloud_video import _copy_exclusive
-
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"generated")
-    destination = tmp_path / "destination.mp4"
-    destination.write_bytes(b"approved")
-    with pytest.raises(CloudVideoError, match="apareció"):
-        _copy_exclusive(source, destination)
-    assert destination.read_bytes() == b"approved"
+def test_exclusive_copy_never_overwrites_existing_destination(tmp_path):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Secure dir_fd output operations are Linux-specific.")
+    directory = tmp_path / "output"
+    directory.mkdir()
+    directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        source = tmp_path / "source.mp4"
+        source.write_bytes(b"generated")
+        destination = directory / "destination.mp4"
+        destination.write_bytes(b"approved")
+        with pytest.raises(CloudVideoError, match="apareció"):
+            cloud_video._copy_exclusive(source, directory_fd, "destination.mp4", 1024)
+        assert destination.read_bytes() == b"approved"
+    finally:
+        os.close(directory_fd)
 
 
 def test_ledger_lock_prevents_lost_updates(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
-    from datetime import datetime, timezone
 
     from purffle_shorts.cloud_video import _file_lock, _save_ledger
 
