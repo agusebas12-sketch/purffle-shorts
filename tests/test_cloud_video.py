@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -281,3 +282,19 @@ def test_prediction_timeout_requests_job_cancellation():
     with pytest.raises(CloudVideoError, match="excedió el límite"):
         cloud_video._submit_with_timeout(FakeClient(), [], "/generate", 3)
     assert job.cancelled is True
+
+
+
+def test_client_initialization_deadline_fails_closed():
+    started = threading.Event()
+
+    def stalled_factory(space_id, **kwargs):
+        started.set()
+        started.wait(1)
+        return None
+
+    with pytest.raises(CloudVideoError, match="inicialización del Space excedió"):
+        cloud_video._create_client_with_timeout(
+            stalled_factory, "verified-owner/test-space", token=None, timeout_seconds=0.01
+        )
+    assert started.wait(1)
