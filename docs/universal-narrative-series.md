@@ -15,6 +15,14 @@ A scene may include a `performance` map keyed by character ID. Each character ca
 
 The shot planner carries these cues alongside visual identity, dialogue, camera direction and sound notes. Dialogue marks a shot as requiring lip sync, but the plan explicitly does not claim that lip sync has been rendered.
 
+## In-scene character dialogue (default)
+
+Dialogue is diegetic: every spoken line belongs to the visible character identified by `character_id`. That ID selects the character's persistent voice identity and voice-reference configuration; characters must not silently share the same voice assignment or Qwen3 reference recording. Lines are synthesized as individual speaker clips, measured, placed on the episode timeline and mixed while retaining `character_id`, text, start and end times. This supports distinct voices and speaker-attributed timing.
+
+External narration and voice-over are disabled by default. Descriptions of action, thoughts and transitions are conveyed through visible acting, dialogue, ambience and editing—not an unrequested narrator. A narrator is allowed only when explicitly requested as a creative mode. During a spoken turn, only its assigned character is the mouth-motion actor; other visible characters are directed as silent listeners with resting mouths and natural reactions.
+
+**Important implementation boundary:** the repository currently has per-character Qwen3 synthesis and speaker-timed audio metadata, but it does not yet contain a connected audio-aligned facial/viseme renderer. Shot plans now encode the speaker/mouth ownership contract and report lip sync as not implemented. Do not mark lip sync complete until the timed dialogue is consumed by a facial renderer and a rendered scene is visually inspected.
+
 ## Two-person dramatic-scene validation
 
 The test suite includes a photorealistic two-person conversation with distinct character descriptions and voice identities, separate acting cues, dialogue attribution, camera coverage and a music/ambience brief. It verifies the direction data and the lip-sync requirement flag without generating media or consuming a remote provider quota.
