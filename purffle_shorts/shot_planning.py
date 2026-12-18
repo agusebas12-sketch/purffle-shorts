@@ -1,7 +1,7 @@
-"""Reusable anime-oriented shot direction plans for provider-neutral episode production.
+"""Visual-style-neutral shot and performance direction for narrative series.
 
-This module describes what each shot must communicate. It does not generate media,
-choose a paid provider, or claim that a prompt alone guarantees animation quality.
+This module describes what a shot must communicate. It does not generate media,
+synthesize audio, render lip sync, choose a paid provider, or guarantee visual quality.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _value(item: Any, key: str, default: Any = "") -> Any:
 
 
 def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
-    """Create a structured shot brief preserving staging and visible character designs."""
+    """Create a shot brief with cast identity, acting, dialogue, camera and sound intent."""
     by_id = {_value(character, "id"): character for character in characters}
     cast = []
     for character_id in _value(scene, "characters", []) or []:
@@ -26,6 +26,7 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
             "character_id": character_id,
             "name": _value(character, "name"),
             "visual_identity": _value(character, "visual_description"),
+            "voice_identity": _value(character, "voice_description"),
             "performance_traits": list(_value(character, "traits", []) or []),
             "reference_image": f"assets/characters/{character_id}-reference.png",
             "sprite_image": f"assets/characters/{character_id}-sprite.png",
@@ -36,26 +37,40 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
     action = str(_value(scene, "action") or "").strip()
     location = str(_value(scene, "location") or "").strip()
     time_of_day = str(_value(scene, "time") or "").strip()
-    medium = str(guide.get("medium", "original 2D animation")).strip()
+    medium = str(guide.get("medium", "cinematic human-centered scene")).strip()
     rendering = str(guide.get("rendering", "")).strip()
+    performance = _value(scene, "performance", {}) or {}
+    dialogue = list(_value(scene, "dialogue", []) or [])
+    cast_names = {member["character_id"]: member["name"] for member in cast}
+    directed_performance = [
+        {
+            "character_id": character_id,
+            "character_name": cast_names.get(character_id, character_id),
+            "cues": dict(cues),
+        }
+        for character_id, cues in performance.items()
+    ] if isinstance(performance, dict) else []
 
     prompt_parts = [
         medium,
         rendering,
         f"Location: {location}." if location else "",
         f"Time and atmosphere: {time_of_day}." if time_of_day else "",
-        f"Shot and camera framing: {shot}." if shot else "Medium-wide cinematic anime shot with clear readable staging.",
+        f"Shot and camera framing: {shot}." if shot else "Cinematic medium shot with clear, readable staging.",
         f"Visual composition: {visual_prompt}." if visual_prompt else "",
         f"Character action and performance: {action}." if action else "",
     ]
     for member in cast:
         identity = str(member["visual_identity"]).strip()
         if identity:
-            prompt_parts.append(f"{member['name']} ({member['character_id']}): {identity}")
+            prompt_parts.append(f"{member['name']} ({member['character_id']}) visual identity: {identity}")
+    for item in directed_performance:
+        cue_text = "; ".join(f"{key.replace('_', ' ')}: {value}" for key, value in item["cues"].items())
+        prompt_parts.append(f"{item['character_name']} acting direction: {cue_text}")
     prompt_parts.extend([
-        "Preserve the established character designs, facial features, hair, outfit and body proportions.",
-        "Use expressive original 2D anime linework, intentional cel shading and coherent perspective.",
-        "Stage every listed character visibly and anatomically plausibly; do not replace them with geometric placeholders.",
+        "Respect the selected visual medium and preserve each established character's face, age cues, hair, clothing and proportions.",
+        "Use believable anatomy, coherent perspective, motivated lighting and emotionally readable facial and body acting.",
+        "Stage every listed character consistently; avoid generic geometric placeholders or unintended redesigns.",
         "No lettering, captions, logos or recognizable existing franchise characters.",
     ])
 
@@ -68,26 +83,31 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
         "action": action,
         "visual_prompt": visual_prompt,
         "characters": cast,
+        "performance_direction": directed_performance,
         "continuity_requirements": [
-            "Keep each character's approved model-sheet identity across shots.",
-            "Keep costume, age cues, proportions and screen direction coherent.",
-            "Do not invent additional characters or change the established setting.",
+            "Preserve each character's approved visual and vocal identity across shots.",
+            "Keep costume, age cues, proportions, screen direction and spatial relationships coherent.",
+            "Do not invent additional speaking characters or change the established setting.",
+            "Keep each actor's expression, gaze, gesture and vocal delivery consistent with the dramatic beat.",
         ],
         "image_prompt": " ".join(part for part in prompt_parts if part),
         "motion_intent": {
             "description": action,
-            "dialogue": list(_value(scene, "dialogue", []) or []),
+            "dialogue": dialogue,
+            "performance": directed_performance,
             "audio_notes": _value(scene, "audio_notes"),
-            "requires_motion_design": bool(action or _value(scene, "dialogue", [])),
+            "requires_motion_design": bool(action or dialogue or directed_performance),
+            "requires_lip_sync": bool(dialogue),
+            "lip_sync_status": "requires_audio_timing_and_facial_animation",
         },
         "status": "direction_ready_media_not_generated",
     }
 
 
 def build_episode_shot_plan(project: Any, episode: Any, guide: dict) -> dict:
-    """Build the reusable shot plan consumed by image, video and 2D animation adapters."""
+    """Build a provider-neutral shot plan for live-action, illustrated and 3D adapters."""
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "series": _value(project, "title"),
         "episode_number": _value(episode, "number"),
         "episode_title": _value(episode, "title"),
@@ -102,5 +122,11 @@ def build_episode_shot_plan(project: Any, episode: Any, guide: dict) -> dict:
             "preferred": "local_or_open_model_when_compatible",
             "remote_generation": "disabled_until_explicitly_configured",
             "human_review_required": True,
+        },
+        "capability_boundary": {
+            "shot_direction": "structured",
+            "audio_synthesis": "separate_audio_pipeline",
+            "lip_sync": "declared_as_requirement_not_rendered_by_this_plan",
+            "visual_generation": "provider_dependent_and_requires_review",
         },
     }
