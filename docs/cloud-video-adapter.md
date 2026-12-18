@@ -1,65 +1,75 @@
-# Adaptador cloud de vídeo: contrato y límites
+# Adaptador cloud de vídeo: contrato, capacidad y límites
 
-El módulo `purffle_shorts.cloud_video` añade una integración protegida para Spaces de Gradio elegidos explícitamente. No selecciona automáticamente un proveedor ni afirma que un Space concreto sea gratuito.
+Purffle necesita que una IA externa genere capítulos audiovisuales completos de 45 o 60 segundos, verticales 9:16, con un objetivo de 2–3 capítulos diarios. El adaptador de vídeo es una etapa central del producto, no una herramienta auxiliar de animación local.
 
-## Estado de proveedores gratuitos verificados
+## Integración experimental gratuita: Action Editor / Hugging Face
 
-La lista `VERIFIED_FREE_SPACES` de `purffle_shorts.cloud_video` está deliberadamente vacía. **Por tanto, todas las llamadas están bloqueadas por defecto.** No se debe añadir un Space a esa lista hasta verificar manualmente, con evidencia vigente:
+purffle_shorts.action_editor integra Action Editor Studio mediante Gradio/ZeroGPU. La integración permite solicitar un clip vertical de 5–60 segundos, pero permanece deshabilitada hasta una prueba real autorizada y una revisión visual del MP4. No se debe declarar proveedor operativo por tener el código integrado.
 
-- que el Space utiliza ZeroGPU gratuito y no hardware o servicios de pago;
-- los límites y condiciones aplicables a una cuenta Free;
-- la API real, endpoint, autenticación, cola y estructura de respuesta;
-- que el resultado descargado es un MP4 válido;
-- que el uso no activa facturación, suscripciones ni cargos.
+Hugging Face documenta para cuentas Free **5 minutos de GPU diarios** en ZeroGPU, con cola compartida. Esta cuota mide tiempo de GPU, no duración del vídeo resultante. No demuestra que se puedan producir 2–3 capítulos al día. El consumo real de una generación de 45/60 segundos debe medirse con una prueba autorizada; si la cuota no alcanza, el sistema debe detenerse sin cambiar a un proveedor de pago.
 
-El límite local de segundos es solo una reserva conservadora. No consulta la facturación de Hugging Face ni garantiza que el proveedor no cobre. El allowlist del repositorio es una barrera de configuración, no un sistema de medición de cargos.
+La reserva local de 300 GPU-segundos es un límite de protección, no una cotización ni un medidor de facturación del proveedor. El presupuesto de una llamada individual y el acumulado diario deben comprobarse antes de enviarla. No activar créditos prepagados ni cargos automáticos.
 
-## Uso desde código
+## Proveedor comercial técnicamente compatible: PixVerse V7 / Runway Dev
 
-El llamador debe conocer el Space ID, el nombre exacto de endpoint y los argumentos que publica su API. Para Spaces privados/gated se admite un token Hugging Face mediante `hf_token` o la variable de entorno `HF_TOKEN`; el adaptador detecta si la versión instalada de `gradio_client` espera `token` (Gradio 6) o `hf_token` (versiones anteriores). Nunca incluyas el token en el repositorio, argumentos de workflow visibles ni logs. `token` autentica al usuario ante Hugging Face; no equivale a `oauth_token` para endpoints que exigen OAuth de la aplicación. La llamada solo se habilitará después de incorporar ese ID exacto a `VERIFIED_FREE_SPACES` tras la verificación anterior.
+La documentación oficial actual describe pixverse_v7 con duración de 3–60 segundos, relación 9:16, resoluciones 480p/720p/1080p/2K, audio nativo opcional y referencias de imagen, vídeo y audio. Por formato, es un candidato adecuado para un capítulo completo en una sola generación. No es gratuito: Runway Dev vende créditos a USD 0,01 cada uno.
 
-```python
-from purffle_shorts.cloud_video import render_gradio_space
+Tarifa publicada de PixVerse V7:
+- 480p: 3,552 créditos por segundo (USD 0,03552/s).
+- 720p: 7,104 créditos por segundo (USD 0,07104/s).
+- 1080p: 14,208 créditos por segundo.
+- 2K: 26,64 créditos por segundo.
+- Las referencias de imagen/audio no añaden coste; el vídeo de referencia sí se factura por segundo.
 
-result = render_gradio_space(
-    space_id="owner/verified-free-space",
-    api_name="/generate",
-    inputs=[...],  # argumentos exactos publicados por el Space
-    output_root="production/series/my-series",
-    output_relative="generated/shot-001.mp4",
-    ledger_path=".purffle/cloud-video-usage.json",
-    daily_gpu_budget_seconds=300,
-    estimated_gpu_seconds=45,  # reserva local; no es una cotización del proveedor
-    approve_this_call=True,    # aprobación explícita para esta generación
-    max_output_bytes=250 * 1024 * 1024,
-    provider_timeout_seconds=900,
-    client_initialization_timeout_seconds=30,
-)
-```
+Coste base estimado sin vídeo de referencia ni reintentos:
+- 45 s: USD 1,60 a 480p o USD 3,20 a 720p.
+- 60 s: USD 2,14 a 480p o USD 4,27 a 720p.
+- 2–3 capítulos/día durante 30 días: aprox. USD 96–192 a 480p o USD 192–384 a 720p.
 
-Instalación: `pip install "purffle-shorts[cloud-video]"`.
+Estas cifras son estimaciones, no una autorización de gasto. No llamar a Runway Dev ni comprar créditos sin autorización expresa del usuario para un presupuesto concreto. Verificar siempre las tarifas vigentes.
 
-También se requiere **FFmpeg con el ejecutable `ffprobe` disponible en PATH**. Instala el paquete FFmpeg de tu sistema (por ejemplo, `ffmpeg` en Debian/Ubuntu, `brew install ffmpeg` en macOS o una distribución oficial de FFmpeg en Windows). El adaptador comprueba `ffprobe` antes de reservar cuota o llamar al proveedor. No basta con instalar `gradio_client`.
+## Contrato del adaptador
+
+Cada proveedor debe declarar:
+- modos disponibles: texto-a-vídeo, imagen-a-vídeo, referencias de personajes, vídeo-a-vídeo y audio;
+- duración mínima/máxima, ratio, resoluciones y límites de entrada;
+- estructura de prompt y formato de referencias;
+- estado/ID de tarea, URL de salida, coste real y consumo de cuota;
+- límites de concurrencia, timeout, cancelación, retención y política de datos.
+
+Cada solicitud de episodio debe incluir:
+- título/ID de serie y episodio;
+- duración objetivo exacta: 45 o 60 segundos;
+- prompt audiovisual derivado del guion y la biblia de personajes;
+- referencias visuales autorizadas para personajes, vestuario y escenarios;
+- ratio 9:16, resolución elegida y preferencias de audio;
+- presupuesto máximo y número máximo de reintentos.
 
 ## Protecciones
 
-- No hay llamadas remotas sin `approve_this_call=True` y un Space incluido en el allowlist de proveedores gratuitos verificados.
-- El allowlist está vacío hasta completar una prueba real y revisar condiciones de coste/cuota.
-- El presupuesto diario y las reservas se registran localmente antes de la llamada, usando fecha UTC.
-- Un fallo de red conserva la reserva: el proveedor podría haber iniciado el trabajo.
-- La escritura de salida usa descriptores de directorio POSIX, `O_NOFOLLOW` y creación exclusiva para impedir que una sustitución concurrente de directorios por symlinks redirija el archivo.
-- Se rechazan archivos existentes y resultados mayores que `max_output_bytes` (250 MiB por defecto); el límite se aplica durante la copia, no solo mediante una comprobación previa.
-- El resultado debe ser un MP4 local con pista de vídeo, dimensiones y duración verificadas por FFprobe.
-- La inicialización del cliente tiene un límite de 30s por defecto y las peticiones HTTP de conexión usan ese timeout.
-- La espera del trabajo en cola/generación tiene un límite configurable (`provider_timeout_seconds`, 900s por defecto); al vencer, Purffle solicita cancelar el trabajo. La cancelación depende de que el Space/endpoint la soporte y no garantiza que el proveedor detenga el consumo ya iniciado.
-- Se usa `Client.submit()` y `Job.result(timeout=...)`, no una llamada `predict()` sin límite. La inicialización se ejecuta en un hilo daemon con deadline; si se atasca, Purffle falla sin enviar el trabajo.
-- No descarga URLs arbitrarias, no publica y no activa facturación.
-- La salida cloud requiere Linux con `/proc/self/fd` y operaciones POSIX `dir_fd`/`O_NOFOLLOW`; en plataformas que no ofrecen esas garantías, falla de forma cerrada.
+- No hay llamadas remotas sin aprobación explícita por llamada.
+- Ningún proveedor de pago se habilita por defecto.
+- No hay fallback silencioso de gratuito a pago.
+- No se publican vídeos.
+- Los resultados deben ser MP4 reproducibles, con vídeo vertical y duración comprobada mediante FFprobe.
+- Se rechazan archivos demasiado grandes, rutas inseguras, URLs fuera del host permitido y sobrescrituras.
+- Se conserva el registro de uso y el ID de tarea incluso si falla la descarga.
+- No se repiten trabajos de resultado incierto; se consulta su estado primero.
+- El audio de las voces aprobadas se conserva; el audio nativo del proveedor no lo sustituye sin aprobación.
+- No registrar tokens ni datos personales en logs.
 
-## Limitaciones pendientes
+## Criterio de capacidad diaria
 
-Cada Space tiene entradas, endpoint, salida, autenticación, cuota y licencia propios. La autenticación OAuth de la aplicación (`oauth_token`) no se pasa automáticamente: solo debe añadirse tras revisar el contrato del endpoint y su tratamiento de datos. Aún no se ha verificado un Space real ni se ha producido un MP4 real con este adaptador. No se debe declarar operativo ningún proveedor hasta completar esa prueba.
+El objetivo de 2–3 capítulos diarios solo se puede marcar como alcanzable tras medir, durante un lote de prueba:
+- consumo real de GPU/créditos por capítulo;
+- tiempo de cola y generación;
+- porcentaje de resultados técnicamente válidos;
+- calidad visual/narrativa y continuidad;
+- número de reintentos;
+- coste final diario y mensual.
 
-Hugging Face ZeroGPU publica cuotas gratuitas limitadas para cuentas Free, con colas compartidas; no es capacidad de producción garantizada. Las condiciones pueden cambiar. Consulta https://huggingface.co/docs/hub/spaces-zerogpu.
+La cuota gratuita de Hugging Face es compartida y limitada. Si no alcanza, Purffle debe parar y mostrar el bloqueo, nunca comprar créditos ni migrar a un servicio de pago automáticamente.
 
-Este adaptador es infraestructura de integración con guardas, no un motor de generación de vídeo ni una garantía de realismo humano.
+## Uso actual desde código
+
+La función render_action_editor_video genera un único MP4 vertical de 5–60 segundos, usa HF_TOKEN, registra una reserva de GPU y deja la publicación desactivada. No debe usarse en producción hasta validar el endpoint real y revisar visualmente el resultado. La bandera ACTION_EDITOR_LIVE_VERIFIED permanece en False.
