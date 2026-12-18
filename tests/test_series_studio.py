@@ -102,3 +102,36 @@ def test_quality_report_enforces_short_episode_duration(duration, passed):
     report = quality_report(item, episode)
     assert report.passed is passed
     assert ("episode-duration-out-of-range" in {check.code for check in report.blockers}) is (not passed)
+
+
+
+def test_photorealistic_production_pack_exports_acting_and_voice_cues(tmp_path: Path):
+    item = project()
+    item.visual_style = "photorealistic"
+    item.seasons.append(SeasonPlan(number=1, title="La verdad", episode_numbers=[1, 2, 3, 4, 5]))
+    episode = item.episodes[0]
+    episode.synopsis = "Lira descubre que su hermano le ha ocultado una verdad."
+    episode.cliffhanger = "La llamada vuelve a sonar."
+    episode.scenes = [Scene(
+        number=1,
+        location="Cocina familiar",
+        characters=["lira"],
+        action="Lira deja una carta sobre la mesa y contiene las lágrimas.",
+        dialogue=[{"character_id": "lira", "text": "Necesito que me digas la verdad."}],
+        performance={"lira": {"emotion": "hurt but determined", "vocal_delivery": "quiet and controlled"}},
+        shot="intimate medium close-up",
+        visual_prompt="Photorealistic live-action drama, natural kitchen lighting.",
+        audio_notes="Room tone with restrained piano under the dialogue.",
+        estimated_seconds=30,
+    )]
+    item.characters[0].visual_description = "Adult woman with dark wavy hair and a cream coat."
+    output = build_production_pack(item, episode, tmp_path / "photorealistic-pack")
+
+    guide = json.loads((output / "style-guide.json").read_text(encoding="utf-8"))
+    shot_plan = json.loads((output / "shot-plan.json").read_text(encoding="utf-8"))
+    audio_plan = json.loads((output / "audio-plan.json").read_text(encoding="utf-8"))
+
+    assert "photorealistic" in guide["medium"]
+    assert shot_plan["shots"][0]["motion_intent"]["requires_lip_sync"] is True
+    assert shot_plan["shots"][0]["performance_direction"][0]["cues"]["emotion"] == "hurt but determined"
+    assert audio_plan["scene_cues"][0]["performance"]["lira"]["vocal_delivery"] == "quiet and controlled"
