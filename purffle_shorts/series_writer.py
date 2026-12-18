@@ -124,6 +124,9 @@ REQUISITOS:
   prompt visual detallado y notas de sonido, música y ambiente.
 - Cada diálogo debe estar asignado a un character_id existente y presente en la escena.
 - Añade indicaciones de actuación por personaje en el campo performance cuando haya diálogo o una acción emocional importante.
+- Describe movimientos corporales cotidianos y físicamente plausibles: apoyos y cambios de peso, caminar con pasos asentados, girar antes de desplazarse, sentarse y levantarse con continuidad, alcanzar y soltar objetos con contacto visible.
+- En conversaciones, prioriza microgestos, respiración, parpadeos, miradas, escucha activa y cambios discretos de postura; evita gestos repetitivos, poses congeladas, sobreactuación y movimientos robóticos.
+- Cada acción debe tener preparación, ejecución y asentamiento natural; conserva posición de manos, pies, objetos y orientación corporal entre planos.
 - Las indicaciones pueden incluir emotion, facial_expression, body_language, gaze, gesture y vocal_delivery.
 - Distingue la intención y forma de hablar de cada personaje; no hagas que todos interpreten igual.
 - No inventes personajes principales nuevos fuera de la biblia; extras sin diálogo pueden describirse en acción.
