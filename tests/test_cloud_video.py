@@ -29,7 +29,7 @@ def _render_kwargs(tmp_path, **overrides):
         "daily_gpu_budget_seconds": 300,
         "estimated_gpu_seconds": 30,
         "approve_this_call": True,
-        "client_factory": lambda _: None,
+        "client_factory": lambda *_args, **_kwargs: None,
     }
     values.update(overrides)
     return values
@@ -44,7 +44,7 @@ def test_remote_generation_requires_explicit_approval(tmp_path):
 def test_unverified_space_is_rejected_before_client_or_quota(tmp_path, monkeypatch):
     monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset())
     called = []
-    kwargs = _render_kwargs(tmp_path, client_factory=lambda _: called.append(True))
+    kwargs = _render_kwargs(tmp_path, client_factory=lambda *_args, **_kwargs: called.append(True))
     with pytest.raises(CloudVideoError, match="no está en la lista"):
         render_gradio_space(**kwargs)
     assert called == []
@@ -59,11 +59,20 @@ def test_verified_space_success_path_creates_validated_mp4(tmp_path, monkeypatch
     source = tmp_path / "provider-output.mp4"
     source.write_bytes(b"mock-mp4-content")
 
+    class FakeJob:
+        def result(self, timeout=None):
+            assert timeout == 900
+            return str(source)
+        def cancel(self):
+            return True
+
     class FakeClient:
-        def predict(self, *inputs, api_name):
+        def submit(self, *inputs, api_name):
             assert inputs == ()
             assert api_name == "/generate"
-            return str(source)
+            return FakeJob()
+        def close(self):
+            pass
 
     monkeypatch.setattr(
         cloud_video.subprocess,
@@ -76,7 +85,7 @@ def test_verified_space_success_path_creates_validated_mp4(tmp_path, monkeypatch
             stderr="",
         ),
     )
-    result = render_gradio_space(**_render_kwargs(tmp_path, client_factory=lambda _: FakeClient()))
+    result = render_gradio_space(**_render_kwargs(tmp_path, client_factory=lambda *_args, **_kwargs: FakeClient()))
     assert result["duration_seconds"] == 12.5
     assert (tmp_path / "output/shots/scene.mp4").read_bytes() == source.read_bytes()
     ledger = _read_ledger(tmp_path / "ledger.json")
@@ -104,9 +113,17 @@ def test_output_size_limit_rejects_oversized_provider_file(tmp_path, monkeypatch
     source = tmp_path / "oversized.mp4"
     source.write_bytes(b"x" * 128)
 
-    class FakeClient:
-        def predict(self, *inputs, api_name):
+    class FakeJob:
+        def result(self, timeout=None):
             return str(source)
+        def cancel(self):
+            return True
+
+    class FakeClient:
+        def submit(self, *inputs, api_name):
+            return FakeJob()
+        def close(self):
+            pass
 
     with pytest.raises(CloudVideoError, match="supera el límite"):
         render_gradio_space(**_render_kwargs(
@@ -117,6 +134,7 @@ def test_output_size_limit_rejects_oversized_provider_file(tmp_path, monkeypatch
 
 def test_budget_ledger_refuses_over_quota_using_utc_day(tmp_path, monkeypatch):
     monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
+    monkeypatch.setattr(cloud_video.shutil, "which", lambda _: "/usr/bin/ffprobe")
     ledger = tmp_path / "ledger.json"
     utc_day = datetime.now(timezone.utc).date().isoformat()
     ledger.write_text(json.dumps({"schema_version": 1, "days": {utc_day: 280}}))
@@ -215,3 +233,51 @@ def test_ledger_lock_prevents_lost_updates(tmp_path):
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda _: reserve(), range(40)))
     assert _read_ledger(ledger)["days"][day] == 40
+
+
+
+def test_gradio_client_receives_token_and_connection_timeout(tmp_path, monkeypatch):
+    monkeypatch.setattr(cloud_video, "VERIFIED_FREE_SPACES", frozenset({"verified-owner/test-space"}))
+    monkeypatch.setattr(cloud_video.shutil, "which", lambda _: "/usr/bin/ffprobe")
+    captured = {}
+
+    class FakeClient:
+        def submit(self, *args, api_name):
+            class Job:
+                def result(self, timeout=None):
+                    raise RuntimeError("stop before output")
+            return Job()
+        def close(self):
+            pass
+
+    def factory(space_id, **kwargs):
+        captured.update(space_id=space_id, **kwargs)
+        return FakeClient()
+
+    with pytest.raises(CloudVideoError, match="generación en el proveedor"):
+        render_gradio_space(**_render_kwargs(
+            tmp_path, client_factory=factory, hf_token="hf_test_secret",
+            client_initialization_timeout_seconds=7,
+        ))
+    assert captured["token"] == "hf_test_secret"
+    assert captured["verbose"] is False
+    assert captured["httpx_kwargs"]["timeout"] == cloud_video.DEFAULT_CLIENT_CONNECT_TIMEOUT_SECONDS
+
+
+def test_prediction_timeout_requests_job_cancellation():
+    class FakeJob:
+        cancelled = False
+        def result(self, timeout=None):
+            raise TimeoutError("deadline")
+        def cancel(self):
+            self.cancelled = True
+
+    job = FakeJob()
+
+    class FakeClient:
+        def submit(self, *args, api_name):
+            return job
+
+    with pytest.raises(CloudVideoError, match="excedió el límite"):
+        cloud_video._submit_with_timeout(FakeClient(), [], "/generate", 3)
+    assert job.cancelled is True
