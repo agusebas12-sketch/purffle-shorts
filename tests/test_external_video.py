@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from purffle_shorts.cloud_video import CloudVideoError
+from purffle_shorts.kling_video import KlingVideoClient
+from purffle_shorts.lipsync import SyncLabsClient
+
+
+class FakeResponse:
+    def __init__(self, payload, status=200):
+        self.payload = payload
+        self.status_code = status
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(response=SimpleNamespace(status_code=self.status_code))
+
+    def json(self):
+        return self.payload
+
+
+class FakeSession:
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = []
+
+    def request(self, method, url, **kwargs):
+        self.calls.append((method, url, kwargs))
+        return FakeResponse(self.payload)
+
+
+def test_kling_requires_approval_and_quote_before_network():
+    session = FakeSession({})
+    client = KlingVideoClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="aprobación"):
+        client.submit_omni_clip(prompt="scene", duration_seconds=10)
+    with pytest.raises(CloudVideoError, match="cotización"):
+        client.submit_omni_clip(prompt="scene", duration_seconds=10, approve_this_call=True)
+    assert session.calls == []
+
+
+def test_kling_rejects_clip_over_30_seconds_before_network():
+    session = FakeSession({})
+    client = KlingVideoClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="3 a 30"):
+        client.submit_omni_clip(prompt="scene", duration_seconds=45, approve_this_call=True,
+                                estimated_cost_usd=1, max_cost_usd=1)
+    assert session.calls == []
+
+
+def test_kling_submits_portrait_omni_and_polls_same_task():
+    session = FakeSession({"code": 0, "data": {"task_id": "task-1", "status": "submitted"}})
+    client = KlingVideoClient(api_key="secret", session=session)
+    result = client.submit_omni_clip(prompt="natural acting", duration_seconds=30, approve_this_call=True,
+                                     estimated_cost_usd="1.25", max_cost_usd="1.25",
+                                     references=[{"type": "voice", "voice_id": "voice-1", "id": "mara"}])
+    assert result["task_id"] == "task-1"
+    method, url, kwargs = session.calls[0]
+    assert method == "POST" and url.endswith("/omni-video/kling-4.0")
+    assert kwargs["headers"]["Authorization"] == "Bearer secret"
+    assert kwargs["json"]["settings"]["aspect_ratio"] == "9:16"
+    assert kwargs["json"]["contents"][1]["voice_id"] == "voice-1"
+    assert client.get_task("task-1")["status"] == "submitted"
+
+
+def test_sync_labs_requires_approval_and_price_quote_before_network():
+    session = FakeSession({})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="aprobación"):
+        client.submit_lipsync(video_url="https://example.com/v.mp4", audio_url="https://example.com/a.wav",
+                              duration_seconds=10, idempotency_key="stable")
+    with pytest.raises(CloudVideoError, match="cotización"):
+        client.submit_lipsync(video_url="https://example.com/v.mp4", audio_url="https://example.com/a.wav",
+                              duration_seconds=10, approve_this_call=True, idempotency_key="stable")
+    assert session.calls == []
+
+
+def test_sync_labs_free_trial_caps_duration_and_zero_cost():
+    session = FakeSession({"id": "gen-1", "status": "PENDING"})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="15 segundos"):
+        client.submit_lipsync(video_url="https://example.com/v.mp4", audio_url="https://example.com/a.wav",
+                              duration_seconds=45, approve_this_call=True, free_trial=True,
+                              idempotency_key="stable")
+    assert session.calls == []
+    result = client.submit_lipsync(video_url="https://example.com/v.mp4", audio_url="https://example.com/a.wav",
+                                  duration_seconds=15, approve_this_call=True, free_trial=True,
+                                  idempotency_key="stable")
+    assert result["generation_id"] == "gen-1"
+    assert session.calls[0][2]["headers"]["Idempotency-Key"] == "stable"
+
+
+def test_sync_labs_get_generation_reads_existing_id():
+    session = FakeSession({"id": "gen-1", "status": "COMPLETED", "outputUrl": "https://example.com/out.mp4"})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    result = client.get_generation("gen-1")
+    assert result["status"] == "COMPLETED"
+    assert result["output_url"] == "https://example.com/out.mp4"
+
+
+def test_paid_sync_labs_quote_cannot_exceed_user_cap():
+    session = FakeSession({})
+    client = SyncLabsClient(api_key="test-key", session=session)
+    with pytest.raises(CloudVideoError, match="supera"):
+        client.submit_lipsync(video_url="https://example.com/v.mp4", audio_url="https://example.com/a.wav",
+                              duration_seconds=20, approve_this_call=True, estimated_cost_usd=2,
+                              max_cost_usd=1, idempotency_key="stable")
+    assert session.calls == []
