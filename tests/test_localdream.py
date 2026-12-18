@@ -381,7 +381,7 @@ def test_localdream_reference_image_must_exist_inside_package_before_request(tmp
     data["scenes"][0]["reference_image"] = "../outside.png"
     manifest_path.write_text(json.dumps(data), encoding="utf-8")
     session = Session()
-    with pytest.raises(LocalDreamError, match="no existe o sale del paquete"):
+    with pytest.raises(LocalDreamError, match="escapa de la carpeta de producción"):
         generate_localdream_visual_assets(manifest_path, session=session)
     assert session.calls == []
 
