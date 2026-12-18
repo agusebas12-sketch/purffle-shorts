@@ -21,13 +21,14 @@ or overwrite an existing output.
 ## Audio manifest
 
 Use a distinct Qwen3 voice identity and a distinct approved reference WAV for
-each character. The reference paths are relative to `voice_reference_root`,
-which must be the series folder or one of its parent folders.
+each character. The `voice_reference_root` path is resolved from the current working directory
+and must point to the series folder or one of its parent folders. Reference WAV
+paths are relative to that root.
 
 ```json
 {
   "schema_version": 1,
-  "voice_reference_root": "../..",
+  "voice_reference_root": "/absolute/path/to/your/series",
   "characters": {
     "elena": "purffle-elena-qwen3-v1",
     "daniel": "purffle-daniel-qwen3-v1"
@@ -58,7 +59,7 @@ which must be the series folder or one of its parent folders.
 }
 ```
 
-Replace the example reference paths and reference text with the exact files and
+Replace the example root, reference paths and reference text with the exact files and
 transcripts belonging to each character. Do not copy one reference WAV between
 characters. Purffle measures the generated MP3 clips; do not estimate the
 dialogue start/end values by hand.
