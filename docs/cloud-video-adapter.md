@@ -16,7 +16,7 @@ El límite local de segundos es solo una reserva conservadora. No consulta la fa
 
 ## Uso desde código
 
-El llamador debe conocer el Space ID, el nombre exacto de endpoint y los argumentos que publica su API. La llamada solo se habilitará después de incorporar ese ID exacto a `VERIFIED_FREE_SPACES` tras la verificación anterior.
+El llamador debe conocer el Space ID, el nombre exacto de endpoint y los argumentos que publica su API. Para Spaces privados/gated se admite un token Hugging Face mediante `hf_token` o la variable de entorno `HF_TOKEN`; nunca incluyas el token en el repositorio, argumentos de workflow visibles ni logs. `token` autentica al usuario ante Hugging Face; no equivale a `oauth_token` para endpoints que exigen OAuth de la aplicación. La llamada solo se habilitará después de incorporar ese ID exacto a `VERIFIED_FREE_SPACES` tras la verificación anterior.
 
 ```python
 from purffle_shorts.cloud_video import render_gradio_space
@@ -32,6 +32,8 @@ result = render_gradio_space(
     estimated_gpu_seconds=45,  # reserva local; no es una cotización del proveedor
     approve_this_call=True,    # aprobación explícita para esta generación
     max_output_bytes=250 * 1024 * 1024,
+    provider_timeout_seconds=900,
+    client_initialization_timeout_seconds=30,
 )
 ```
 
@@ -48,12 +50,15 @@ También se requiere **FFmpeg con el ejecutable `ffprobe` disponible en PATH**. 
 - La escritura de salida usa descriptores de directorio POSIX, `O_NOFOLLOW` y creación exclusiva para impedir que una sustitución concurrente de directorios por symlinks redirija el archivo.
 - Se rechazan archivos existentes y resultados mayores que `max_output_bytes` (250 MiB por defecto); el límite se aplica durante la copia, no solo mediante una comprobación previa.
 - El resultado debe ser un MP4 local con pista de vídeo, dimensiones y duración verificadas por FFprobe.
+- La inicialización del cliente tiene un límite de 30s por defecto y las peticiones HTTP de conexión usan ese timeout.
+- La espera del trabajo en cola/generación tiene un límite configurable (`provider_timeout_seconds`, 900s por defecto); al vencer, Purffle solicita cancelar el trabajo. La cancelación depende de que el Space/endpoint la soporte y no garantiza que el proveedor detenga el consumo ya iniciado.
+- Se usa `Client.submit()` y `Job.result(timeout=...)`, no una llamada `predict()` sin límite. La inicialización se ejecuta en un hilo daemon con deadline; si se atasca, Purffle falla sin enviar el trabajo.
 - No descarga URLs arbitrarias, no publica y no activa facturación.
 - La salida cloud requiere Linux con `/proc/self/fd` y operaciones POSIX `dir_fd`/`O_NOFOLLOW`; en plataformas que no ofrecen esas garantías, falla de forma cerrada.
 
 ## Limitaciones pendientes
 
-Cada Space tiene entradas, endpoint, salida, autenticación, cuota y licencia propios. Aún no se ha verificado un Space real ni se ha producido un MP4 real con este adaptador. No se debe declarar operativo ningún proveedor hasta completar esa prueba.
+Cada Space tiene entradas, endpoint, salida, autenticación, cuota y licencia propios. La autenticación OAuth de la aplicación (`oauth_token`) no se pasa automáticamente: solo debe añadirse tras revisar el contrato del endpoint y su tratamiento de datos. Aún no se ha verificado un Space real ni se ha producido un MP4 real con este adaptador. No se debe declarar operativo ningún proveedor hasta completar esa prueba.
 
 Hugging Face ZeroGPU publica cuotas gratuitas limitadas para cuentas Free, con colas compartidas; no es capacidad de producción garantizada. Las condiciones pueden cambiar. Consulta https://huggingface.co/docs/hub/spaces-zerogpu.
 
