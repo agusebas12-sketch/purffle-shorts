@@ -114,7 +114,7 @@ def test_two_person_novel_scene_carries_distinct_acting_and_lip_sync_requirement
     assert shot["motion_intent"]["dialogue"][1]["character_id"] == "daniel"
     assert plan["capability_boundary"]["lip_sync"] == "not_implemented_requires_audio_aligned_facial_animation_renderer"
 
- 
+
 def test_dialogue_policy_assigns_each_voice_and_mouth_turn_to_its_character():
     elena = Character(id="elena", name="Elena", role="protagonist", voice_description="Warm alto, restrained.")
     daniel = Character(id="daniel", name="Daniel", role="supporting", voice_description="Low baritone, hesitant.")
