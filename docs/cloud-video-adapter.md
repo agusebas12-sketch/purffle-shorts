@@ -98,3 +98,12 @@ La función render_action_editor_video genera un único MP4 vertical de 5–60 s
 - Ninguna clave de proveedor está configurada y no se ha enviado ninguna llamada remota ni gastado créditos.
 - No se permite pagar, activar facturación, subir material privado ni publicar sin autorización específica.
 - Kling/Sync Labs son integraciones técnicas preparadas para prueba controlada; la calidad de actuación, continuidad y sincronización debe validarse con un piloto real antes de habilitar producción.
+
+## ZeroGPU: protección contra cargos indirectos
+
+La cuota gratuita de Hugging Face ZeroGPU es de 5 minutos de GPU al día para cuentas Free, pero **no equivale a un límite de gasto**. La documentación oficial indica que, una vez agotada la cuota incluida, el uso adicional puede cargarse automáticamente contra el saldo de créditos prepagados de la cuenta. Por eso, el ledger local de Purffle no puede garantizar por sí solo que una cuenta con créditos no incurra en cargos.
+
+- No habilitar Action Editor para producción mientras no se haya verificado que la cuenta no tiene créditos prepagados ni otra vía de sobreconsumo facturable.
+- No asumir que limitar cada llamada a 300 segundos evita cargos: la cuota del proveedor se restablece 24 horas después del primer uso, no necesariamente a medianoche UTC, y el ledger local no conoce el consumo de otros Spaces.
+- Mantener `ACTION_EDITOR_LIVE_VERIFIED = False` y la allowlist de Spaces vacía hasta disponer de una comprobación fiable de cuota y facturación. No hacer llamadas reales durante CI.
+- Fuente oficial: https://huggingface.co/docs/hub/spaces-zerogpu (sección “Usage Tiers” y “Extending quota with credits”).
