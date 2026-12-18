@@ -78,7 +78,7 @@ class SyncLabsClient:
             raise CloudVideoError("Sync Labs devolvió una respuesta JSON no válida.") from exc
 
     def submit_lipsync(
-        self, *, video_url: str, audio_url: str, duration_seconds: float,
+        self, *, video_url: str, duration_seconds: float, audio_url: str | None = None,
         approve_this_call: bool = False, estimated_cost_usd: str | float | int | None = None,
         max_cost_usd: str | float | int | None = None, free_trial: bool = False,
         model: str = "sync-3", output_file_name: str = "purffle-lipsync",
@@ -102,6 +102,8 @@ class SyncLabsClient:
             raise CloudVideoError("Se requiere una clave de idempotencia estable para evitar duplicados.")
         clean_video_url = _url(video_url, "Vídeo")
         if speaker_segments is None:
+            if audio_url is None:
+                raise CloudVideoError("Falta audio_url para la sincronización de un único hablante.")
             body = {
                 "model": model,
                 "input": [{"type": "video", "url": clean_video_url},
