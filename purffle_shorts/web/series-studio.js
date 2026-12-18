@@ -1,7 +1,9 @@
 const $=id=>document.getElementById(id);
-let project={title:"",genre:["drama","fantasy","mystery"],visual_style:"anime",formats:["short"],language:"es",audience:"general",premise:"",world_bible:{setting:"",era:"",rules:[],locations:[],factions:[],timeline:[],glossary:{},canon_constraints:[]},characters:[],episodes:[],seasons:[],version:2};
+let project={title:"",genre:["drama","fantasy","mystery"],visual_style:"realistic",formats:["short"],language:"es",audience:"general",premise:"",world_bible:{setting:"",era:"",rules:[],locations:[],factions:[],timeline:[],glossary:{},canon_constraints:[]},characters:[],episodes:[],seasons:[],version:2};
 let current=1;
 const guides={
+"live-action":"Drama humano de acción real · apariencia y vestuario naturales · luz práctica motivada · cobertura cinematográfica.",
+illustrated:"Narrativa ilustrada original · anatomía coherente · rostros expresivos · pincelada y composición cinematográfica.",
 realistic:"Drama humano realista · anatomía y materiales naturales · luz físicamente plausible · interpretación contenida.",
 photorealistic:"Imagen fotorrealista · piel, ojos, cabello y vestuario naturales · luz práctica cinematográfica · evitar rostros artificiales.",
 "semi-realistic":"Personajes humanos semirrealistas · anatomía creíble · rasgos estilizados con moderación · actuación facial legible.",
