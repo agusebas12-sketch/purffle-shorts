@@ -123,6 +123,10 @@ REQUISITOS:
 - Cada escena debe contener acción filmable, localización, momento, plano/cámara,
   prompt visual detallado y notas de sonido, música y ambiente.
 - Cada diálogo debe estar asignado a un character_id existente y presente en la escena.
+- El diálogo es diegético: cada frase la pronuncia en escena el personaje indicado por character_id, con su voz propia y persistente; no uses narrador externo ni voz en off por defecto.
+- No conviertas acciones, pensamientos, descripciones ni transiciones en narración hablada; exprésalos mediante acción visible, diálogo natural, ambiente y montaje.
+- Durante cada turno, solo el personaje asignado habla y mueve la boca; los demás escuchan con la boca en reposo y reacciones faciales/corporales sutiles.
+- Usa narrador o voz en off solo si el usuario lo solicita explícitamente como recurso creativo.
 - Añade indicaciones de actuación por personaje en el campo performance cuando haya diálogo o una acción emocional importante.
 - Describe movimientos corporales cotidianos y físicamente plausibles: apoyos y cambios de peso, caminar con pasos asentados, girar antes de desplazarse, sentarse y levantarse con continuidad, alcanzar y soltar objetos con contacto visible.
 - En conversaciones, prioriza microgestos, respiración, parpadeos, miradas, escucha activa y cambios discretos de postura; evita gestos repetitivos, poses congeladas, sobreactuación y movimientos robóticos.
