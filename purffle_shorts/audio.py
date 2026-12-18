@@ -587,17 +587,25 @@ def render_dialogue_audio(
 
     if not final_labels:
         raise AudioProductionError("No hay pistas de audio utilizables.")
+    # Do not feed a single already-mixed bus through amix a second time.
+    # amix is a multi-input framesync filter; a one-input instance is redundant
+    # and has caused FFmpeg builds to stall on short offline dialogue renders.
+    if len(final_labels) == 1:
+        final_input = final_labels[0]
+    else:
+        filters.append(
+            "".join(final_labels)
+            + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2[finalbus]"
+        )
+        final_input = "[finalbus]"
     filters.append(
-        "".join(final_labels)
-        + f"amix=inputs={len(final_labels)}:duration=longest:dropout_transition=2,"
-          f"apad,atrim=0:{prepared['duration']},"
-          "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+        f"{final_input}apad,atrim=0:{prepared['duration']},"
+        "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    # Bound the process lifetime without imposing an unrealistically short
-    # deadline on small multi-input filter graphs in slower CI/CPU environments.
-    # The cap still prevents looping or malformed inputs from running indefinitely.
-    render_timeout = max(120.0, min(300.0, prepared["duration"] * 4 + 120))
+    # Bound both the encoded duration and the process lifetime. In particular,
+    # looping music inputs must never keep an offline render alive indefinitely.
+    render_timeout = max(30.0, min(180.0, prepared["duration"] * 4 + 30))
     command = [
         binary, "-y", "-loglevel", "error",
         # Serialize this small graph: FFmpeg's default filter-graph worker pool
