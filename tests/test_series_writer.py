@@ -106,3 +106,12 @@ def test_screenplay_accepts_scene_performance_cues_for_two_speakers():
     }
     result = generate_screenplay(project, episode, FakeLLM(data), "short")
     assert result["screenplay"][0]["performance"]["lira"]["emotion"] == "fear held beneath a calm voice"
+
+ 
+def test_screenplay_prompt_requires_character_spoken_dialogue_not_default_narration():
+    project, episode = make_project()
+    system, user = screenplay_prompt(project, episode, "short")
+    assert "diégetico" in user
+    assert "no uses narrador externo" in user
+    assert "solo el personaje asignado habla y mueve la boca" in user
+    assert "solo si el usuario lo solicita explícitamente" in user
