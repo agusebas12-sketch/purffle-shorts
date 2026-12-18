@@ -102,6 +102,8 @@ def build_shot_brief(scene: Any, characters: list[Any], guide: dict) -> dict:
             "performance": directed_performance,
             "audio_notes": _value(scene, "audio_notes"),
             "requires_motion_design": bool(action or dialogue or directed_performance),
+            "movement_quality": "natural_grounded_continuous",
+            "motion_principles": ["subtle_human_micro-movements", "grounded_weight_and_balance", "smooth_acceleration_and_settling", "continuous_hand_object_contact", "spatial_continuity_between_shots"],
             "requires_lip_sync": bool(dialogue),
             "lip_sync_status": "requires_audio_timing_and_facial_animation",
         },
