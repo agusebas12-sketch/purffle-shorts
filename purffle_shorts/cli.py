@@ -628,6 +628,13 @@ def cmd_series_render_godot(args, settings: Settings) -> int:
     """Render a short 3D GLB scene on the native Android Godot worker."""
     from .godot_android import render_android_scene
 
+    facial_timeline = None
+    if args.facial_timeline:
+        timeline_path = Path(args.facial_timeline).expanduser()
+        facial_timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
+        if not isinstance(facial_timeline, list):
+            raise ValueError("--facial-timeline debe contener un array JSON de cues.")
+
     result = render_android_scene(
         args.model,
         args.output,
@@ -637,6 +644,7 @@ def cmd_series_render_godot(args, settings: Settings) -> int:
         width=args.width,
         height=args.height,
         audio_path=args.audio,
+        facial_timeline=facial_timeline,
         host=args.host,
         port=args.port,
         timeout=args.timeout,
@@ -1351,6 +1359,7 @@ def build_parser() -> argparse.ArgumentParser:
     sg.add_argument("--width", type=int, default=720, help="portrait output width (max 720)")
     sg.add_argument("--height", type=int, default=1280, help="portrait output height (max 1280)")
     sg.add_argument("--audio", help="optional local audio file to mux into the MP4")
+    sg.add_argument("--facial-timeline", help="optional JSON file with time-coded viseme cues for facial blend shapes")
     sg.add_argument("--output", required=True, help="new MP4 output path; existing files are never overwritten")
     sg.add_argument("--host", default="127.0.0.1", help="loopback host of the Android renderer")
     sg.add_argument("--port", type=int, default=43171, help="loopback TCP port")
