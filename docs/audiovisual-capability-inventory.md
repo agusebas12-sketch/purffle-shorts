@@ -3,7 +3,8 @@
 Run:
 
     purffle-shorts series capabilities
-    purffle-shorts series capabilities --json\n    purffle-shorts series plan-shot --manifest shot-plan.json
+    purffle-shorts series capabilities --json
+    purffle-shorts series plan-shot --manifest shot-plan.json
 
 The inventory command is read-only. It checks only local executable/module availability (FFmpeg, FFprobe and Pillow). It does not open Android apps, probe loopback services, call hosted APIs, reserve provider quota, generate media, download models or publish.
 
