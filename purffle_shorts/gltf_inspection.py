@@ -56,7 +56,7 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
             if chunk_length > _MAX_JSON_BYTES:
                 raise GLBInspectionError("El JSON del GLB supera el límite de 16 MiB.")
             try:
-                parsed = json.loads(data[offset:end].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+                parsed = json.loads(data[offset:end].decode("utf-8").rstrip(" \t\r\n\0"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise GLBInspectionError(f"El JSON del GLB no es válido: {exc}") from exc
             if not isinstance(parsed, dict):
@@ -127,7 +127,6 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
     for animation_index, animation in enumerate(animations):
         if not isinstance(animation, dict):
             continue
-        samplers = animation.get("samplers", [])
         channels = animation.get("channels", [])
         channel_reports = []
         for channel in channels if isinstance(channels, list) else []:
@@ -165,12 +164,12 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
         name for name in morph_names
         if any(hint in name.lower() for hint in ("mouth", "lip", "viseme", "phoneme", "jaw"))
     })
+    has_jaw_bone = any("jaw" in name.lower() for name in bone_names)
     has_mouth_control = bool(mouth_morph_candidates) or has_jaw_bone
     has_face_animation = bool(weights_channels) or any(
         any(hint in (item["node"] or "").lower() for hint in _FACIAL_HINTS)
         for report in animation_reports for item in report["channels"]
     )
-    has_jaw_bone = any("jaw" in name.lower() for name in bone_names)
 
     return {
         "schema_version": 1,
