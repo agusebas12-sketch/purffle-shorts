@@ -138,8 +138,8 @@ func _handle_job(job: Dictionary) -> void:
     var height := int(job.get("height", 1280))
     var fps := int(job.get("fps", 24))
     var duration := float(job.get("duration", 8.0))
-    if width < 180 or width > 720 or height < 320 or height > 1280:
-        await _fail_job("La resolución permitida es de 180x320 a 720x1280.")
+    if width < 180 or width > 1080 or height < 320 or height > 1920:
+        await _fail_job("La resolución permitida es de 180x320 a 1080x1920.")
         return
     if absf(float(width) / float(height) - 9.0 / 16.0) > 0.002:
         await _fail_job("La salida debe mantener el formato vertical 9:16.")
