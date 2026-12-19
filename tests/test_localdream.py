@@ -210,6 +210,8 @@ def test_localdream_prompt_compaction_preserves_scene_details_under_token_budget
     compact = _compact_localdream_prompt(source, "scene_keyframe")
     assert "Taller de Mara" in compact
     assert "radio de su madre se enciende sola" in compact
+    assert "Environment background only" in compact
+    assert "anime" not in compact.lower()
     assert "Characters:" not in compact
     assert "Maintain original character model consistency" not in compact
     assert len(compact.split()) < 65
@@ -227,6 +229,8 @@ def test_localdream_sprite_prompt_keeps_character_identity_and_magenta_key():
     assert "mechón azul" in compact
     assert "ojos color ámbar" in compact
     assert "pure magenta background RGB 255 0 255" in compact
+    assert "anime" not in compact.lower()
+    assert "Full-body human character" in compact
     assert len(compact.split()) < 65
 
 
