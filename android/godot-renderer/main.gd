@@ -39,6 +39,10 @@ func _build_render_target() -> void:
     _viewport = SubViewport.new()
     _viewport.size = Vector2i(720, 1280)
     _viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    # Cinematic Mobile profile: crisp geometry edges without temporal ghosting.
+    _viewport.msaa_3d = Viewport.MSAA_2X
+    _viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+    _viewport.scaling_3d_scale = 1.0
     _viewport_container.add_child(_viewport)
 
     _world_root = Node3D.new()
@@ -258,14 +262,23 @@ func _create_lighting_and_camera(character: Node) -> void:
     environment.background_color = Color(0.025, 0.035, 0.055, 1.0)
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.76, 0.84)
-    environment.ambient_light_energy = 0.65
+    environment.ambient_light_energy = 0.72
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.0
+    environment.tonemap_white = 6.0
+    environment.adjustment_enabled = true
+    environment.adjustment_brightness = 1.0
+    environment.adjustment_contrast = 1.04
+    environment.adjustment_saturation = 1.05
     environment_node.environment = environment
     _world_root.add_child(environment_node)
 
     var key_light := DirectionalLight3D.new()
     key_light.rotation_degrees = Vector3(-32.0, -24.0, 0.0)
     key_light.light_energy = 1.8
-    key_light.shadow_enabled = false
+    key_light.shadow_enabled = true
+    key_light.shadow_bias = 0.04
+    key_light.shadow_normal_bias = 1.0
     _world_root.add_child(key_light)
 
     var fill_light := DirectionalLight3D.new()
@@ -273,6 +286,13 @@ func _create_lighting_and_camera(character: Node) -> void:
     fill_light.light_energy = 0.45
     fill_light.shadow_enabled = false
     _world_root.add_child(fill_light)
+
+    var rim_light := DirectionalLight3D.new()
+    rim_light.rotation_degrees = Vector3(-8.0, 205.0, 0.0)
+    rim_light.light_color = Color(0.72, 0.82, 1.0)
+    rim_light.light_energy = 0.8
+    rim_light.shadow_enabled = false
+    _world_root.add_child(rim_light)
 
     var camera := Camera3D.new()
     camera.fov = 35.0
@@ -284,12 +304,27 @@ func _create_lighting_and_camera(character: Node) -> void:
     _collect_mesh_bounds(character, bounds)
     var center := Vector3(0.0, 1.0, 0.0)
     var model_height := 1.8
+    var floor_y := 0.0
     if not bounds.is_empty():
         var merged := bounds[0]
         for index in range(1, bounds.size()):
             merged = merged.merge(bounds[index])
         center = merged.get_center()
         model_height = maxf(merged.size.y, 0.5)
+        floor_y = merged.position.y
+
+    # Neutral studio floor gives the character a visual anchor and receives the key shadow.
+    var floor_mesh := PlaneMesh.new()
+    floor_mesh.size = Vector2(30.0, 30.0)
+    var floor_material := StandardMaterial3D.new()
+    floor_material.albedo_color = Color(0.055, 0.065, 0.085, 1.0)
+    floor_material.roughness = 0.92
+    floor_mesh.material = floor_material
+    var floor_instance := MeshInstance3D.new()
+    floor_instance.mesh = floor_mesh
+    floor_instance.position = Vector3(center.x, floor_y - 0.015, center.z)
+    _world_root.add_child(floor_instance)
+
     camera.position = center + Vector3(0.0, model_height * 0.10, model_height * 2.8)
     camera.look_at(center, Vector3.UP)
     camera.current = true
