@@ -24,6 +24,12 @@ def _project(tmp_path):
     path = save_project(project, tmp_path / "series")
     production = path.parent / "episodes" / "episode-001" / "production"
     production.mkdir(parents=True)
+    (production / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [
+            {"scene_number": 1, "duration": 8, "background": "assets/scenes/scene-001.png", "layers": []},
+            {"scene_number": 2, "duration": 8, "background": "assets/scenes/scene-002.png", "layers": []},
+        ],
+    }), encoding="utf-8")
     return path, production
 
 
@@ -138,6 +144,12 @@ def test_episode_planner_validates_localdream_generated_path_approval_and_hash(t
         "approval_status": "approved", "sha256": digest,
     }
     _write_manifest(production, [row])
+    (production / "motion-manifest.json").write_text(json.dumps({
+        "scenes": [
+            {"scene_number": 1, "duration": 8, "background": "assets/scenes/actual-generated.png", "layers": []},
+            {"scene_number": 2, "duration": 8, "background": "assets/scenes/scene-002.png", "layers": []},
+        ],
+    }), encoding="utf-8")
 
     result = plan_episode_visual_methods(series_file, 1, report=_report())
     assert result["summary"]["planned"] == 1
