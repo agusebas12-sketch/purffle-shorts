@@ -114,7 +114,7 @@ def run_benchmark(
     video = package / "preview.mp4"
     if not video.is_file() or video.stat().st_size <= 0:
         raise RuntimeError("El render no produjo un MP4 válido.")
-    render_wall_seconds = time.perf_counter() - started
+    end_to_end_wall_seconds = time.perf_counter() - started
     metadata = _probe_video(video)
     expected_frames = round(float(duration) * fps)
     if metadata["codec"] != "h264":
@@ -143,7 +143,7 @@ def run_benchmark(
         },
         "measured": {
             **metadata,
-            "end_to_end_wall_seconds": round(render_wall_seconds, 4),
+            "end_to_end_wall_seconds": round(end_to_end_wall_seconds, 4),
             "sha256": digest,
             "video_path": str(video),
         },
