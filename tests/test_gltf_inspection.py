@@ -64,6 +64,25 @@ def test_reports_missing_facial_controls_without_claiming_lip_sync(tmp_path):
     assert report["facial_controls"]["has_morph_targets"] is False
 
 
+def test_generic_morph_targets_are_not_mistaken_for_lip_sync(tmp_path):
+    model = tmp_path / "generic-morphs.glb"
+    _write_glb(model, {
+        "nodes": [{"name": "Root"}],
+        "meshes": [{
+            "primitives": [{"targets": [{}, {}]}],
+            "extras": {"targetNames": ["muscleFlex", "bodyShape"]},
+        }],
+        "skins": [],
+        "animations": [],
+    })
+
+    report = inspect_glb(model)
+
+    assert report["facial_controls"]["has_morph_targets"] is True
+    assert report["facial_controls"]["mouth_morph_candidates"] == []
+    assert report["assessment"]["lip_sync_ready"] is False
+
+
 @pytest.mark.parametrize("data", [b"", b"not a glb", b"glTF" + struct.pack("<II", 1, 12)])
 def test_rejects_invalid_glb(tmp_path, data):
     model = tmp_path / "bad.glb"
