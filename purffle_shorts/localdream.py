@@ -54,34 +54,34 @@ def _compact_localdream_prompt(prompt: str, kind: str) -> str:
     """Remove legacy style boilerplate while keeping shot details and user-selected direction."""
     value = prompt.strip()
     value = re.sub(
-        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\\s*",
+        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\s*",
         "",
         value,
         flags=re.IGNORECASE,
     )
     value = re.sub(
-        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\\.?",
+        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\.?",
         "",
         value,
         flags=re.IGNORECASE,
     )
-    value = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Maintain original character model consistency\\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+Diseño anime original\\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\s+", " ", value).strip(" .")
+    value = re.sub(r"\s+Characters:\s*[^.]*?\s+Location:\s*", " Location: ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Maintain original character model consistency\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+Diseño anime original\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+", " ", value).strip(" .")
     if kind == "transparent_character_sprite":
         value = re.sub(
             r"Full-body isolated character cut-out,?|neutral standing pose,?|transparent background,?|solid magenta background,?|"
-            r"clean silhouette,?|no text,?|preserve exact model-sheet design\\.?",
+            r"clean silhouette,?|no text,?|preserve exact model-sheet design\.?",
             "",
             value,
             flags=re.IGNORECASE,
         )
-        value = re.sub(r"\\s+", " ", value).strip(" ,.")
+        value = re.sub(r"\s+", " ", value).strip(" ,.")
         suffix = (
             "Full-body human character, centered neutral standing pose, complete visible silhouette, "
-            "flat solid magenta background RGB 255 0 255, even lighting, no scenery, no text."
+            "flat pure magenta background RGB 255 0 255, even lighting, no scenery, no text."
         )
     elif kind == "scene_keyframe":
         suffix = (
