@@ -1,7 +1,7 @@
 """Generate a deterministic, synthetic diagnostic scene for the 2D rig renderer.
 
 The artwork is deliberately schematic: this validates rig mechanics and MP4 export,
-not anime art quality or production character design.
+not final art quality or production character design.
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ def _part(path: Path, size: tuple[int, int], draw_fn) -> None:
     image.save(path, format="PNG", optimize=True)
 
 
-def _make_art(directory: Path) -> None:
+def _make_art(directory: Path, width: int, height: int) -> None:
     directory.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (WIDTH, HEIGHT), "#18263b").save(directory / "background.png")
+    Image.new("RGB", (width, height), "#18263b").save(directory / "background.png")
     _part(directory / "torso.png", (100, 145), lambda d, s: (
         d.rounded_rectangle((12, 12, 88, 140), radius=18, fill="#3977a8", outline="#d9e8f2", width=4),
         d.line((50, 25, 50, 130), fill="#a8d4e8", width=3),
@@ -60,8 +60,17 @@ def _track(start: float, middle: float, end: float) -> list[dict]:
     ]
 
 
-def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
+def build_demo_package(
+    output_dir: str | Path, *, render: bool = True,
+    width: int = WIDTH, height: int = HEIGHT, fps: int = FPS, duration: float = DURATION,
+) -> Path:
     """Create assets and a valid manifest; optionally render a local MP4."""
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (width, height, fps)):
+        raise ValueError("width, height y fps deben ser enteros.")
+    if not 160 <= width <= 1920 or not 160 <= height <= 1920 or not 12 <= fps <= 30:
+        raise ValueError("Resolución o FPS fuera de los límites admitidos.")
+    if width % 2 or height % 2 or not isinstance(duration, (int, float)) or isinstance(duration, bool) or not 0.5 <= duration <= 30:
+        raise ValueError("Resolución par y duración de 0.5 a 30 segundos requeridas.")
     root = Path(output_dir).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     targets = [root / "background.png", root / "torso.png", root / "head.png",
@@ -69,10 +78,10 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
                root / "hair.png", root / "motion.json", root / "preview.mp4"]
     if any(path.exists() or path.is_symlink() for path in targets):
         raise FileExistsError("La carpeta de demo ya contiene archivos de salida; no se sobrescribirá.")
-    _make_art(root)
+    _make_art(root, width, height)
     neutral = _track(0, 0, 0)
     rig = {
-        "schema_version": 1, "width": WIDTH, "height": HEIGHT,
+        "schema_version": 1, "width": width, "height": height,
         "root_position": [0.5, 0.54],
         "nodes": [
             {"id": "torso", "parent": None, "image": "torso.png",
@@ -104,9 +113,9 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
         ],
     }
     manifest = {
-        "schema_version": 1, "width": WIDTH, "height": HEIGHT, "fps": FPS,
+        "schema_version": 1, "width": width, "height": height, "fps": fps,
         "scenes": [{
-            "duration": DURATION, "background": "background.png",
+            "duration": float(duration), "background": "background.png",
             "camera": {"keyframes": [
                 {"at": 0, "x": 0, "y": 0, "zoom": 1, "rotation": 0},
                 {"at": 1, "x": 0, "y": 0, "zoom": 1.04, "rotation": 0},
@@ -131,7 +140,7 @@ def build_demo_package(output_dir: str | Path, *, render: bool = True) -> Path:
                       scenes[0]["effects"], scenes[0]["background_parallax"])
         for progress in (0.0, 0.5, 1.0)
     ]
-    if any(frame.size != (WIDTH, HEIGHT) for frame in frames):
+    if any(frame.size != (width, height) for frame in frames):
         raise RuntimeError("La escena de diagnóstico generó dimensiones inesperadas.")
     if frames[0].tobytes() == frames[1].tobytes() or frames[1].tobytes() == frames[2].tobytes():
         raise RuntimeError("La escena de diagnóstico no produjo movimiento visible.")

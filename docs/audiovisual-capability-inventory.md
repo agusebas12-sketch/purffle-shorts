@@ -66,3 +66,14 @@ The low-level planner above accepts an explicit shot JSON. For real series work,
 This command reads the validated series/episode model and its production pack's `asset-manifest.json`. It rejects a manifest symlink, validates that each selected keyframe is a decodable image inside the production directory, and applies the correct approval contract: ordinary authored assets need an explicit approved status; Local Dream assets additionally need `approval_status=approved`, `generated_path`, and an intact SHA-256 matching the generated file. Pending, missing, malformed, tampered, or path-traversing assets are never treated as approved. It combines each scene's dialogue/motion direction with the verified capability inventory and returns a per-scene plan. Dialogue scenes try the dialogue renderer first, but that path remains blocked while its runtime/required assets are unverified; the planner may fall back only to a separately verified still-image method. It does not infer a 2D character rig from ordinary sprite/keyframe layers.
 
 The command is read-only, does not load environment credentials or initialize logging, and never generates media, changes manifests, or publishes. Exit status is 0 when every scene has a safe planned method, 1 when one or more scenes are blocked, and 2 for invalid input or missing project/production data. Human review remains mandatory.
+
+
+## Reproducible local render benchmark
+
+Run a short, deterministic portrait render on the device that will actually produce videos:
+
+    purffle-shorts series benchmark --output-dir /tmp/purffle-benchmark
+
+Defaults are 360×640 at 12 FPS for 3 seconds. The command creates a fresh synthetic 2D rig package, renders `preview.mp4` locally, validates it with FFprobe, extracts three sample frames, checks that visible pixel differences exist, and writes `benchmark-report.json`. The report records codec, dimensions, FPS, duration, frame count, file size, SHA-256, FFmpeg version, end-to-end wall time and frame-difference measurements. Use a new output directory for each run; existing assets and reports are never overwritten.
+
+This benchmark deliberately uses schematic generated artwork. It verifies the local rig/render/encode path and produces comparable measurements; it does **not** certify character-art quality, natural acting, audio quality, sustained device performance, peak memory or thermal behavior. Those require a representative creator-approved scene and review on the actual device. CI tests only the report logic with mocked FFmpeg/FFprobe; they never render media or call providers. No network service, hosted inference, model download, quota, upload or publication is used.
