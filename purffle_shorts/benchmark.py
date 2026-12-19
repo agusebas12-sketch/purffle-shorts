@@ -143,7 +143,7 @@ def run_benchmark(
         },
         "measured": {
             **metadata,
-            "render_wall_seconds": round(render_wall_seconds, 4),
+            "end_to_end_wall_seconds": round(render_wall_seconds, 4),
             "sha256": digest,
             "video_path": str(video),
         },
