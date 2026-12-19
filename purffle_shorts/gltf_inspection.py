@@ -184,7 +184,8 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
         "facial_controls": {
             "morph_target_names": sorted(set(morph_names)),
             "facial_name_candidates": facial_candidates,
-            "has_morph_targets": has_morph_targets,\n            "mouth_morph_candidates": mouth_morph_candidates,
+            "has_morph_targets": has_morph_targets,
+            "mouth_morph_candidates": mouth_morph_candidates,
             "has_jaw_bone_candidate": has_jaw_bone,
             "has_face_animation_channel": has_face_animation,
             "weights_animation_channels": weights_channels,
