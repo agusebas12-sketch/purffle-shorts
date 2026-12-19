@@ -40,7 +40,7 @@ def test_rejects_non_glb_and_existing_output(tmp_path):
 
 @pytest.mark.parametrize(
     ("width", "height"),
-    [(720, 720), (1280, 720), (100, 178), (800, 1422)],
+    [(720, 720), (1280, 720), (100, 178), (1200, 2133)],
 )
 def test_rejects_non_portrait_or_unsupported_resolution(tmp_path, width, height):
     model = _make_glb(tmp_path / "model.glb")
