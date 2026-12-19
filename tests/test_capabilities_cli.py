@@ -132,3 +132,21 @@ def test_plan_episode_command_is_registered_and_read_only(monkeypatch, tmp_path,
 
     assert main(["series", "plan-episode", "--series-file", str(series_file), "--number", "1"]) == 0
     assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_benchmark_command_is_registered_and_skips_environment_and_logging(
+    monkeypatch, tmp_path, capsys
+):
+    expected = {"benchmark": "synthetic_2d_rig_portrait", "publication_enabled": False}
+    monkeypatch.setattr("purffle_shorts.benchmark.run_benchmark", lambda *args, **kwargs: expected)
+    monkeypatch.setattr(
+        "purffle_shorts.cli.build_settings",
+        lambda args: pytest.fail("benchmark must not load environment settings"),
+    )
+    monkeypatch.setattr(
+        "purffle_shorts.cli.setup_logging",
+        lambda *args, **kwargs: pytest.fail("benchmark must not initialize logging"),
+    )
+
+    assert main(["series", "benchmark", "--output-dir", str(tmp_path / "out")]) == 0
+    assert json.loads(capsys.readouterr().out) == expected
