@@ -69,8 +69,8 @@ def _validate_inputs(
         raise GodotAndroidRenderError("FPS debe estar entre 1 y 30.")
     if not 0.5 <= float(duration) <= 30.0:
         raise GodotAndroidRenderError("La duración debe estar entre 0,5 y 30 segundos por trabajo.")
-    if width < 180 or width > 720 or height < 320 or height > 1280:
-        raise GodotAndroidRenderError("La resolución permitida es de 180x320 a 720x1280.")
+    if width < 180 or width > 1080 or height < 320 or height > 1920:
+        raise GodotAndroidRenderError("La resolución permitida es de 180x320 a 1080x1920.")
     if abs(width / height - 9 / 16) > 0.002:
         raise GodotAndroidRenderError("La salida debe mantener el formato vertical 9:16.")
 
@@ -198,7 +198,7 @@ def _run_ffmpeg_frame_encoder(
             "-preset",
             "veryfast",
             "-crf",
-            "18",
+            "16",
             "-pix_fmt",
             "yuv420p",
             "-movflags",
