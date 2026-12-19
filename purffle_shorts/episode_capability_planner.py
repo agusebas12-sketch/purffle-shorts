@@ -107,6 +107,7 @@ def _asset_records(production_dir: Path) -> tuple[dict[str, dict[str, Any]], dic
             if key in records:
                 record["approved"] = False
                 record["reason"] = "duplicate_manifest_path"
+                scene_keyframes.pop(("scene_keyframe", row.get("scene_number"), row.get("character_id")), None)
             records[key] = record
             if (
                 approved and record["reason"] is None
@@ -202,14 +203,19 @@ def _audio_preflight(
             speakers.add(speaker)
             dialogue_lines += 1
 
-    for scene_number, expected_lines in expected_dialogue.items():
+    cue_numbers = {
+        row.get("scene_number") for row in cues
+        if isinstance(row, dict) and isinstance(row.get("scene_number"), int)
+        and not isinstance(row.get("scene_number"), bool)
+    }
+    for scene_number in sorted(set(expected_dialogue) | cue_numbers):
         cue = next((row for row in cues if isinstance(row, dict) and row.get("scene_number") == scene_number), None)
         actual_lines = cue.get("dialogue", []) if isinstance(cue, dict) else []
         actual_pairs = [
             (line.get("character_id"), line.get("text"))
             for line in actual_lines if isinstance(line, dict)
         ] if isinstance(actual_lines, list) else []
-        if actual_pairs != expected_lines:
+        if actual_pairs != expected_dialogue.get(scene_number, []):
             cue_errors.append(f"scene_{scene_number}_audio_dialogue_does_not_match_screenplay")
 
     voice_checks = []
@@ -341,6 +347,31 @@ def plan_episode_visual_methods(
         else:
             references.append({"label": "motion_scene", "ready": False, "reason": "scene_missing_from_motion_manifest"})
         visual_inputs_ready = bool(references) and all(item["ready"] for item in references)
+        dialogue_speakers = sorted({
+            str(turn["character_id"])
+            for turn in shot["motion_intent"].get("speaker_turns", [])
+            if turn.get("character_id")
+        })
+        layers = motion_scene.get("layers", []) if motion_scene is not None else []
+        lip_sync_missing = []
+        for speaker in dialogue_speakers:
+            speaker_layer = next((
+                layer for layer in layers
+                if isinstance(layer, dict) and layer.get("character_id") == speaker
+            ), None)
+            variants = speaker_layer.get("variants", {}) if isinstance(speaker_layer, dict) else {}
+            if not isinstance(variants, dict) or "talk" not in variants or not ({"neutral", "idle"} & set(variants)):
+                lip_sync_missing.append(speaker)
+        lip_sync = {
+            "status": (
+                "not_required" if not dialogue_speakers
+                else "approximate_sprite_variants_ready" if not lip_sync_missing
+                else "unavailable_missing_talk_or_rest_variants"
+            ),
+            "speakers": dialogue_speakers,
+            "missing_speakers": lip_sync_missing,
+            "limitation": "Sprite-state lip sync is approximate; it is not phoneme-aligned.",
+        }
         preferences = []
         if shot["motion_intent"]["requires_lip_sync"]:
             preferences.append("dialogue_scene_render")
@@ -360,6 +391,7 @@ def plan_episode_visual_methods(
             "motion_manifest_scene_present": motion_scene is not None,
             "render_inputs": references,
             "visual_inputs_ready": visual_inputs_ready,
+            "lip_sync": lip_sync,
             "visual_method": plan,
             "evidence": {
                 "approved_scene_image": str(approved_keyframes[("scene_keyframe", scene_number, None)])
