@@ -1,4 +1,4 @@
-""""Read-only visual and audiovisual preflight for a real series episode."""
+"""Read-only visual and audiovisual preflight for a real series episode."""
 from __future__ import annotations
 
 import hashlib
@@ -96,11 +96,17 @@ def _asset_records(production_dir: Path) -> tuple[dict[str, dict[str, Any]], dic
                 if not isinstance(expected_hash, str) or len(expected_hash) != 64:
                     record["reason"] = "missing_sha256"
                 else:
-                    digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+                    try:
+                        digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+                    except OSError:
+                        digest = None
                     if digest != expected_hash:
                         record["reason"] = "sha256_mismatch"
             if not approved and record["reason"] is None:
                 record["reason"] = "not_approved"
+            if key in records:
+                record["approved"] = False
+                record["reason"] = "duplicate_manifest_path"
             records[key] = record
             if (
                 approved and record["reason"] is None
@@ -127,8 +133,16 @@ def _inspect_reference(root: Path, records: dict[str, dict[str, Any]], relative:
     return {"label": label, "path": relative, "resolved_path": str(candidate), "ready": True}
 
 
-def _audio_preflight(audio_plan_path: Path, production_root: Path, series_root: Path, expected_scenes: set[int]) -> dict[str, Any]:
+def _audio_preflight(
+    audio_plan_path: Path,
+    production_root: Path,
+    series_root: Path,
+    expected_scenes: set[int],
+    expected_dialogue: dict[int, list[tuple[str, str]]],
+) -> dict[str, Any]:
     """Validate dialogue-to-voice identity and reference WAVs without invoking TTS."""
+    if audio_plan_path.is_symlink():
+        return {"ready": False, "reason": "audio_plan_symlink_rejected", "dialogue_lines": 0, "voices": []}
     if not audio_plan_path.is_file():
         return {"ready": False, "reason": "audio_plan_missing", "dialogue_lines": 0, "voices": []}
     plan = _read_object(audio_plan_path, "audio-plan.json")
@@ -188,9 +202,23 @@ def _audio_preflight(audio_plan_path: Path, production_root: Path, series_root: 
             speakers.add(speaker)
             dialogue_lines += 1
 
+    for scene_number, expected_lines in expected_dialogue.items():
+        cue = next((row for row in cues if isinstance(row, dict) and row.get("scene_number") == scene_number), None)
+        actual_lines = cue.get("dialogue", []) if isinstance(cue, dict) else []
+        actual_pairs = [
+            (line.get("character_id"), line.get("text"))
+            for line in actual_lines if isinstance(line, dict)
+        ] if isinstance(actual_lines, list) else []
+        if actual_pairs != expected_lines:
+            cue_errors.append(f"scene_{scene_number}_audio_dialogue_does_not_match_screenplay")
+
     voice_checks = []
+    used_voice_ids: set[str] = set()
     for character_id in sorted(speakers):
         identity = registry_characters[character_id]
+        if identity["voice_id"] in used_voice_ids:
+            cue_errors.append(f"voice_identity_reused:{character_id}")
+        used_voice_ids.add(identity["voice_id"])
         relative = identity.get("reference_audio")
         reference = _safe_file(series_root, relative)
         valid_wav = False
@@ -340,8 +368,17 @@ def plan_episode_visual_methods(
             },
         })
 
+    expected_dialogue = {
+        int(scene.number): [
+            (str(line.get("character_id") or ""), str(line.get("text") or "").strip())
+            for line in (scene.dialogue or [])
+        ]
+        for scene in episode.scenes
+        if scene.dialogue
+    }
     audio = _audio_preflight(
-        output_dir / "audio-plan.json", output_dir, source.parent, set(motion_by_number),
+        output_dir / "audio-plan.json", output_dir, source.parent,
+        set(motion_by_number), expected_dialogue,
     )
     visual_ready = len(plans) == len(motion_by_number) and all(item["visual_inputs_ready"] for item in plans)
     return {
