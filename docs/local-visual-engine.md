@@ -2,7 +2,7 @@
 
 ## Estado y alcance
 
-Purffle sigue siendo la automatización que produce capítulos de anime verticales; Local Dream es solo un proveedor local de imágenes. Esta integración no convierte Local Dream en el producto ni añade una interfaz manual de producción.
+Purffle automatiza la producción audiovisual de vídeos verticales y no está ligado a un estilo visual único. Local Dream es solo un proveedor local opcional de imágenes; esta integración no convierte Local Dream en el producto ni añade una interfaz manual de producción.
 
 El primer proveedor operativo para Android es **Local Dream**, mediante su API HTTP de loopback. La integración sigue la [referencia HTTP oficial de Local Dream](https://ld.chino.icu/features/http-api). La aplicación debe estar abierta y el modelo seleccionado/cargado. El backend escucha en `127.0.0.1:8081`; la integración no permite hosts remotos y no descarga modelos, usa créditos ni contacta servicios cloud.
 
