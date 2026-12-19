@@ -21,9 +21,22 @@ Open `android/godot-renderer/project.godot` with Godot 4.8. Run the project on t
 - Mobile renderer;
 - Vulkan Android rendering driver;
 - portrait 9:16 viewport;
+- reusable `Cinematic Mobile v1` profile: 2x MSAA + SMAA, full-resolution 3D scale, filmic SDR tonemapping, restrained color grading, ambient/key/fill/rim lighting, and a neutral shadow-catching studio floor;
 - package identifier `com.purffle.godotrenderer` when exported as an APK.
 
-The Android export must include the INTERNET permission because the worker uses a loopback TCP socket. Keep the worker app open while Purffle submits a render job. The Python bridge first tries to connect to an already-running worker; it can also request Android to launch the exported package when `am` is available.
+The Android export must include the INTERNET permission because the worker uses a loopback TCP socket.
+
+## Cinematic Mobile v1 profile
+
+The worker applies a general-purpose portrait character look to each imported GLB without changing its source materials or animation:
+
+- 2x MSAA plus SMAA for cleaner geometry edges without temporal ghosting; 3D render scale remains 1.0 so the image is not internally downscaled.
+- Filmic tonemapping configured for Mobile SDR, with subtle contrast/saturation adjustments.
+- Soft ambient fill plus directional key, fill, and cool rim lights; only the key light casts real-time shadows to limit GPU cost.
+- A matte neutral studio floor is placed at the character bounds' feet so the subject is grounded and can receive the key shadow.
+- Camera framing is still derived from the imported mesh bounds and remains portrait 9:16.
+
+This is a rendering/presentation profile, not a model-quality generator: it cannot add missing facial detail, hair geometry, textures, rigging, or better animation to a low-detail GLB. The profile must be visually checked on the target Adreno device before being enabled for production. Mobile antialiasing and renderer trade-offs follow the [Godot 4.8 documentation](https://docs.godotengine.org/en/4.8/tutorials/3d/3d_antialiasing.html) and [renderer overview](https://docs.godotengine.org/en/4.8/tutorials/rendering/renderers.html). Keep the worker app open while Purffle submits a render job. The Python bridge first tries to connect to an already-running worker; it can also request Android to launch the exported package when `am` is available.
 
 ## Purffle command
 
