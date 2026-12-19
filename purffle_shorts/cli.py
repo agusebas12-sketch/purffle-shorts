@@ -610,6 +610,20 @@ def cmd_series_animate(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_render_scene(args, settings: Settings) -> int:
+    """Render measured in-character dialogue, rigged mouth motion and final MP4 offline."""
+    from .scene_pipeline import render_narrative_scene
+
+    output = Path(args.output)
+    result = render_narrative_scene(
+        args.audio_manifest, args.motion_manifest, output,
+    )
+    print(f"✔ Escena audiovisual renderizada: {result}")
+    print("Voces por personaje, timing medido, lip-sync aproximado por visemas y mux de audio/vídeo.")
+    print("Render local; sin proveedores remotos, sin publicación y sin subida.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -1283,6 +1297,16 @@ def build_parser() -> argparse.ArgumentParser:
     season_prod.add_argument("--directory")
     season_prod.add_argument("--env-file")
     season_prod.set_defaults(func=cmd_series_produce_season)
+
+    scene_render = series_sub.add_parser(
+        "render-scene",
+        help="synthesize each character voice, drive its rigged mouth and mux a scene offline",
+    )
+    scene_render.add_argument("--audio-manifest", required=True, help="Qwen3 character voice and dialogue manifest")
+    scene_render.add_argument("--motion-manifest", required=True, help="motion manifest with one rigged mouth per speaker")
+    scene_render.add_argument("--output", required=True, help="final MP4 path; existing files are never overwritten")
+    scene_render.add_argument("--env-file")
+    scene_render.set_defaults(func=cmd_series_render_scene)
 
     sa = series_sub.add_parser("animate", help="animate supplied transparent character PNG layers offline")
     sa.add_argument("--manifest", required=True, help="JSON motion manifest with backgrounds, sprites and keyframes")
