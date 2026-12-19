@@ -203,6 +203,36 @@ def build_settings(args: argparse.Namespace) -> Settings:
     return s
 
 
+def cmd_series_capabilities(args, settings: Settings) -> int:
+    """Show implemented audiovisual paths without starting or contacting providers."""
+    from .capabilities import capability_report
+
+    report = capability_report()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    print("Inventario audiovisual · solo lectura · sin sondeos de red")
+    runtime = report["runtime"]
+    for name, available in runtime.items():
+        print(f"  {name}: {'disponible' if available else 'no encontrado'}")
+    labels = {
+        "ready": "disponible en este entorno",
+        "blocked_missing_runtime": "bloqueado: falta runtime local",
+        "implemented_requires_authored_assets": "implementado: requiere recursos preparados",
+        "optional_external_runtime_not_probed": "opcional: servicio externo no comprobado",
+        "experimental_separate_pull_request": "experimental: PR separada, no integrada en esta rama",
+        "experimental_disabled_not_production_ready": "experimental: remoto deshabilitado",
+    }
+    print("\nMétodos:")
+    for item in report["capabilities"]:
+        print(f"- {item['id']}: {labels.get(item['status'], item['status'])}")
+        print(f"  Ejecución: {item['execution']} · Coste: {item['cost']}")
+        for limitation in item["limitations"]:
+            print(f"  Límite: {limitation}")
+    print("\nPolítica: local/offline por defecto; sin descargas automáticas, generación remota ni publicación.")
+    return 0
+
+
 def cmd_series_write(args, settings: Settings) -> int:
     """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
     from .llm import LLM
@@ -1127,6 +1157,10 @@ def build_parser() -> argparse.ArgumentParser:
     si.add_argument("--output", help="project root (default: DATA_PATH/series)")
     si.add_argument("--env-file")
     si.set_defaults(func=cmd_series_init)
+    caps = series_sub.add_parser("capabilities", help="inspect available audiovisual methods without contacting providers")
+    caps.add_argument("--json", action="store_true", help="print the complete capability inventory as JSON")
+    caps.add_argument("--env-file")
+    caps.set_defaults(func=cmd_series_capabilities)
     sl = series_sub.add_parser("list", help="list saved series projects")
     sl.add_argument("--directory")
     sl.add_argument("--env-file")
