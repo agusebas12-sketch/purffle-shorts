@@ -105,3 +105,27 @@ def test_planner_rejects_malformed_preferences():
 
     with pytest.raises(ValueError, match="preferred_methods"):
         plan_visual_method({"preferred_methods": [], "assets": {}})
+
+
+def test_planner_ignores_unknown_preferences_and_uses_next_valid_method():
+    report = capability_report(
+        which=lambda name: f"/usr/bin/{name}" if name in {"ffmpeg", "ffprobe"} else None,
+        find_spec=lambda name: object() if name == "PIL" else None,
+    )
+
+    plan = plan_visual_method(
+        {
+            "preferred_methods": [
+                "not_a_real_method",
+                "still_image_camera_motion",
+            ],
+            "assets": {"approved_still": True},
+        },
+        report=report,
+    )
+
+    assert plan["status"] == "planned"
+    assert plan["selected_method"] == "still_image_camera_motion"
+    assert plan["rejected_preferences"] == [
+        {"method": "not_a_real_method", "reason": "not_in_capability_inventory"}
+    ]

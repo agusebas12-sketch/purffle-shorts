@@ -84,3 +84,26 @@ def test_read_only_series_commands_skip_environment_and_logging(
         )
         assert main(["series", "plan-shot", "--manifest", str(manifest)]) == 1
     assert capsys.readouterr().out
+
+
+def test_plan_shot_uses_current_directory_when_purffle_home_is_set(
+    monkeypatch, tmp_path, capsys
+):
+    current = tmp_path / "current"
+    configured = tmp_path / "configured"
+    current.mkdir()
+    configured.mkdir()
+    manifest = current / "shot.json"
+    manifest.write_text(
+        json.dumps({"preferred_methods": ["still_image_camera_motion"], "assets": {"approved_still": True}}),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(current)
+    monkeypatch.setenv("PURFFLE_HOME", str(configured))
+    monkeypatch.setattr(
+        "purffle_shorts.capabilities.plan_visual_method",
+        lambda shot: {"status": "blocked", "selected_method": None},
+    )
+
+    assert main(["series", "plan-shot", "--manifest", "shot.json"]) == 1
+    assert capsys.readouterr().out

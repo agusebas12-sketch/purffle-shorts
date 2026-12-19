@@ -208,8 +208,8 @@ def plan_visual_method(
     assets = shot.get("assets", {})
     if not isinstance(preferred, list) or not preferred:
         raise ValueError("preferred_methods must be a non-empty list")
-    if any(not isinstance(item, str) or item not in _METHOD_ASSETS for item in preferred):
-        raise ValueError("preferred_methods contains an unknown method")
+    if any(not isinstance(item, str) for item in preferred):
+        raise ValueError("preferred_methods must contain only method names")
     if len(set(preferred)) != len(preferred):
         raise ValueError("preferred_methods must not contain duplicates")
     if not isinstance(assets, dict) or any(

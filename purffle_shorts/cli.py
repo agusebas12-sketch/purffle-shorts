@@ -1383,9 +1383,6 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "command", None):
         parser.print_help()
         return 0
-    home = os.getenv("PURFFLE_HOME")
-    if home:
-        os.chdir(Path(home).expanduser())
     read_only_series_command = (
         args.command == "series"
         and getattr(args, "series_command", None) in {"capabilities", "plan-shot"}
@@ -1394,6 +1391,9 @@ def main(argv: list[str] | None = None) -> int:
         # Diagnostics must not load .env, parse credentials, or initialize logging.
         s = None
     else:
+        home = os.getenv("PURFFLE_HOME")
+        if home:
+            os.chdir(Path(home).expanduser())
         try:
             s = build_settings(args)
         except ConfigError as e:
