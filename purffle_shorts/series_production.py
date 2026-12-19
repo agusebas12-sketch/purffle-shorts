@@ -496,16 +496,22 @@ def produce_episode(
         except Exception as exc:
             raise SeriesProductionError(f"No se pudo verificar el MP4 final con FFprobe: {exc}") from exc
         _validate_rendered_episode(media_info, float(timing["duration"]))
-        # An atomic hard-link publishes the already-validated file without ever
-        # replacing an existing destination, including a concurrent creator.
+        # Exclusive creation is supported by Android shared storage as well
+        # as ordinary filesystems; unlike hard links it does not depend on the
+        # destination filesystem implementing link(2). Never truncate a file
+        # created by another process between the preflight and this point.
         try:
-            os.link(temporary_output, output_path)
+            with temporary_output.open("rb") as source, output_path.open("xb") as destination:
+                shutil.copyfileobj(source, destination)
+                destination.flush()
+                os.fsync(destination.fileno())
         except FileExistsError:
             raise SeriesProductionError(
                 f"El vídeo de salida apareció durante el render y se ha conservado: {output_path}"
             ) from None
         except OSError as exc:
+            output_path.unlink(missing_ok=True)
             raise SeriesProductionError(
-                f"No se pudo publicar el MP4 validado sin sobrescribir archivos: {exc}"
+                f"No se pudo guardar el MP4 validado sin sobrescribir archivos: {exc}"
             ) from exc
     return output_path
