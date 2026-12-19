@@ -10,6 +10,7 @@ from PIL import Image
 
 from purffle_shorts.godot_android import (
     GodotAndroidRenderError,
+    _validate_facial_timeline,
     render_android_scene,
 )
 
@@ -122,3 +123,32 @@ def test_local_protocol_streams_png_frames_into_mp4(tmp_path):
     assert result.frames_rendered == 2
     assert result.animation == "Walk"
     assert result.gpu_name == "Test Adapter"
+
+
+
+def test_facial_timeline_accepts_ordered_viseme_cues():
+    cues = _validate_facial_timeline(
+        [
+            {"start": 0.0, "end": 0.12, "viseme": "M"},
+            {"start": 0.12, "end": 0.3, "viseme": "A", "weight": 0.8},
+        ],
+        1.0,
+    )
+    assert cues[0]["viseme"] == "M"
+    assert cues[1]["weight"] == 0.8
+
+
+@pytest.mark.parametrize(
+    "cues",
+    [
+        [{"start": -0.1, "end": 0.2, "viseme": "A"}],
+        [{"start": 0.2, "end": 0.1, "viseme": "A"}],
+        [{"start": 0.0, "end": 1.1, "viseme": "A"}],
+        [{"start": 0.0, "end": 0.2, "viseme": "UNKNOWN"}],
+        [{"start": 0.0, "end": 0.2, "viseme": "A", "weight": 1.1}],
+        [{"start": 0.2, "end": 0.4, "viseme": "A"}, {"start": 0.1, "end": 0.3, "viseme": "E"}],
+    ],
+)
+def test_facial_timeline_rejects_invalid_cues(cues):
+    with pytest.raises(GodotAndroidRenderError):
+        _validate_facial_timeline(cues, 1.0)
