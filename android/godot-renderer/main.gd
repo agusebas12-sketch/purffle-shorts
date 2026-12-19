@@ -31,7 +31,9 @@ func _ready() -> void:
 func _build_render_target() -> void:
     _viewport_container = SubViewportContainer.new()
     _viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _viewport_container.stretch = true
+    # Keep the SubViewport at the requested render resolution; stretching it to
+    # the phone's display size makes the returned PNG dimensions incorrect.
+    _viewport_container.stretch = false
     add_child(_viewport_container)
 
     _viewport = SubViewport.new()
