@@ -115,7 +115,8 @@ def test_plan_episode_command_is_registered_and_read_only(monkeypatch, tmp_path,
     series_file.write_text("{}", encoding="utf-8")
     expected = {
         "summary": {"planned": 1, "blocked": 0, "total": 1},
-        "mode": "read_only_episode_plan",
+        "production_readiness": {"inputs_ready": True},
+        "mode": "read_only_episode_production_preflight",
     }
     monkeypatch.setattr(
         "purffle_shorts.episode_capability_planner.plan_episode_visual_methods",
