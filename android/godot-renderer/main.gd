@@ -1,5 +1,7 @@
 extends Control
 
+const FacialAnimation = preload("res://facial_animation.gd")
+
 const PORT := 43171
 const MAX_REQUEST_BYTES := 70 * 1024 * 1024
 const MAX_ASSET_BYTES := 48 * 1024 * 1024
@@ -170,6 +172,19 @@ func _handle_job(job: Dictionary) -> void:
         return
     _world_root.add_child(character)
 
+    var facial_targets := FacialAnimation.collect_targets(character)
+    var facial_timeline: Array = job.get("facial_timeline", [])
+    if typeof(job.get("facial_timeline", [])) != TYPE_ARRAY:
+        await _fail_job("La línea temporal facial debe ser una lista de cues.")
+        return
+    for cue in facial_timeline:
+        if typeof(cue) != TYPE_DICTIONARY or not cue.has("start") or not cue.has("end") or not cue.has("viseme"):
+            await _fail_job("Cada cue facial debe incluir start, end y viseme.")
+            return
+        if float(cue["start"]) < 0.0 or float(cue["end"]) <= float(cue["start"]):
+            await _fail_job("Los tiempos de los cues faciales no son válidos.")
+            return
+
     var animation_player := _find_animation_player(character)
     var animation_names := PackedStringArray()
     if animation_player != null:
@@ -197,6 +212,8 @@ func _handle_job(job: Dictionary) -> void:
         "renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "mobile")),
         "animation_names": animation_names,
         "selected_animation": selected_animation,
+        "facial_mesh_count": facial_targets.size(),
+        "facial_cue_count": facial_timeline.size(),
         "frame_count": frame_count,
         "width": width,
         "height": height
@@ -216,6 +233,7 @@ func _handle_job(job: Dictionary) -> void:
         if animation_player != null and not selected_animation.is_empty():
             var animation_time := fposmod(float(frame_index) / float(fps), animation_length)
             animation_player.seek(animation_time, true)
+        FacialAnimation.apply_timeline(facial_targets, facial_timeline, float(frame_index) / float(fps))
         await RenderingServer.frame_post_draw
 
         var image := _viewport.get_texture().get_image()
