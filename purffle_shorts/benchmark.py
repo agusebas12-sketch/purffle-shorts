@@ -27,8 +27,8 @@ def _probe_video(path: Path) -> dict:
     result = subprocess.run(
         [
             executable, "-v", "error", "-count_frames", "-select_streams", "v:0",
-            "-show_entries", "stream=codec_name,width,height,avg_frame_rate,nb_read_frames,duration",
-            "-show_entries", "format=duration,size", "-of", "json", str(path),
+            "-show_entries", "stream=codec_name,width,height,avg_frame_rate,nb_read_frames,duration:format=duration,size",
+            "-of", "json", str(path),
         ],
         capture_output=True, text=True, check=False,
     )
