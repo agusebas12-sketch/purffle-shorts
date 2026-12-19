@@ -263,9 +263,11 @@ func _create_lighting_and_camera(character: Node) -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.76, 0.84)
     environment.ambient_light_energy = 0.72
+    environment.ambient_light_sky_contribution = 0.0
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     environment.tonemap_exposure = 1.0
-    environment.tonemap_white = 6.0
+    # Mobile SDR clamps this reference to 2.0 or lower.
+    environment.tonemap_white = 2.0
     environment.adjustment_enabled = true
     environment.adjustment_brightness = 1.0
     environment.adjustment_contrast = 1.04
