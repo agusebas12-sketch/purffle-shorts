@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "series": "el-ultimo-color-del-cielo",
+  "approval": {
+    "status": "creator_approved_visual_direction",
+    "scope": "character_identity_and_visual_direction_reference_only",
+    "approved_in_chat": true,
+    "date": "2026-12-19"
+  },
+  "style": {
+    "label": "realistic_digital_cinematic",
+    "anime_style": false,
+    "target": "credible stylized digital humans with natural proportions, expressive faces, believable clothing materials, and restrained cinematic lighting",
+    "palette": ["cool urban blue", "warm amber practical light", "muted burgundy", "deep navy"]
+  },
+  "characters": {
+    "mara": {
+      "identity": "young woman with dark shoulder-length hair and blue streaks, blue hooded jacket, dark practical clothing, fingerless gloves, focused and emotionally restrained expression"
+    },
+    "teo": {
+      "identity": "teenage boy with curly dark brown hair, burgundy hoodie, dark shirt, backpack, headphones around neck, alert and sensitive expression"
+    },
+    "continuity": "Preserve the same facial identity, hair, clothing palette, body proportions, and accessories across shots and episodes."
+  },
+  "reference_image": {
+    "path": "production/series/el-ultimo-color-del-cielo/references/visual-direction/mara-teo-stairwell-reference.webp",
+    "format": "webp",
+    "width": 160,
+    "height": 200,
+    "sha256": "4f73a4158e60050ca4c582915b61e57f394b45457434aed737febe07fb486b06",
+    "provenance": "ChatGPT image generation, creator accepted in conversation",
+    "role": "character and lighting reference; not a production background or sprite"
+  },
+  "production_status": {
+    "approved_scene_backgrounds": 0,
+    "approved_character_sprites": 0,
+    "mouth_variants": "not_created",
+    "motion_rigs": "not_created",
+    "preflight_eligible": false,
+    "reason": "A single flattened reference image cannot be used as separate scene backgrounds, transparent character layers, rigged sprites, or lip-sync mouth states."
+  },
+  "next_assets": [
+    "Mara consistent character turnaround and transparent full-body sprite",
+    "Teo consistent character turnaround and transparent full-body sprite",
+    "Mara talk/rest mouth states",
+    "Teo talk/rest mouth states",
+    "Three separate scene backgrounds matching the screenplay",
+    "Approved motion and camera staging for each scene"
+  ],
+  "safety": {
+    "production_manifests_unchanged": true,
+    "approved_audio_unchanged": true,
+    "screenplay_unchanged": true,
+    "publication_enabled": false
+  }
+}
