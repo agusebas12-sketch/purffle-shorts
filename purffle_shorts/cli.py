@@ -261,7 +261,7 @@ def cmd_series_plan_episode(args, settings: Settings) -> int:
         print(f"No se pudo planificar el episodio: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if result["summary"]["blocked"] == 0 else 1
+    return 0 if result["production_readiness"]["inputs_ready"] else 1
 
 
 def cmd_series_benchmark(args, settings: Settings) -> int:
