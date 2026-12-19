@@ -76,6 +76,29 @@ The CLI accepts the same cues from a JSON file:
 
 Pass it with `--facial-timeline visemes.json` alongside `--audio dialogue.wav`. These example timings are illustrative only; they are not aligned to a real recording.
 
+### Spanish dialogue audio → visemes (offline)
+
+For a known Spanish transcript, Purffle can build a first-pass mouth timeline against the **measured duration of the local audio file**. No speech or transcript is sent to a remote service:
+
+```bash
+purffle-shorts series render-godot \\
+  --model /path/to/character.glb \\
+  --duration 8 --audio dialogue.wav \\
+  --dialogue-text dialogue.txt \\
+  --output scene-with-dialogue.mp4
+```
+
+This maps Spanish spelling to broad mouth shapes (vowels, closed lips, F/V, L, S/CH, N/R), distributes them across the audio duration, and leaves rests around punctuation. It is an approximate grapheme-based alignment, **not phoneme recognition**; coarticulation, speaking rate and pauses inside words are not measured. For better timing, provide a JSON array with one measured word interval per transcript word:
+
+```json
+[
+  {"word": "Hola", "start": 0.32, "end": 0.78},
+  {"word": "mundo", "start": 0.91, "end": 1.55}
+]
+```
+
+Add `--word-timings word-times.json` to use those timestamps. Times are seconds relative to the beginning of the audio; words must match the transcript in order and intervals must not overlap. These timestamps can come from a local forced aligner or be authored/reviewed. Without them, the deterministic estimate is suitable for a first visual test, not a claim of accurate phoneme-level lip sync. `--dialogue-text` requires `--audio` and cannot be combined with `--facial-timeline`.
+
 **Important boundary:** this is a viseme playback controller, not a speech recognizer or phoneme aligner. Purffle must still produce accurate cue timestamps from the final synthesized dialogue audio (or accept authored timestamps). The current preset weights are generic starting values and require visual calibration on Sophia on the Realme before being considered production-ready. Facial expressions, gaze, blink scheduling, body-action blending and multi-shot 40/60-second assembly remain separate follow-up work. The original GLB is read-only and never rewritten.
 
 ## Current validation boundary
