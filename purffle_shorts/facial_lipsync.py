@@ -56,7 +56,7 @@ def _word_visemes(word: str) -> list[tuple[str, float]]:
             result.append(("R", 0.82))
         elif char in "ñn":
             result.append(("N", 0.78))
-        elif char in "c k q g j y d t":
+        elif char in "ckqgjydt":
             result.append(("N", 0.72))
         else:
             result.append(("N", 0.72))
@@ -125,7 +125,6 @@ def build_spanish_viseme_timeline(
     duration = float(duration)
     tokens = _TOKEN_RE.findall(text)
     words = [token for token in tokens if token[0].isalpha()]
-    punctuation_count = sum(1 for token in tokens if not token[0].isalpha())
     if not words:
         raise FacialLipSyncError("El texto no contiene palabras pronunciables.")
 
@@ -148,10 +147,6 @@ def build_spanish_viseme_timeline(
     if measured:
         intervals = [(item["start"], item["end"]) for item in measured]
     else:
-        pause_budget = min(available * 0.16, punctuation_count * 0.10)
-        speaking_budget = max(0.05, available - pause_budget)
-        totals = [sum(weighting for _, weighting in items) for items in phonetics]
-        total = sum(totals)
         pauses = []
         word_positions = [index for index, token in enumerate(tokens) if token[0].isalpha()]
         for left, right in zip(word_positions, word_positions[1:]):
