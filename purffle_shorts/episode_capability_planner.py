@@ -28,7 +28,7 @@ def _approved_asset_paths(production_dir: Path) -> dict[tuple[str, int | None, s
 
     approved: dict[tuple[str, int | None, str | None], Path] = {}
     root = production_dir.resolve()
-    for collection, expected_kind in (("scenes", "scene_keyframe"), ("characters", "transparent_character_sprite")):
+    for collection, expected_kind in (("scenes", "scene_keyframe"),):
         rows = manifest.get(collection, [])
         if not isinstance(rows, list):
             raise ValueError(f"asset-manifest.json: {collection} debe ser una lista.")
@@ -72,6 +72,8 @@ def plan_episode_visual_methods(
     approved = _approved_asset_paths(output_dir)
     guide = style_guide(project)
     direction = build_episode_shot_plan(project, episode, guide)
+    if not direction["shots"]:
+        raise ValueError(f"El episodio {episode.number} no contiene escenas para planificar.")
     inventory = report if report is not None else capability_report()
     plans = []
     for shot in direction["shots"]:
@@ -80,13 +82,12 @@ def plan_episode_visual_methods(
         preferences = []
         if shot["motion_intent"]["requires_lip_sync"]:
             preferences.append("dialogue_scene_render")
-        preferences.extend(["still_image_camera_motion", "source_media_assembly"])
+        preferences.append("still_image_camera_motion")
         plan = plan_visual_method(
             {
                 "preferred_methods": preferences,
                 "assets": {
                     "approved_still": still_exists,
-                    "source_media": False,
                 },
             },
             report=inventory,
