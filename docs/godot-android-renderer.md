@@ -65,6 +65,17 @@ The Android worker now discovers imported GLTF blend shapes on every `MeshInstan
 
 The Python bridge accepts `facial_timeline=[{"start":0.0,"end":0.12,"viseme":"M"},{"start":0.12,"end":0.28,"viseme":"A","weight":0.8}]` in `render_android_scene(...)`. Cues must be ordered, non-overlapping is recommended, bounded by the shot duration, and use weights from 0 to 1. The renderer applies short eased transitions at cue edges.
 
+The CLI accepts the same cues from a JSON file:
+```json
+[
+  {"start": 0.00, "end": 0.12, "viseme": "M"},
+  {"start": 0.12, "end": 0.28, "viseme": "A", "weight": 0.8},
+  {"start": 0.28, "end": 0.44, "viseme": "O"}
+]
+```
+
+Pass it with `--facial-timeline visemes.json` alongside `--audio dialogue.wav`. These example timings are illustrative only; they are not aligned to a real recording.
+
 **Important boundary:** this is a viseme playback controller, not a speech recognizer or phoneme aligner. Purffle must still produce accurate cue timestamps from the final synthesized dialogue audio (or accept authored timestamps). The current preset weights are generic starting values and require visual calibration on Sophia on the Realme before being considered production-ready. Facial expressions, gaze, blink scheduling, body-action blending and multi-shot 40/60-second assembly remain separate follow-up work. The original GLB is read-only and never rewritten.
 
 ## Current validation boundary
