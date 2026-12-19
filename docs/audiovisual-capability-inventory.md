@@ -3,9 +3,9 @@
 Run:
 
     purffle-shorts series capabilities
-    purffle-shorts series capabilities --json
+    purffle-shorts series capabilities --json\n    purffle-shorts series plan-shot --manifest shot-plan.json
 
-This command is a read-only inventory. It checks only local executable/module availability (FFmpeg, FFprobe and Pillow). It does not open Android apps, probe loopback services, call hosted APIs, reserve provider quota, generate media, download models or publish.
+The inventory command is read-only. It checks only local executable/module availability (FFmpeg, FFprobe and Pillow). It does not open Android apps, probe loopback services, call hosted APIs, reserve provider quota, generate media, download models or publish.
 
 ## Capability states
 
@@ -36,3 +36,25 @@ The report distinguishes available=true, false and null:
 ## Safety and quality
 
 Local/offline is the default. Remote generation requires explicit per-run approval and a verified cost/quota limit. Model downloads are never automatic. Asset approval, visual/audio review and explicit publication approval remain separate gates. A passing inventory or unit test is not a quality benchmark; representative output must be rendered and reviewed on the actual device.
+
+
+## Deterministic shot planning
+
+The plan-shot command reads a JSON manifest and returns a plan; it does not render or generate anything. Example:
+
+    {
+      "preferred_methods": [
+        "layered_2d_rig_animation",
+        "still_image_camera_motion",
+        "source_media_assembly"
+      ],
+      "assets": {
+        "approved_2d_rig": true,
+        "approved_still": true,
+        "source_media": false
+      }
+    }
+
+Asset flags must be explicit booleans. A missing flag is treated as unconfirmed. The planner respects the preference order but selects a method only when its capability is positively available and all method-specific assets are confirmed. Unknown/unprobed and disabled methods are rejected, not attempted. A blocked plan exits with status 1; malformed input exits with status 2. A successful plan exits with status 0. No provider is started and no media is created.
+
+The planner is intentionally conservative: it does not yet infer assets from episode manifests or choose a creative method from scene semantics. That integration is a later milestone.
