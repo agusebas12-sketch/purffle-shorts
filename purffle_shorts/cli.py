@@ -1176,11 +1176,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="select a shot method from verified capabilities and confirmed assets without generating media",
     )
     plan_shot.add_argument("--manifest", required=True, help="JSON with preferred_methods and boolean assets")
-    plan_shot.add_argument("--env-file")
     plan_shot.set_defaults(func=cmd_series_plan_shot)
     caps = series_sub.add_parser("capabilities", help="inspect available audiovisual methods without contacting providers")
     caps.add_argument("--json", action="store_true", help="print the complete capability inventory as JSON")
-    caps.add_argument("--env-file")
     caps.set_defaults(func=cmd_series_capabilities)
     sl = series_sub.add_parser("list", help="list saved series projects")
     sl.add_argument("--directory")
@@ -1388,13 +1386,21 @@ def main(argv: list[str] | None = None) -> int:
     home = os.getenv("PURFFLE_HOME")
     if home:
         os.chdir(Path(home).expanduser())
-    try:
-        s = build_settings(args)
-    except ConfigError as e:
-        print(f"Setting problem: {e}", file=sys.stderr)
-        return 2
-    # MCP speaks JSON-RPC on stdout, so its logs go to stderr.
-    setup_logging(s, getattr(args, "verbose", False), sys.stderr if args.command == "mcp" else None)
+    read_only_series_command = (
+        args.command == "series"
+        and getattr(args, "series_command", None) in {"capabilities", "plan-shot"}
+    )
+    if read_only_series_command:
+        # Diagnostics must not load .env, parse credentials, or initialize logging.
+        s = None
+    else:
+        try:
+            s = build_settings(args)
+        except ConfigError as e:
+            print(f"Setting problem: {e}", file=sys.stderr)
+            return 2
+        # MCP speaks JSON-RPC on stdout, so its logs go to stderr.
+        setup_logging(s, getattr(args, "verbose", False), sys.stderr if args.command == "mcp" else None)
     try:
         return args.func(args, s)
     except KeyboardInterrupt:
