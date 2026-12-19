@@ -247,6 +247,23 @@ def cmd_series_plan_shot(args, settings: Settings) -> int:
     return 0 if plan["status"] == "planned" else 1
 
 
+def cmd_series_plan_episode(args, settings: Settings) -> int:
+    """Build a read-only per-scene plan from a real series file and approved assets."""
+    from .episode_capability_planner import plan_episode_visual_methods
+
+    try:
+        result = plan_episode_visual_methods(
+            args.series_file,
+            args.number,
+            production_dir=args.production_dir,
+        )
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"No se pudo planificar el episodio: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result["summary"]["blocked"] == 0 else 1
+
+
 def cmd_series_write(args, settings: Settings) -> int:
     """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
     from .llm import LLM
@@ -1180,6 +1197,14 @@ def build_parser() -> argparse.ArgumentParser:
     caps = series_sub.add_parser("capabilities", help="inspect available audiovisual methods without contacting providers")
     caps.add_argument("--json", action="store_true", help="print the complete capability inventory as JSON")
     caps.set_defaults(func=cmd_series_capabilities)
+    plan_episode = series_sub.add_parser(
+        "plan-episode",
+        help="plan each episode scene from its series file and explicitly approved local assets (read-only)",
+    )
+    plan_episode.add_argument("--series-file", required=True, help="path to the validated series.json")
+    plan_episode.add_argument("--number", type=int, required=True, help="episode number")
+    plan_episode.add_argument("--production-dir", help="production pack directory (default: adjacent episode production folder)")
+    plan_episode.set_defaults(func=cmd_series_plan_episode)
     sl = series_sub.add_parser("list", help="list saved series projects")
     sl.add_argument("--directory")
     sl.add_argument("--env-file")
@@ -1385,7 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     read_only_series_command = (
         args.command == "series"
-        and getattr(args, "series_command", None) in {"capabilities", "plan-shot"}
+        and getattr(args, "series_command", None) in {"capabilities", "plan-shot", "plan-episode"}
     )
     if read_only_series_command:
         # Diagnostics must not load .env, parse credentials, or initialize logging.
