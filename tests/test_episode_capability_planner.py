@@ -193,7 +193,7 @@ def test_episode_preflight_connects_motion_assets_audio_plan_and_qwen3_reference
     series_file, production = _project(tmp_path)
     background_1 = _write_image(production / "assets/scenes/scene-001.png")
     background_2 = _write_image(production / "assets/scenes/scene-002.png")
-    sprite = _write_image(production / "assets/characters/ana.png")
+    _write_image(production / "assets/characters/ana.png")
     _write_manifest(production, [
         {"kind": "scene_keyframe", "scene_number": 1, "status": "approved",
          "suggested_path": "assets/scenes/scene-001.png"},
