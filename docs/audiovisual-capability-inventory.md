@@ -58,4 +58,11 @@ The plan-shot command reads a JSON manifest and returns a plan; it does not rend
 
 Asset flags must be explicit booleans. A missing flag is treated as unconfirmed. The planner respects the preference order but selects a method only when its capability is positively available and all method-specific assets are confirmed. Unknown/unprobed and disabled methods are rejected, not attempted. A blocked plan exits with status 1; malformed input exits with status 2. A successful plan exits with status 0. No provider is started and no media is created.
 
-The planner is intentionally conservative: it does not yet infer assets from episode manifests or choose a creative method from scene semantics. That integration is a later milestone.
+The low-level planner above accepts an explicit shot JSON. For real series work, use the episode-aware command:
+
+    purffle-shorts series plan-episode --series-file /path/to/series.json --number 1
+    purffle-shorts series plan-episode --series-file /path/to/series.json --number 1 --production-dir /path/to/episode/production
+
+This command reads the validated series/episode model and its production pack's `asset-manifest.json`. It selects only scene keyframes whose manifest status (or approval_status) is exactly `approved` and whose file exists inside the production directory. Pending, missing, malformed, or path-traversing asset paths are never treated as approved. It combines each scene's dialogue/motion direction with the verified capability inventory and returns a per-scene plan. Dialogue scenes try the dialogue renderer first, but that path remains blocked while its runtime/required assets are unverified; the planner may fall back only to a separately verified still-image method. It does not infer a 2D character rig from ordinary sprite/keyframe layers.
+
+The command is read-only, does not load environment credentials or initialize logging, and never generates media, changes manifests, or publishes. Exit status is 0 when every scene has a safe planned method, 1 when one or more scenes are blocked, and 2 for invalid input or missing project/production data. Human review remains mandatory.
