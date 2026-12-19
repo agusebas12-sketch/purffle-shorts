@@ -107,3 +107,28 @@ def test_plan_shot_uses_current_directory_when_purffle_home_is_set(
 
     assert main(["series", "plan-shot", "--manifest", "shot.json"]) == 1
     assert capsys.readouterr().out
+
+
+
+def test_plan_episode_command_is_registered_and_read_only(monkeypatch, tmp_path, capsys):
+    series_file = tmp_path / "series.json"
+    series_file.write_text("{}", encoding="utf-8")
+    expected = {
+        "summary": {"planned": 1, "blocked": 0, "total": 1},
+        "mode": "read_only_episode_plan",
+    }
+    monkeypatch.setattr(
+        "purffle_shorts.episode_capability_planner.plan_episode_visual_methods",
+        lambda *args, **kwargs: expected,
+    )
+    monkeypatch.setattr(
+        "purffle_shorts.cli.build_settings",
+        lambda args: pytest.fail("plan-episode must not load environment settings"),
+    )
+    monkeypatch.setattr(
+        "purffle_shorts.cli.setup_logging",
+        lambda *args, **kwargs: pytest.fail("plan-episode must not initialize logging"),
+    )
+
+    assert main(["series", "plan-episode", "--series-file", str(series_file), "--number", "1"]) == 0
+    assert json.loads(capsys.readouterr().out) == expected
