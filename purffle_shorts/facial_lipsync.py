@@ -6,7 +6,10 @@ recognition: callers may provide measured word timestamps to improve alignment.
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import unicodedata
+from pathlib import Path
 from typing import Any
 
 _TOKEN_RE = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+|[,;:.!?…]")
@@ -59,6 +62,27 @@ def _word_visemes(word: str) -> list[tuple[str, float]]:
             result.append(("N", 0.72))
         i += 1
     return result
+
+
+def probe_audio_duration(audio_path: str | Path, *, ffprobe: str | None = None) -> float:
+    """Read the real audio duration locally with FFprobe."""
+    path = Path(audio_path).expanduser().resolve()
+    if not path.is_file():
+        raise FacialLipSyncError(f"No existe el audio para sincronizar: {path}")
+    binary = ffprobe or shutil.which("ffprobe")
+    if not binary:
+        raise FacialLipSyncError("FFprobe es necesario para medir la duración del audio local.")
+    result = subprocess.run(
+        [binary, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    try:
+        duration = float(result.stdout.strip())
+    except (TypeError, ValueError) as exc:
+        raise FacialLipSyncError("FFprobe no pudo medir la duración del audio.") from exc
+    if result.returncode or not 0.1 <= duration <= 900:
+        raise FacialLipSyncError("La duración del audio está fuera del rango permitido o FFprobe falló.")
+    return duration
 
 
 def _validate_word_timings(word_timings: list[dict[str, Any]], duration: float) -> list[dict[str, Any]]:
@@ -128,6 +152,21 @@ def build_spanish_viseme_timeline(
         speaking_budget = max(0.05, available - pause_budget)
         totals = [sum(weighting for _, weighting in items) for items in phonetics]
         total = sum(totals)
+        pauses = []
+        word_positions = [index for index, token in enumerate(tokens) if token[0].isalpha()]
+        for left, right in zip(word_positions, word_positions[1:]):
+            between = tokens[left + 1:right]
+            pause = 0.0
+            if any(token in {",", ";", ":"} for token in between):
+                pause = 0.045
+            if any(token in {".", "!", "?", "…"} for token in between):
+                pause = 0.095
+            pauses.append(pause)
+        pause_scale = min(1.0, available * 0.16 / max(sum(pauses), 0.001))
+        pauses = [pause * pause_scale for pause in pauses]
+        speaking_budget = max(0.05, available - sum(pauses))
+        totals = [sum(weighting for _, weighting in items) for items in phonetics]
+        total = sum(totals)
         cursor = speech_start
         intervals = []
         for index, amount in enumerate(totals):
@@ -135,18 +174,7 @@ def build_spanish_viseme_timeline(
             intervals.append((cursor, cursor + span))
             cursor += span
             if index < len(words) - 1:
-                # Small pause at commas/semicolons and a longer pause at sentence ends.
-                between = tokens[tokens.index(words[index]) + 1:tokens.index(words[index + 1])]
-                pause = 0.0
-                if any(token in {",", ";", ":"} for token in between):
-                    pause = 0.045
-                if any(token in {".", "!", "?", "…"} for token in between):
-                    pause = 0.095
-                cursor += pause
-        # Normalize tiny floating-point drift to the declared speaking budget.
-        if intervals:
-            last_start, last_end = intervals[-1]
-            intervals[-1] = (last_start, min(speech_end, last_end))
+                cursor += pauses[index]
 
     cues: list[dict[str, Any]] = []
     for items, (word_start, word_end) in zip(phonetics, intervals, strict=True):
