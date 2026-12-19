@@ -264,6 +264,22 @@ def cmd_series_plan_episode(args, settings: Settings) -> int:
     return 0 if result["summary"]["blocked"] == 0 else 1
 
 
+def cmd_series_benchmark(args, settings: Settings) -> int:
+    """Render a deterministic local sample and report measured MP4 properties."""
+    from .benchmark import run_benchmark
+
+    try:
+        result = run_benchmark(
+            args.output_dir, width=args.width, height=args.height,
+            fps=args.fps, duration=args.duration,
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"No se pudo completar el benchmark audiovisual: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_series_write(args, settings: Settings) -> int:
     """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
     from .llm import LLM
@@ -1205,6 +1221,16 @@ def build_parser() -> argparse.ArgumentParser:
     plan_episode.add_argument("--number", type=int, required=True, help="episode number")
     plan_episode.add_argument("--production-dir", help="production pack directory (default: adjacent episode production folder)")
     plan_episode.set_defaults(func=cmd_series_plan_episode)
+    benchmark = series_sub.add_parser(
+        "benchmark",
+        help="render a synthetic local portrait sample and measure the MP4 export (no providers or publishing)",
+    )
+    benchmark.add_argument("--output-dir", required=True, help="new/empty output folder; existing assets are never overwritten")
+    benchmark.add_argument("--width", type=int, default=360)
+    benchmark.add_argument("--height", type=int, default=640)
+    benchmark.add_argument("--fps", type=int, default=12)
+    benchmark.add_argument("--duration", type=float, default=3.0)
+    benchmark.set_defaults(func=cmd_series_benchmark)
     sl = series_sub.add_parser("list", help="list saved series projects")
     sl.add_argument("--directory")
     sl.add_argument("--env-file")
