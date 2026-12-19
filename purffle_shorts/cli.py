@@ -438,6 +438,35 @@ def cmd_series_render(args, settings: Settings) -> int:
 
 
 
+
+def cmd_series_inspect_gltf(args, settings: Settings) -> int:
+    """Inspect a GLB character rig and facial animation metadata without rendering."""
+    from .gltf_inspection import inspect_glb
+
+    report = inspect_glb(args.model)
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output:
+        destination = Path(args.output).expanduser()
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(f"No se sobrescribirá el informe existente: {destination}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(rendered + "\\n", encoding="utf-8")
+        print(f"✔ Auditoría GLB guardada: {destination}")
+    if args.json or not args.output:
+        print(rendered)
+    else:
+        face = report["facial_controls"]
+        assessment = report["assessment"]
+        print(
+            f"Nodos: {report['node_count']} · mallas: {len(report['meshes'])} · "
+            f"skeletons: {len(report['skins'])} · animaciones: {len(report['animations'])}"
+        )
+        print(f"Controles faciales candidatos: {', '.join(face['facial_name_candidates']) or 'ninguno'}")
+        print(f"Listo para lip-sync (solo por metadatos): {'sí, requiere prueba visual' if assessment['lip_sync_ready'] else 'no detectado'}")
+    return 0
+
+
+
 def cmd_series_audio(args, settings: Settings) -> int:
     """Create character dialogue, music and SFX soundtrack from a local manifest."""
     from .audio import render_dialogue_audio
@@ -1212,6 +1241,14 @@ def build_parser() -> argparse.ArgumentParser:
     plan_shot.set_defaults(func=cmd_series_plan_shot)
     caps = series_sub.add_parser("capabilities", help="inspect available audiovisual methods without contacting providers")
     caps.add_argument("--json", action="store_true", help="print the complete capability inventory as JSON")
+    inspect_gltf = series_sub.add_parser(
+        "inspect-gltf",
+        help="inspect a character GLB for skeleton, facial controls and animation tracks (read-only)",
+    )
+    inspect_gltf.add_argument("--model", required=True, help="path to a local GLB character model")
+    inspect_gltf.add_argument("--json", action="store_true", help="print the complete report as JSON")
+    inspect_gltf.add_argument("--output", help="write the report to a new JSON file; never overwrites")
+    inspect_gltf.set_defaults(func=cmd_series_inspect_gltf)
     caps.set_defaults(func=cmd_series_capabilities)
     plan_episode = series_sub.add_parser(
         "plan-episode",
