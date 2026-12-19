@@ -195,6 +195,21 @@ def test_produce_episode_never_overwrites_an_existing_output(tmp_path: Path, mon
     assert output.read_bytes() == b"creator-approved-video"
     assert list(output.parent.iterdir()) == [output]
 
+
+
+def test_produce_episode_rejects_dangling_output_symlink(tmp_path: Path):
+    _package(tmp_path)
+    output = tmp_path / "renders" / "episode.mp4"
+    output.parent.mkdir(parents=True)
+    target = output.parent / "missing-target.mp4"
+    output.symlink_to(target)
+
+    with pytest.raises(SeriesProductionError, match="ya existe y no se sobrescribirá"):
+        produce_episode(tmp_path, output)
+
+    assert output.is_symlink()
+    assert not target.exists()
+
 def test_produce_episode_requires_production_pack_files(tmp_path: Path):
     with pytest.raises(SeriesProductionError, match="Faltan archivos"):
         produce_episode(tmp_path, tmp_path / "episode.mp4")
