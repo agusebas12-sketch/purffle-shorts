@@ -336,7 +336,10 @@ def produce_episode(
     if format != "short":
         raise SeriesProductionError("Purffle solo produce capítulos cortos verticales (9:16).")
     root = Path(production_dir).expanduser().resolve()
-    output_path = Path(output_path).expanduser().resolve()
+    requested_output = Path(output_path).expanduser()
+    # Resolve the parent but preserve the leaf so a dangling symlink is still
+    # detected as an existing destination rather than followed on creation.
+    output_path = requested_output.parent.resolve() / requested_output.name
     if output_path.exists() or output_path.is_symlink():
         raise SeriesProductionError(
             f"El vídeo de salida ya existe y no se sobrescribirá: {output_path}"
