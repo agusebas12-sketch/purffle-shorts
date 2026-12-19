@@ -1,6 +1,8 @@
 import json
 
-from purffle_shorts.cli import build_parser, cmd_series_capabilities
+import pytest
+
+from purffle_shorts.cli import build_parser, cmd_series_capabilities, main
 
 
 def test_series_capabilities_command_is_registered_and_prints_json(monkeypatch, capsys):
@@ -44,3 +46,41 @@ def test_plan_shot_command_returns_one_when_no_method_is_safe(monkeypatch, tmp_p
 
     assert args.func(args, None) == 1
     assert json.loads(capsys.readouterr().out)["status"] == "blocked"
+
+
+@pytest.mark.parametrize("command", ["capabilities", "plan-shot"])
+def test_read_only_series_commands_skip_environment_and_logging(
+    monkeypatch, tmp_path, command, capsys
+):
+    monkeypatch.setattr(
+        "purffle_shorts.cli.build_settings",
+        lambda args: pytest.fail("read-only command must not load environment settings"),
+    )
+    monkeypatch.setattr(
+        "purffle_shorts.cli.setup_logging",
+        lambda *args, **kwargs: pytest.fail("read-only command must not initialize logging"),
+    )
+    if command == "capabilities":
+        monkeypatch.setattr(
+            "purffle_shorts.capabilities.capability_report",
+            lambda: {
+                "schema_version": 1,
+                "mode": "read_only_no_provider_probes",
+                "runtime": {},
+                "capabilities": [],
+                "policy": {},
+            },
+        )
+        assert main(["series", "capabilities", "--json"]) == 0
+    else:
+        manifest = tmp_path / "shot.json"
+        manifest.write_text(
+            json.dumps({"preferred_methods": ["still_image_camera_motion"], "assets": {}}),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            "purffle_shorts.capabilities.plan_visual_method",
+            lambda shot: {"status": "blocked", "selected_method": None},
+        )
+        assert main(["series", "plan-shot", "--manifest", str(manifest)]) == 1
+    assert capsys.readouterr().out
