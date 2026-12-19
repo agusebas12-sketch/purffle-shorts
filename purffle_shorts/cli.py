@@ -233,6 +233,20 @@ def cmd_series_capabilities(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_plan_shot(args, settings: Settings) -> int:
+    """Plan a shot using only verified capabilities and explicitly confirmed assets."""
+    from .capabilities import plan_visual_method
+
+    try:
+        shot = json.loads(Path(args.manifest).expanduser().read_text(encoding="utf-8"))
+        plan = plan_visual_method(shot)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        print(f"No se pudo planificar el plano: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(plan, ensure_ascii=False, indent=2))
+    return 0 if plan["status"] == "planned" else 1
+
+
 def cmd_series_write(args, settings: Settings) -> int:
     """Write a complete scene-by-scene screenplay; local model by default, remote only by opt-in."""
     from .llm import LLM
@@ -1157,6 +1171,13 @@ def build_parser() -> argparse.ArgumentParser:
     si.add_argument("--output", help="project root (default: DATA_PATH/series)")
     si.add_argument("--env-file")
     si.set_defaults(func=cmd_series_init)
+    plan_shot = series_sub.add_parser(
+        "plan-shot",
+        help="select a shot method from verified capabilities and confirmed assets without generating media",
+    )
+    plan_shot.add_argument("--manifest", required=True, help="JSON with preferred_methods and boolean assets")
+    plan_shot.add_argument("--env-file")
+    plan_shot.set_defaults(func=cmd_series_plan_shot)
     caps = series_sub.add_parser("capabilities", help="inspect available audiovisual methods without contacting providers")
     caps.add_argument("--json", action="store_true", help="print the complete capability inventory as JSON")
     caps.add_argument("--env-file")
