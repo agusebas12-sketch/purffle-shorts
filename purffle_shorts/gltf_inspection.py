@@ -161,6 +161,11 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
         if any(hint in name.lower() for hint in _FACIAL_HINTS)
     })
     has_morph_targets = any(item["morph_target_count"] for item in mesh_reports)
+    mouth_morph_candidates = sorted({
+        name for name in morph_names
+        if any(hint in name.lower() for hint in ("mouth", "lip", "viseme", "phoneme", "jaw"))
+    })
+    has_mouth_control = bool(mouth_morph_candidates) or has_jaw_bone
     has_face_animation = bool(weights_channels) or any(
         any(hint in (item["node"] or "").lower() for hint in _FACIAL_HINTS)
         for report in animation_reports for item in report["channels"]
@@ -179,7 +184,7 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
         "facial_controls": {
             "morph_target_names": sorted(set(morph_names)),
             "facial_name_candidates": facial_candidates,
-            "has_morph_targets": has_morph_targets,
+            "has_morph_targets": has_morph_targets,\n            "mouth_morph_candidates": mouth_morph_candidates,
             "has_jaw_bone_candidate": has_jaw_bone,
             "has_face_animation_channel": has_face_animation,
             "weights_animation_channels": weights_channels,
@@ -188,7 +193,7 @@ def inspect_glb(path: str | Path) -> dict[str, Any]:
         "assessment": {
             "body_rig_present": bool(skin_reports),
             "body_animation_present": bool(animations),
-            "lip_sync_ready": bool(has_morph_targets or has_jaw_bone),
+            "lip_sync_ready": has_mouth_control,
             "lip_sync_note": (
                 "Hay controles faciales candidatos; falta comprobarlos visualmente y mapear visemas."
                 if has_morph_targets or has_jaw_bone
