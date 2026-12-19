@@ -46,12 +46,12 @@ purffle-shorts series render-godot \
   --animation Walk \
   --duration 8 \
   --fps 24 \
-  --width 720 \
-  --height 1280 \
+  --width 1080 \
+  --height 1920 \
   --output output/scene.mp4
 ```
 
-Optional `--audio path/to/scene.wav` muxes a soundtrack after video rendering. The first implementation renders at most 30 seconds per job (900 frames), up to 720x1280, 30 FPS, and 48 MiB per GLB. Longer episodes should be rendered as independently validated shots and assembled by Purffle's existing FFmpeg pipeline.
+Optional `--audio path/to/scene.wav` muxes a soundtrack after video rendering. The first implementation renders at most 30 seconds per job (900 frames), up to 1080x1920, 30 FPS, and 48 MiB per GLB. Longer episodes should be rendered as independently validated shots and assembled by Purffle's existing FFmpeg pipeline.
 
 If the worker is already running inside the Godot Android Editor, use `--no-launch` to skip the APK launch attempt:
 
