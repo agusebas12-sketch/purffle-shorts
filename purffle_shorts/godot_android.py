@@ -32,6 +32,45 @@ class GodotAndroidRenderError(RuntimeError):
     """The native Android renderer did not produce a valid scene video."""
 
 
+SUPPORTED_VISEMES = {
+    "REST", "SIL", "A", "E", "I", "O", "U", "M", "B", "P",
+    "F", "V", "L", "S", "CH", "N", "R",
+}
+
+
+def _validate_facial_timeline(
+    timeline: list[dict] | None, duration: float
+) -> list[dict]:
+    """Validate time-coded viseme cues without inferring phonemes from audio."""
+    if timeline is None:
+        return []
+    if not isinstance(timeline, list) or len(timeline) > 10_000:
+        raise GodotAndroidRenderError("La línea temporal facial debe ser una lista de hasta 10000 cues.")
+    validated: list[dict] = []
+    previous_start = -1.0
+    for cue in timeline:
+        if not isinstance(cue, dict):
+            raise GodotAndroidRenderError("Cada cue facial debe ser un objeto JSON.")
+        try:
+            start = float(cue["start"])
+            end = float(cue["end"])
+            viseme = str(cue["viseme"]).upper()
+            weight = float(cue.get("weight", 1.0))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GodotAndroidRenderError("Cada cue facial requiere start, end y viseme válidos.") from exc
+        if not (0.0 <= start < end <= float(duration) + 0.001):
+            raise GodotAndroidRenderError("Los tiempos faciales deben estar dentro de la duración del plano.")
+        if start < previous_start:
+            raise GodotAndroidRenderError("Los cues faciales deben estar ordenados por start.")
+        if viseme not in SUPPORTED_VISEMES:
+            raise GodotAndroidRenderError(f"Visema no compatible: {viseme}")
+        if not 0.0 <= weight <= 1.0:
+            raise GodotAndroidRenderError("El peso de cada cue facial debe estar entre 0 y 1.")
+        validated.append({"start": start, "end": end, "viseme": viseme, "weight": weight})
+        previous_start = start
+    return validated
+
+
 @dataclass(frozen=True)
 class GodotAndroidRenderResult:
     output: Path
@@ -295,6 +334,7 @@ def render_android_scene(
     width: int = 720,
     height: int = 1280,
     audio_path: str | Path | None = None,
+    facial_timeline: list[dict] | None = None,
     host: str = DEFAULT_HOST,
     port: int = DEFAULT_PORT,
     timeout: int = 900,
@@ -306,6 +346,7 @@ def render_android_scene(
     model, output, model_bytes, frame_count, audio = _validate_inputs(
         model_path, output_path, duration, fps, width, height, audio_path
     )
+    validated_facial_timeline = _validate_facial_timeline(facial_timeline, duration)
     if not 1 <= int(port) <= 65535 or timeout < 1:
         raise GodotAndroidRenderError("Puerto o timeout no válido.")
     ffmpeg_bin = ffmpeg or shutil.which("ffmpeg")
@@ -320,6 +361,7 @@ def render_android_scene(
         "asset_name": model.name,
         "asset_base64": base64.b64encode(model_bytes).decode("ascii"),
         "animation": animation,
+        "facial_timeline": validated_facial_timeline,
         "duration": float(duration),
         "fps": fps,
         "width": width,
