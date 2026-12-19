@@ -17,3 +17,30 @@ def test_series_capabilities_command_is_registered_and_prints_json(monkeypatch, 
     assert args.func is cmd_series_capabilities
     assert args.func(args, None) == 0
     assert json.loads(capsys.readouterr().out) == report
+
+
+def test_plan_shot_command_reads_manifest_and_prints_plan(monkeypatch, tmp_path, capsys):
+    manifest = tmp_path / "shot.json"
+    manifest.write_text(
+        json.dumps({"preferred_methods": ["still_image_camera_motion"], "assets": {"approved_still": True}}),
+        encoding="utf-8",
+    )
+    expected = {"status": "planned", "selected_method": "still_image_camera_motion"}
+    monkeypatch.setattr("purffle_shorts.capabilities.plan_visual_method", lambda shot: expected)
+    args = build_parser().parse_args(["series", "plan-shot", "--manifest", str(manifest)])
+
+    assert args.func(args, None) == 0
+    assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_plan_shot_command_returns_one_when_no_method_is_safe(monkeypatch, tmp_path, capsys):
+    manifest = tmp_path / "shot.json"
+    manifest.write_text(json.dumps({"preferred_methods": ["local_image_generation"], "assets": {}}), encoding="utf-8")
+    monkeypatch.setattr(
+        "purffle_shorts.capabilities.plan_visual_method",
+        lambda shot: {"status": "blocked", "selected_method": None},
+    )
+    args = build_parser().parse_args(["series", "plan-shot", "--manifest", str(manifest)])
+
+    assert args.func(args, None) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "blocked"
