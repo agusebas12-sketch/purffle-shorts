@@ -1473,7 +1473,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     isolated_series_command = (
         args.command == "series"
-        and getattr(args, "series_command", None) in {"capabilities", "plan-shot", "plan-episode", "benchmark"}
+        and getattr(args, "series_command", None) in {"capabilities", "plan-shot", "plan-episode", "benchmark", "inspect-gltf"}
     )
     if isolated_series_command:
         # Local diagnostics and benchmark runs must not load .env, parse credentials, or initialize logging.
