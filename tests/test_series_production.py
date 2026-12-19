@@ -140,6 +140,8 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
         return Path(output)
 
     def fake_mux(command, **kwargs):
+        assert "-n" in command
+        assert "-y" not in command
         Path(command[-1]).write_bytes(b"final-mp4")
         return SimpleNamespace(returncode=0, stderr="")
 
@@ -172,6 +174,41 @@ def test_produce_episode_connects_animation_audio_and_final_mux_in_vertical_form
     assert not list(tmp_path.glob(".motion-render-*.json"))
     assert not list(tmp_path.glob(".audio-render-*.json"))
 
+
+
+
+def test_produce_episode_never_overwrites_an_existing_output(tmp_path: Path, monkeypatch):
+    _package(tmp_path)
+    output = tmp_path / "renders" / "approved-episode.mp4"
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"creator-approved-video")
+
+    import purffle_shorts.audio as audio
+
+    def unexpected_audio(*args, **kwargs):
+        raise AssertionError("No debe sintetizar audio si el destino ya existe.")
+
+    monkeypatch.setattr(audio, "render_dialogue_audio", unexpected_audio)
+    with pytest.raises(SeriesProductionError, match="ya existe y no se sobrescribirá"):
+        produce_episode(tmp_path, output)
+
+    assert output.read_bytes() == b"creator-approved-video"
+    assert list(output.parent.iterdir()) == [output]
+
+
+
+def test_produce_episode_rejects_dangling_output_symlink(tmp_path: Path):
+    _package(tmp_path)
+    output = tmp_path / "renders" / "episode.mp4"
+    output.parent.mkdir(parents=True)
+    target = output.parent / "missing-target.mp4"
+    output.symlink_to(target)
+
+    with pytest.raises(SeriesProductionError, match="ya existe y no se sobrescribirá"):
+        produce_episode(tmp_path, output)
+
+    assert output.is_symlink()
+    assert not target.exists()
 
 def test_produce_episode_requires_production_pack_files(tmp_path: Path):
     with pytest.raises(SeriesProductionError, match="Faltan archivos"):

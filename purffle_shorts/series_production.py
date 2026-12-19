@@ -8,8 +8,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -334,7 +336,14 @@ def produce_episode(
     if format != "short":
         raise SeriesProductionError("Purffle solo produce capítulos cortos verticales (9:16).")
     root = Path(production_dir).expanduser().resolve()
-    output_path = Path(output_path).expanduser().resolve()
+    requested_output = Path(output_path).expanduser()
+    # Resolve the parent but preserve the leaf so a dangling symlink is still
+    # detected as an existing destination rather than followed on creation.
+    output_path = requested_output.parent.resolve() / requested_output.name
+    if output_path.exists() or output_path.is_symlink():
+        raise SeriesProductionError(
+            f"El vídeo de salida ya existe y no se sobrescribirá: {output_path}"
+        )
     required = {
         "assets": root / "asset-manifest.json",
         "motion": root / "motion-manifest.json",
@@ -431,19 +440,25 @@ def produce_episode(
         )
     motion_data["width"], motion_data["height"] = 720, 1280
     motion_data.setdefault("fps", 24)
-    render_manifest = root / f".motion-render-{format}.json"
-    audio_manifest = build_audio_manifest(
-        required["audio"], required["motion"], root / f".audio-render-{format}.json",
-    )
-    timing_manifest = root / f".audio-timing-{format}.json"
     from .audio import render_dialogue_audio
     from .motion import render_motion_manifest
 
-    work = root / "renders"
-    work.mkdir(parents=True, exist_ok=True)
-    silent_video = work / f".{output_path.stem}-{format}-silent.mp4"
-    soundtrack = work / f".{output_path.stem}-{format}-audio.mp3"
-    try:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    # Keep every intermediate private to this run. Concurrent renders of the
+    # same episode must not share manifests, timing files or temporary media.
+    with tempfile.TemporaryDirectory(
+        prefix=f".{output_path.stem}-{format}-", dir=output_path.parent,
+    ) as temporary_dir:
+        work = Path(temporary_dir)
+        render_manifest = work / "motion-render.json"
+        audio_manifest = build_audio_manifest(
+            required["audio"], required["motion"], work / "audio-render.json",
+        )
+        timing_manifest = work / "audio-timing.json"
+        silent_video = work / "scene-silent.mp4"
+        soundtrack = work / "soundtrack.mp3"
+        temporary_output = work / "episode-final.mp4"
+
         # Synthesize and measure dialogue first; the resulting shared timeline
         # becomes authoritative for both animation and soundtrack rendering.
         render_dialogue_audio(
@@ -466,23 +481,37 @@ def produce_episode(
         render_motion_manifest(render_manifest, silent_video)
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
-            raise SeriesProductionError("FFmpeg no está instalado; no se puede combinar vídeo y audio.")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+            raise SeriesProductionError("FFmpeg no está instalado; no se puede combinar el episodio.")
         result = subprocess.run(
-            [ffmpeg, "-y", "-loglevel", "error", "-i", str(silent_video), "-i", str(soundtrack),
+            [ffmpeg, "-n", "-loglevel", "error", "-i", str(silent_video), "-i", str(soundtrack),
              "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-             "-shortest", "-movflags", "+faststart", str(output_path)],
+             "-shortest", "-movflags", "+faststart", str(temporary_output)],
             capture_output=True, text=True, check=False,
         )
-        if result.returncode or not output_path.is_file() or output_path.stat().st_size == 0:
+        if result.returncode or not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise SeriesProductionError("FFmpeg no pudo combinar el episodio: " + result.stderr[-1200:])
         from . import ffmpeg as media_ffmpeg
         try:
-            media_info = media_ffmpeg.probe(output_path)
+            media_info = media_ffmpeg.probe(temporary_output)
         except Exception as exc:
             raise SeriesProductionError(f"No se pudo verificar el MP4 final con FFprobe: {exc}") from exc
         _validate_rendered_episode(media_info, float(timing["duration"]))
-    finally:
-        for temporary in (silent_video, soundtrack, render_manifest, audio_manifest, timing_manifest):
-            temporary.unlink(missing_ok=True)
+        # Exclusive creation is supported by Android shared storage as well
+        # as ordinary filesystems; unlike hard links it does not depend on the
+        # destination filesystem implementing link(2). Never truncate a file
+        # created by another process between the preflight and this point.
+        try:
+            with temporary_output.open("rb") as source, output_path.open("xb") as destination:
+                shutil.copyfileobj(source, destination)
+                destination.flush()
+                os.fsync(destination.fileno())
+        except FileExistsError:
+            raise SeriesProductionError(
+                f"El vídeo de salida apareció durante el render y se ha conservado: {output_path}"
+            ) from None
+        except OSError as exc:
+            output_path.unlink(missing_ok=True)
+            raise SeriesProductionError(
+                f"No se pudo guardar el MP4 validado sin sobrescribir archivos: {exc}"
+            ) from exc
     return output_path
