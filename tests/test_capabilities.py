@@ -1,4 +1,6 @@
-from purffle_shorts.capabilities import capability_report
+import pytest
+
+from purffle_shorts.capabilities import capability_report, plan_visual_method
 
 
 def test_capability_report_is_read_only_and_describes_local_paths():
@@ -54,7 +56,6 @@ def test_2d_motion_requires_ffmpeg_and_pillow_but_not_ffprobe():
 
 
 def test_planner_selects_only_verified_method_with_confirmed_assets():
-    from purffle_shorts.capabilities import plan_visual_method
 
     report = capability_report(
         which=lambda name: f"/usr/bin/{name}" if name in {"ffmpeg", "ffprobe"} else None,
@@ -100,7 +101,6 @@ def test_planner_blocks_unverified_providers_and_missing_assets():
 
 
 def test_planner_rejects_malformed_preferences():
-    import pytest
     from purffle_shorts.capabilities import plan_visual_method
 
     with pytest.raises(ValueError, match="preferred_methods"):
