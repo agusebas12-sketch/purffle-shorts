@@ -1434,12 +1434,12 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "command", None):
         parser.print_help()
         return 0
-    read_only_series_command = (
+    isolated_series_command = (
         args.command == "series"
-        and getattr(args, "series_command", None) in {"capabilities", "plan-shot", "plan-episode"}
+        and getattr(args, "series_command", None) in {"capabilities", "plan-shot", "plan-episode", "benchmark"}
     )
-    if read_only_series_command:
-        # Diagnostics must not load .env, parse credentials, or initialize logging.
+    if isolated_series_command:
+        # Local diagnostics and benchmark runs must not load .env, parse credentials, or initialize logging.
         s = None
     else:
         home = os.getenv("PURFFLE_HOME")
