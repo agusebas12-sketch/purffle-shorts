@@ -730,6 +730,58 @@ def cmd_series_render_scene(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_render_godot(args, settings: Settings) -> int:
+    """Render a short 3D GLB scene on the native Android Godot worker."""
+    from .godot_android import render_android_scene
+
+    facial_timeline = None
+    if args.facial_timeline and args.dialogue_text:
+        raise ValueError("Usa --facial-timeline o --dialogue-text, no ambos.")
+    if args.facial_timeline:
+        timeline_path = Path(args.facial_timeline).expanduser()
+        facial_timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
+        if not isinstance(facial_timeline, list):
+            raise ValueError("--facial-timeline debe contener un array JSON de cues.")
+    elif args.dialogue_text:
+        if not args.audio:
+            raise ValueError("--dialogue-text necesita --audio para sincronizar la voz real.")
+        from .facial_lipsync import build_spanish_viseme_timeline, probe_audio_duration
+
+        transcript = Path(args.dialogue_text).expanduser().read_text(encoding="utf-8")
+        word_timings = None
+        if args.word_timings:
+            word_timings = json.loads(Path(args.word_timings).expanduser().read_text(encoding="utf-8"))
+            if not isinstance(word_timings, list):
+                raise ValueError("--word-timings debe contener un array JSON de palabras.")
+        audio_duration = min(args.duration, probe_audio_duration(args.audio))
+        facial_timeline = build_spanish_viseme_timeline(
+            transcript, audio_duration, word_timings=word_timings,
+        )
+        alignment = "palabras medidas" if word_timings else "estimación por texto y duración real del audio"
+        print(f"Sincronización facial: {len(facial_timeline)} cues · {alignment} · {audio_duration:.2f} s")
+
+    result = render_android_scene(
+        args.model,
+        args.output,
+        animation=args.animation or "",
+        duration=args.duration,
+        fps=args.fps,
+        width=args.width,
+        height=args.height,
+        audio_path=args.audio,
+        facial_timeline=facial_timeline,
+        host=args.host,
+        port=args.port,
+        timeout=args.timeout,
+        launch_app=not args.no_launch,
+    )
+    print(f"✔ Escena Godot renderizada: {result.output}")
+    print(f"GPU Android: {result.gpu_vendor} / {result.gpu_name} · renderizador: {result.renderer}")
+    print(f"Fotogramas: {result.frames_rendered} · {result.fps} FPS · {result.duration:.2f} s")
+    print("Render local en Android; FFmpeg/FFprobe local; sin publicación ni subida.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -1455,6 +1507,28 @@ def build_parser() -> argparse.ArgumentParser:
     sa.add_argument("--audio-timing", help="Qwen3 audio timing JSON; aligns scene durations and dialogue automatically")
     sa.add_argument("--env-file")
     sa.set_defaults(func=cmd_series_animate)
+
+    sg = series_sub.add_parser(
+        "render-godot",
+        help="render a short 3D GLB scene on the native Android Godot worker",
+    )
+    sg.add_argument("--model", required=True, help="binary GLB character/model path")
+    sg.add_argument("--animation", default="", help="exact AnimationPlayer animation name")
+    sg.add_argument("--duration", type=float, default=8.0, help="shot duration in seconds (0.5–30)")
+    sg.add_argument("--fps", type=int, default=24, help="output frame rate (1–30)")
+    sg.add_argument("--width", type=int, default=720, help="portrait output width (max 720)")
+    sg.add_argument("--height", type=int, default=1280, help="portrait output height (max 1280)")
+    sg.add_argument("--audio", help="optional local audio file to mux into the MP4")
+    sg.add_argument("--facial-timeline", help="optional JSON file with time-coded viseme cues for facial blend shapes")
+    sg.add_argument("--dialogue-text", help="Spanish transcript; creates approximate viseme timing against --audio")
+    sg.add_argument("--word-timings", help="optional JSON array of measured {word,start,end} timestamps to improve alignment")
+    sg.add_argument("--output", required=True, help="new MP4 output path; existing files are never overwritten")
+    sg.add_argument("--host", default="127.0.0.1", help="loopback host of the Android renderer")
+    sg.add_argument("--port", type=int, default=43171, help="loopback TCP port")
+    sg.add_argument("--timeout", type=int, default=900, help="maximum socket/FFmpeg timeout in seconds")
+    sg.add_argument("--no-launch", action="store_true", help="do not ask Android to launch the renderer APK")
+    sg.add_argument("--env-file")
+    sg.set_defaults(func=cmd_series_render_godot)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)

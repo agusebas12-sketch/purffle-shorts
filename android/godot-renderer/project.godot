@@ -1,0 +1,20 @@
+; Purffle native Android rendering worker.
+config_version=5
+
+[application]
+config/name="Purffle Android Renderer"
+config/description="Native Android render worker controlled by Purffle over loopback TCP."
+run/main_scene="res://main.tscn"
+config/version="0.1.0"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/driver.android="vulkan"
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/vram_compression/import_etc2_astc=true
