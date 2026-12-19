@@ -624,6 +624,31 @@ def cmd_series_render_scene(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_series_render_godot(args, settings: Settings) -> int:
+    """Render a short 3D GLB scene on the native Android Godot worker."""
+    from .godot_android import render_android_scene
+
+    result = render_android_scene(
+        args.model,
+        args.output,
+        animation=args.animation or "",
+        duration=args.duration,
+        fps=args.fps,
+        width=args.width,
+        height=args.height,
+        audio_path=args.audio,
+        host=args.host,
+        port=args.port,
+        timeout=args.timeout,
+        launch_app=not args.no_launch,
+    )
+    print(f"✔ Escena Godot renderizada: {result.output}")
+    print(f"GPU Android: {result.gpu_vendor} / {result.gpu_name} · renderizador: {result.renderer}")
+    print(f"Fotogramas: {result.frames_rendered} · {result.fps} FPS · {result.duration:.2f} s")
+    print("Render local en Android; FFmpeg/FFprobe local; sin publicación ni subida.")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------ commands
 def cmd_run(args, s: Settings) -> int:
     from .pipeline import Studio
@@ -1314,6 +1339,25 @@ def build_parser() -> argparse.ArgumentParser:
     sa.add_argument("--audio-timing", help="Qwen3 audio timing JSON; aligns scene durations and dialogue automatically")
     sa.add_argument("--env-file")
     sa.set_defaults(func=cmd_series_animate)
+
+    sg = series_sub.add_parser(
+        "render-godot",
+        help="render a short 3D GLB scene on the native Android Godot worker",
+    )
+    sg.add_argument("--model", required=True, help="binary GLB character/model path")
+    sg.add_argument("--animation", default="", help="exact AnimationPlayer animation name")
+    sg.add_argument("--duration", type=float, default=8.0, help="shot duration in seconds (0.5–30)")
+    sg.add_argument("--fps", type=int, default=24, help="output frame rate (1–30)")
+    sg.add_argument("--width", type=int, default=720, help="portrait output width (max 720)")
+    sg.add_argument("--height", type=int, default=1280, help="portrait output height (max 1280)")
+    sg.add_argument("--audio", help="optional local audio file to mux into the MP4")
+    sg.add_argument("--output", required=True, help="new MP4 output path; existing files are never overwritten")
+    sg.add_argument("--host", default="127.0.0.1", help="loopback host of the Android renderer")
+    sg.add_argument("--port", type=int, default=43171, help="loopback TCP port")
+    sg.add_argument("--timeout", type=int, default=900, help="maximum socket/FFmpeg timeout in seconds")
+    sg.add_argument("--no-launch", action="store_true", help="do not ask Android to launch the renderer APK")
+    sg.add_argument("--env-file")
+    sg.set_defaults(func=cmd_series_render_godot)
 
     st = sub.add_parser("studio", help="local web dashboard")
     _common(st)
