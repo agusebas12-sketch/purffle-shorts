@@ -59,6 +59,14 @@ If the worker is already running inside the Godot Android Editor, use `--no-laun
 purffle-shorts series render-godot --model /path/to/character.glb --animation Walk --duration 4 --fps 12 --width 360 --height 640 --output output/test.mp4 --no-launch
 ```
 
+## Facial morph / viseme timeline (first implementation)
+
+The Android worker now discovers imported GLTF blend shapes on every `MeshInstance3D` and can drive them from an optional, time-coded `facial_timeline` in the render job. It includes conservative ARKit-style presets for A/E/I/O/U, closed-lip M/B/P, F/V, L, S/CH, N and R. Unsupported blend-shape names are skipped safely, so a model without facial morphs still renders normally.
+
+The Python bridge accepts `facial_timeline=[{"start":0.0,"end":0.12,"viseme":"M"},{"start":0.12,"end":0.28,"viseme":"A","weight":0.8}]` in `render_android_scene(...)`. Cues must be ordered, non-overlapping is recommended, bounded by the shot duration, and use weights from 0 to 1. The renderer applies short eased transitions at cue edges.
+
+**Important boundary:** this is a viseme playback controller, not a speech recognizer or phoneme aligner. Purffle must still produce accurate cue timestamps from the final synthesized dialogue audio (or accept authored timestamps). The current preset weights are generic starting values and require visual calibration on Sophia on the Realme before being considered production-ready. Facial expressions, gaze, blink scheduling, body-action blending and multi-shot 40/60-second assembly remain separate follow-up work. The original GLB is read-only and never rewritten.
+
 ## Current validation boundary
 
 The Python bridge is covered by a local TCP/FFmpeg integration test using synthetic PNG frames. This validates framing, transport, encoding, and MP4 checks; it does **not** prove that the Android GPU rendered a real character. That requires running this project on the Realme and submitting a real GLB such as the Elena test model. The first on-device benchmark must record the GPU adapter reported by Godot, actual render time, output dimensions, and thermal/memory behaviour.
