@@ -2,14 +2,6 @@ name: Godot Android Renderer
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/godot-android-native-renderer]
-    paths:
-      - "android/godot-renderer/**"
-      - "purffle_shorts/godot_android.py"
-      - "purffle_shorts/cli.py"
-      - "tests/test_godot_android.py"
-      - ".github/workflows/godot-android-renderer.yml"
   pull_request:
     paths:
       - "android/godot-renderer/**"
