@@ -54,3 +54,57 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-renderer.log; then
             exit 1
           fi
+
+  export-android:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android export components
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "build-tools;36.1.0" "platforms;android-36" "cmdline-tools;latest" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Download Godot 4.8 editor and matching export templates
+        run: |
+          curl -fsSL -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
+          curl -fsSL -o /tmp/godot-templates.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          template_dir="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$template_dir"
+          cp "$(find /tmp/godot-templates -name android_debug.apk -print -quit)" "$template_dir/android_debug.apk"
+          cp "$(find /tmp/godot-templates -name android_release.apk -print -quit)" "$template_dir/android_release.apk"
+          cp "$(find /tmp/godot-templates -name android_source.zip -print -quit)" "$template_dir/android_source.zip"
+          printf '4.8.stable\n' > "$template_dir/version.txt"
+      - name: Configure Godot Android SDK paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+      - name: Export ARM64 debug APK
+        run: |
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path android/godot-renderer --export-debug Android "$GITHUB_WORKSPACE/PurffleAndroidRenderer.apk"
+          test -s "$GITHUB_WORKSPACE/PurffleAndroidRenderer.apk"
+          unzip -t "$GITHUB_WORKSPACE/PurffleAndroidRenderer.apk"
+          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$GITHUB_WORKSPACE/PurffleAndroidRenderer.apk" | grep -F "package: name='com.purffle.godotrenderer'"
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Purffle-Android-Renderer-ARM64
+          path: PurffleAndroidRenderer.apk
+          if-no-files-found: error
+          retention-days: 7
