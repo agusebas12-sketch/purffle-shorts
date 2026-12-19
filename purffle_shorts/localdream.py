@@ -51,52 +51,50 @@ def _localdream_server(server: str) -> str:
 
 
 def _compact_localdream_prompt(prompt: str, kind: str) -> str:
-    """Remove redundant production-pack boilerplate while retaining shot/character specifics."""
+    """Remove legacy style boilerplate while keeping shot details and user-selected direction."""
     value = prompt.strip()
     value = re.sub(
-        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\s*",
+        r"^original 2D anime-inspired illustration(?: expressive linework, cinematic framing, controlled cel shading)?\\s*",
         "",
         value,
         flags=re.IGNORECASE,
     )
     value = re.sub(
-        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\.?",
+        r"Estética anime original, personajes consistentes, iluminación cinematográfica, sin texto ni marcas de agua\\.?",
         "",
         value,
         flags=re.IGNORECASE,
     )
-    value = re.sub(r"\s+Characters:\s*[^.]*?\s+Location:\s*", " Location: ", value, flags=re.IGNORECASE)
-    value = re.sub(r"\s+Maintain original character model consistency\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\s+Diseño anime original\.?", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\s+", " ", value).strip(" .")
+    value = re.sub(r"\\s+Characters:\\s*[^.]*?\\s+Location:\\s*", " Location: ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Maintain original character model consistency\\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Avoid:.*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+Diseño anime original\\.?", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\\s+", " ", value).strip(" .")
     if kind == "transparent_character_sprite":
         value = re.sub(
             r"Full-body isolated character cut-out,?|neutral standing pose,?|transparent background,?|solid magenta background,?|"
-            r"clean silhouette,?|no text,?|preserve exact model-sheet design\.?",
+            r"clean silhouette,?|no text,?|preserve exact model-sheet design\\.?",
             "",
             value,
             flags=re.IGNORECASE,
         )
-        value = re.sub(r"\s+", " ", value).strip(" ,.")
+        value = re.sub(r"\\s+", " ", value).strip(" ,.")
         suffix = (
-            "Full-body anime character, centered neutral standing pose, complete silhouette, "
-            "flat pure magenta background RGB 255 0 255, no shadows, no scenery, no text."
+            "Full-body human character, centered neutral standing pose, complete visible silhouette, "
+            "flat solid magenta background RGB 255 0 255, even lighting, no scenery, no text."
         )
     elif kind == "scene_keyframe":
         suffix = (
-            "Original 2D anime background, cinematic cel shading, empty environment only, "
-            "no people, no characters, no text, vertical 9:16."
+            "Environment background only, no people, no characters, no text, vertical 9:16."
         )
     elif kind == "character_reference":
         suffix = (
-            "Professional 2D anime character turnaround model sheet, same character shown "
-            "front view, side view and three-quarter view, consistent face, hair, outfit and "
-            "body proportions in every view, clean ink line art, flat cel colors, plain light "
-            "background, no labels, no text."
+            "Character reference sheet showing the same subject from front, side and three-quarter views; "
+            "preserve face, hair, outfit, body proportions and materials across views; plain neutral background; "
+            "no labels or text."
         )
     else:
-        suffix = "Original 2D anime illustration, vertical 9:16, no text."
+        suffix = "Original visual asset, vertical 9:16, no text."
     return (value + ". " + suffix).strip()
 
 
